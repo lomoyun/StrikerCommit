@@ -100,4 +100,20 @@ export interface SummaryResult {
   warnings: string[];
 }
 
+export interface AnalyzeCleanupInput {
+  repositoryPath: string;
+}
+
+export type CleanupCategory = "debug" | "temp" | "cache" | "log" | "buildArtifact" | "untracked" | "other";
+
+export type CleanupAction = "commit" | "review" | "delete" | "ignore";
+
+export interface CleanupSuggestion {
+  path: string;
+  category: CleanupCategory;
+  action: CleanupAction;
+  reason: string;
+  requiresConfirmation: boolean;
+}
+
 export type AsyncStatus = "idle" | "loading" | "success" | "error";

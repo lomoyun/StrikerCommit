@@ -143,3 +143,40 @@ pub struct SummaryResult {
     pub suggested_verification: Vec<String>,
     pub warnings: Vec<String>,
 }
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnalyzeCleanupInput {
+    pub repository_path: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanupSuggestion {
+    pub path: String,
+    pub category: CleanupCategory,
+    pub action: CleanupAction,
+    pub reason: String,
+    pub requires_confirmation: bool,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum CleanupCategory {
+    Debug,
+    Temp,
+    Cache,
+    Log,
+    BuildArtifact,
+    Untracked,
+    Other,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum CleanupAction {
+    Commit,
+    Review,
+    Delete,
+    Ignore,
+}

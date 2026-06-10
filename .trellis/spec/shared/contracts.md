@@ -85,6 +85,9 @@ SummaryResult
   suggested_verification[]
   warnings[]
 
+AnalyzeCleanupInput
+  repository_path
+
 CleanupSuggestion
   path
   category: debug | temp | cache | log | build_artifact | untracked | other
