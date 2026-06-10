@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 210 18% 10%;
+  --foreground: 210 20% 96%;
+  --panel: 210 16% 13%;
+  --border: 210 13% 23%;
+  --muted: 210 13% 20%;
+  --muted-foreground: 210 9% 66%;
+  --accent: 166 72% 34%;
+  --accent-foreground: 180 20% 98%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 1024px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
