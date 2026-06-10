@@ -71,3 +71,40 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 3: Session Git Management
+
+**Date**: 2026-06-10
+**Task**: Session Git Management
+**Branch**: `feat-mdm-supplement-query`
+
+### Summary
+
+顺序完成 session + git 管理任务：新增 ReviewSession 聚合模型和测试，将 V2 UI 绑定到 ReviewSession，加入文件级 Git 预览决策，并完成 session/git 持久化设计。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `8980aac` | (see git log) |
+| `84b442e` | (see git log) |
+| `023af75` | (see git log) |
+| `873bebe` | (see git log) |
+| `7707720` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
