@@ -20,11 +20,11 @@
 
 ## Acceptance Criteria
 
-* [ ] 用户可以看到 Cleanup 候选项。
-* [ ] 每个候选项有类别、建议动作和原因。
-* [ ] Delete 候选项不会单击即删除。
-* [ ] 仓库边界外路径被后端拒绝。
-* [ ] 空候选项有清晰空态。
+* [x] 用户可以看到 Cleanup 候选项。
+* [x] 每个候选项有类别、建议动作和原因。
+* [x] Delete 候选项不会单击即删除。
+* [x] 仓库边界外路径被后端拒绝。
+* [x] 空候选项有清晰空态。
 
 ## Out of Scope
 
@@ -33,6 +33,8 @@
 
 ## Verification
 
-* Cleanup 规则单元测试。
-* 路径边界安全测试。
-* 前端确认流手动验证。
+* [x] Cleanup 规则单元测试：`cargo test --manifest-path src-tauri\Cargo.toml`
+* [x] 路径边界安全测试：`cargo test --manifest-path src-tauri\Cargo.toml`
+* [x] 前端 lint：`npm run lint`
+* [x] 前端构建：`npm run build`
+* [ ] 前端确认流手动验证。
