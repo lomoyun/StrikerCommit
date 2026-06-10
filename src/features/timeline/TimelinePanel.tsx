@@ -3,14 +3,16 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 import { Button } from "../../components/ui/Button";
 import { Panel, PanelHeader } from "../../components/ui/Panel";
+import type { AppCopy } from "../../lib/i18n/copy";
 import type { RepositoryStatus, TaskSnapshot } from "../../types/contracts";
 import { useTasks } from "./useTasks";
 
 interface TimelinePanelProps {
   repositoryStatus: RepositoryStatus | null;
+  text: AppCopy["timeline"];
 }
 
-export function TimelinePanel({ repositoryStatus }: TimelinePanelProps) {
+export function TimelinePanel({ repositoryStatus, text }: TimelinePanelProps) {
   const [title, setTitle] = useState("");
   const tasks = useTasks();
   const canSaveSnapshot = Boolean(tasks.selectedTask && repositoryStatus);
@@ -35,7 +37,7 @@ export function TimelinePanel({ repositoryStatus }: TimelinePanelProps) {
       taskId: tasks.selectedTask.id,
       repositoryPath: repositoryStatus.path,
       branch: repositoryStatus.branch,
-      summary: `${repositoryStatus.changes.length} changed files on ${repositoryStatus.branch}`,
+      summary: text.snapshotSummary(repositoryStatus.changes.length, repositoryStatus.branch),
       changeStats: {
         changedFiles: repositoryStatus.changes.length,
         additions: repositoryStatus.changes.reduce((total, change) => total + change.additions, 0),
@@ -48,15 +50,15 @@ export function TimelinePanel({ repositoryStatus }: TimelinePanelProps) {
     <Panel className="flex h-full flex-col">
       <PanelHeader>
         <div>
-          <h2 className="text-sm font-semibold">Timeline</h2>
-          <p className="text-xs text-muted-foreground">Tasks and snapshots</p>
+          <h2 className="text-sm font-semibold">{text.title}</h2>
+          <p className="text-xs text-muted-foreground">{text.subtitle}</p>
         </div>
         <Button
           disabled={tasks.status === "loading"}
           onClick={tasks.refresh}
           size="sm"
           variant="ghost"
-          title="Refresh tasks"
+          title={text.refreshTasks}
         >
           <RefreshCw className="h-4 w-4" />
         </Button>
@@ -66,10 +68,10 @@ export function TimelinePanel({ repositoryStatus }: TimelinePanelProps) {
         <input
           className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-accent"
           onChange={(event) => setTitle(event.target.value)}
-          placeholder="New task"
+          placeholder={text.newTask}
           value={title}
         />
-        <Button disabled={tasks.status === "loading" || !title.trim()} size="sm" title="Create task">
+        <Button disabled={tasks.status === "loading" || !title.trim()} size="sm" title={text.createTask}>
           <Plus className="h-4 w-4" />
         </Button>
       </form>
@@ -82,7 +84,7 @@ export function TimelinePanel({ repositoryStatus }: TimelinePanelProps) {
         <div className="space-y-2 p-3">
           {tasks.tasks.length === 0 ? (
             <div className="rounded-md border border-border bg-background p-3 text-xs text-muted-foreground">
-              No tasks yet. Create one to start the timeline.
+              {text.emptyTasks}
             </div>
           ) : null}
 
@@ -98,26 +100,28 @@ export function TimelinePanel({ repositoryStatus }: TimelinePanelProps) {
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-sm font-medium">{task.title}</span>
                 <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                  {task.status}
+                {task.status === "active" ? text.active : text.archived}
                 </span>
               </div>
-              <p className="mt-1 truncate text-xs text-muted-foreground">Updated {formatTimestamp(task.updatedAt)}</p>
+              <p className="mt-1 truncate text-xs text-muted-foreground">
+                {text.updated} {formatTimestamp(task.updatedAt, text.unknown)}
+              </p>
             </button>
           ))}
         </div>
 
         <div className="border-t border-border p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase text-muted-foreground">Snapshots</h3>
+            <h3 className="text-xs font-semibold uppercase text-muted-foreground">{text.snapshots}</h3>
             <Button
               disabled={!canSaveSnapshot || tasks.snapshotStatus === "loading"}
               onClick={handleSaveSnapshot}
               size="sm"
               variant="outline"
-              title="Save snapshot"
+              title={text.saveSnapshot}
             >
               <Camera className="h-3.5 w-3.5" />
-              Save
+              {text.save}
             </Button>
           </div>
 
@@ -126,11 +130,11 @@ export function TimelinePanel({ repositoryStatus }: TimelinePanelProps) {
           ) : null}
 
           {tasks.snapshots.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No snapshots saved for this task.</p>
+            <p className="text-xs text-muted-foreground">{text.emptySnapshots}</p>
           ) : (
             <div className="space-y-2">
               {tasks.snapshots.map((snapshot, index) => (
-                <SnapshotRow key={`${snapshot.createdAt}-${index}`} snapshot={snapshot} />
+                <SnapshotRow key={`${snapshot.createdAt}-${index}`} snapshot={snapshot} text={text} />
               ))}
             </div>
           )}
@@ -141,11 +145,11 @@ export function TimelinePanel({ repositoryStatus }: TimelinePanelProps) {
         <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <GitCommit className="h-3.5 w-3.5" />
-            {tasks.activeCount} active
+            {tasks.activeCount} {text.active}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <Archive className="h-3.5 w-3.5" />
-            {tasks.archivedCount} archived
+            {tasks.archivedCount} {text.archived}
           </span>
         </div>
         {tasks.selectedTask?.status === "active" ? (
@@ -157,7 +161,7 @@ export function TimelinePanel({ repositoryStatus }: TimelinePanelProps) {
             variant="outline"
           >
             <Archive className="h-3.5 w-3.5" />
-            Archive task
+            {text.archiveTask}
           </Button>
         ) : null}
       </div>
@@ -165,25 +169,25 @@ export function TimelinePanel({ repositoryStatus }: TimelinePanelProps) {
   );
 }
 
-function SnapshotRow({ snapshot }: { snapshot: TaskSnapshot }) {
+function SnapshotRow({ snapshot, text }: { snapshot: TaskSnapshot; text: AppCopy["timeline"] }) {
   return (
     <div className="rounded-md border border-border bg-background p-2">
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="truncate font-medium">{snapshot.branch}</span>
-        <span className="shrink-0 text-muted-foreground">{formatTimestamp(snapshot.createdAt)}</span>
+        <span className="shrink-0 text-muted-foreground">{formatTimestamp(snapshot.createdAt, text.unknown)}</span>
       </div>
       <p className="mt-1 truncate text-xs text-muted-foreground">
-        {snapshot.changeStats.changedFiles} files, +{snapshot.changeStats.additions} / -
+        {snapshot.changeStats.changedFiles} {text.files}, +{snapshot.changeStats.additions} / -
         {snapshot.changeStats.deletions}
       </p>
     </div>
   );
 }
 
-function formatTimestamp(timestamp: string): string {
+function formatTimestamp(timestamp: string, fallback: string): string {
   const seconds = Number(timestamp);
   if (!Number.isFinite(seconds) || seconds <= 0) {
-    return "unknown";
+    return fallback;
   }
 
   return new Date(seconds * 1000).toLocaleString();

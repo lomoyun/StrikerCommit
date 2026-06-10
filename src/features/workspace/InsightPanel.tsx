@@ -1,19 +1,21 @@
 import { Boxes, ShieldAlert, Sparkles } from "lucide-react";
 import { Panel, PanelHeader } from "../../components/ui/Panel";
+import type { AppCopy } from "../../lib/i18n/copy";
 import type { RepositoryStatus } from "../../types/contracts";
 
 interface InsightPanelProps {
   repositoryStatus: RepositoryStatus | null;
+  text: AppCopy["project"];
 }
 
-export function InsightPanel({ repositoryStatus }: InsightPanelProps) {
+export function InsightPanel({ repositoryStatus, text }: InsightPanelProps) {
   const insights = [
-    { icon: Boxes, label: "Project map", value: repositoryStatus?.path ?? "Waiting for scan" },
-    { icon: Sparkles, label: "Branch", value: repositoryStatus?.branch ?? "No repository" },
+    { icon: Boxes, label: text.projectMap, value: repositoryStatus?.path ?? text.waitingForScan },
+    { icon: Sparkles, label: text.branch, value: repositoryStatus?.branch ?? text.noRepository },
     {
       icon: ShieldAlert,
-      label: "Scan",
-      value: repositoryStatus ? `${repositoryStatus.scanDurationMs} ms · ${repositoryStatus.changes.length} changes` : "No analysis yet",
+      label: text.scan,
+      value: repositoryStatus ? text.scanValue(repositoryStatus.scanDurationMs, repositoryStatus.changes.length) : text.noAnalysis,
     },
   ];
 
@@ -21,8 +23,8 @@ export function InsightPanel({ repositoryStatus }: InsightPanelProps) {
     <Panel className="flex h-full flex-col">
       <PanelHeader>
         <div>
-          <h2 className="text-sm font-semibold">Project</h2>
-          <p className="text-xs text-muted-foreground">Map and AI insight</p>
+          <h2 className="text-sm font-semibold">{text.title}</h2>
+          <p className="text-xs text-muted-foreground">{text.subtitle}</p>
         </div>
       </PanelHeader>
       <div className="space-y-3 p-3">

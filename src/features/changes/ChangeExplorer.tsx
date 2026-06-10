@@ -1,13 +1,14 @@
 import { FileCode2, ListFilter } from "lucide-react";
 import { Button } from "../../components/ui/Button";
 import { Panel, PanelHeader } from "../../components/ui/Panel";
+import type { AppCopy } from "../../lib/i18n/copy";
 import type { AppError, AsyncStatus, FileChange, FileChangeStatus } from "../../types/contracts";
 
-const groups: Array<{ label: string; status: FileChangeStatus }> = [
-  { label: "Modified", status: "modified" },
-  { label: "Added", status: "added" },
-  { label: "Deleted", status: "deleted" },
-  { label: "Untracked", status: "untracked" },
+const groups: Array<{ key: keyof AppCopy["changes"]["groups"]; status: FileChangeStatus }> = [
+  { key: "modified", status: "modified" },
+  { key: "added", status: "added" },
+  { key: "deleted", status: "deleted" },
+  { key: "untracked", status: "untracked" },
 ];
 
 interface ChangeExplorerProps {
@@ -15,18 +16,19 @@ interface ChangeExplorerProps {
   error: AppError | null;
   scanStatus: AsyncStatus;
   selectedPath: string | null;
+  text: AppCopy["changes"];
   onSelectFile: (change: FileChange) => void;
 }
 
-export function ChangeExplorer({ changes, error, scanStatus, selectedPath, onSelectFile }: ChangeExplorerProps) {
+export function ChangeExplorer({ changes, error, scanStatus, selectedPath, text, onSelectFile }: ChangeExplorerProps) {
   return (
     <Panel className="border-b border-border">
       <PanelHeader>
         <div>
-          <h2 className="text-sm font-semibold">Changes</h2>
-          <p className="text-xs text-muted-foreground">{changes.length} changed files</p>
+          <h2 className="text-sm font-semibold">{text.title}</h2>
+          <p className="text-xs text-muted-foreground">{text.changedFiles(changes.length)}</p>
         </div>
-        <Button size="sm" variant="ghost" title="Filter changes">
+        <Button size="sm" variant="ghost" title={text.filterChanges}>
           <ListFilter className="h-4 w-4" />
         </Button>
       </PanelHeader>
@@ -35,9 +37,9 @@ export function ChangeExplorer({ changes, error, scanStatus, selectedPath, onSel
           const files = changes.filter((change) => change.status === group.status);
 
           return (
-          <div key={group.label} className="flex min-w-0 flex-col p-3">
+          <div key={group.key} className="flex min-w-0 flex-col p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-xs font-semibold uppercase text-muted-foreground">{group.label}</span>
+              <span className="truncate text-xs font-semibold uppercase text-muted-foreground">{text.groups[group.key]}</span>
               <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[11px]">{files.length}</span>
             </div>
             <div className="mt-2 min-h-0 flex-1 overflow-auto">
@@ -62,7 +64,7 @@ export function ChangeExplorer({ changes, error, scanStatus, selectedPath, onSel
                 <div className="flex h-full items-center justify-center text-center text-xs text-muted-foreground">
                   <span className="inline-flex flex-col items-center gap-2">
                     <FileCode2 className="h-5 w-5" />
-                    {emptyText(scanStatus, error)}
+                    {emptyText(scanStatus, error, text)}
                   </span>
                 </div>
               )}
@@ -75,14 +77,14 @@ export function ChangeExplorer({ changes, error, scanStatus, selectedPath, onSel
   );
 }
 
-function emptyText(status: AsyncStatus, error: AppError | null) {
+function emptyText(status: AsyncStatus, error: AppError | null, text: AppCopy["changes"]) {
   if (status === "loading") {
-    return "Scanning";
+    return text.scanning;
   }
 
   if (error) {
     return error.message;
   }
 
-  return "No files";
+  return text.noFiles;
 }
