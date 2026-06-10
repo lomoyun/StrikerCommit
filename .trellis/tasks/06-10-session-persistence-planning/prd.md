@@ -21,11 +21,11 @@ Plan the persistence model for AgentSession, GitSnapshot, ReviewSession, and rev
 
 ## Acceptance Criteria
 
-- [ ] A storage design document exists under the task directory.
-- [ ] Design identifies tables or JSON payloads and their ownership.
-- [ ] Design explains before/after Git snapshot capture.
-- [ ] Design explains stale session detection.
-- [ ] Design includes migration and test plan.
+- [x] A storage design document exists under the task directory.
+- [x] Design identifies tables or JSON payloads and their ownership.
+- [x] Design explains before/after Git snapshot capture.
+- [x] Design explains stale session detection.
+- [x] Design includes migration and test plan.
 
 ## Out of Scope
 
