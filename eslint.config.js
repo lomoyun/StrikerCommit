@@ -5,11 +5,11 @@ import reactHooks from "eslint-plugin-react-hooks";
 
 export default [
   {
-    ignores: ["dist/**", "node_modules/**", "src-tauri/target/**"],
+    ignores: ["dist/**", "node_modules/**", "src-tauri/target/**", ".tmp/**"],
   },
   js.configs.recommended,
   {
-    files: ["src/**/*.{ts,tsx}"],
+    files: ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
     languageOptions: {
       parser: tsParser,
       parserOptions: {
@@ -22,6 +22,7 @@ export default [
         HTMLButtonElement: "readonly",
         window: "readonly",
         console: "readonly",
+        process: "readonly",
       },
     },
     plugins: {
@@ -40,6 +41,14 @@ export default [
         console: "readonly",
         process: "readonly",
         URL: "readonly",
+      },
+    },
+  },
+  {
+    files: ["tests/**/*.mjs"],
+    languageOptions: {
+      globals: {
+        console: "readonly",
       },
     },
   },

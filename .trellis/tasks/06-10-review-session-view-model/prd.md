@@ -51,12 +51,12 @@ buildReviewSession(input): ReviewSession
 
 ## Acceptance Criteria
 
-- [ ] A ReviewSession can be generated without backend schema changes.
-- [ ] File grouping and decision defaults are deterministic.
-- [ ] Risk level and commit checklist are deterministic.
-- [ ] Existing V2 Demo Mode can use ReviewSession sample data.
-- [ ] Unit tests cover grouping, decision defaults, risk rules, and commit plan derivation.
-- [ ] `npm run lint` and `npm run build` pass.
+- [x] A ReviewSession can be generated without backend schema changes.
+- [x] File grouping and decision defaults are deterministic.
+- [x] Risk level and commit checklist are deterministic.
+- [x] Existing V2 Demo Mode can use ReviewSession sample data.
+- [x] Unit tests cover grouping, decision defaults, risk rules, and commit plan derivation.
+- [x] `npm run lint` and `npm run build` pass.
 
 ## Out of Scope
 

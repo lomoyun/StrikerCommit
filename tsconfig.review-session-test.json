@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ES2020",
+    "moduleResolution": "Node",
+    "strict": true,
+    "skipLibCheck": true,
+    "rootDir": ".",
+    "outDir": ".tmp/review-session-test",
+    "noEmit": false
+  },
+  "include": [
+    "src/features/workspace/reviewSessionModel.ts",
+    "src/types/contracts.ts",
+    "src/types/reviewSession.ts"
+  ]
+}

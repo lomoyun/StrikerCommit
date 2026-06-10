@@ -12,7 +12,8 @@
     "build": "tsc && vite build",
     "tauri:build": "tauri build",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint . --max-warnings=0"
+    "lint": "eslint . --max-warnings=0",
+    "test:review-session": "tsc -p tsconfig.review-session-test.json && node tests/reviewSessionModel.test.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",
