@@ -1,5 +1,6 @@
 mod commands;
 mod cleanup;
+mod commit;
 mod error;
 mod models;
 mod repository;
@@ -11,6 +12,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::app::app_health,
             commands::cleanup::analyze_cleanup,
+            commands::commit::generate_commit_suggestion,
             commands::tasks::archive_task,
             commands::tasks::create_task,
             commands::tasks::create_task_snapshot,

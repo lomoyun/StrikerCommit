@@ -103,6 +103,9 @@ CommitSuggestion
   confidence
   warnings[]
 
+GenerateCommitSuggestionInput
+  repository_path
+
 AppError
   code
   message

@@ -116,4 +116,17 @@ export interface CleanupSuggestion {
   requiresConfirmation: boolean;
 }
 
+export interface GenerateCommitSuggestionInput {
+  repositoryPath: string;
+}
+
+export interface CommitSuggestion {
+  type: string;
+  message: string;
+  body?: string;
+  splitSuggestions: string[];
+  confidence: number;
+  warnings: string[];
+}
+
 export type AsyncStatus = "idle" | "loading" | "success" | "error";

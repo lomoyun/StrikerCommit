@@ -180,3 +180,21 @@ pub enum CleanupAction {
     Delete,
     Ignore,
 }
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GenerateCommitSuggestionInput {
+    pub repository_path: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitSuggestion {
+    #[serde(rename = "type")]
+    pub commit_type: String,
+    pub message: String,
+    pub body: Option<String>,
+    pub split_suggestions: Vec<String>,
+    pub confidence: f32,
+    pub warnings: Vec<String>,
+}
