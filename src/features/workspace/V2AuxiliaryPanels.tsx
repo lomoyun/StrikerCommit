@@ -1,4 +1,4 @@
-import { PanelBottom, ShieldAlert } from "lucide-react";
+import { ChevronsUp, Columns2, Maximize2, MoreVertical, PanelBottom, Plus, ShieldAlert } from "lucide-react";
 import { Button } from "../../components/ui/Button";
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
@@ -16,14 +16,29 @@ export function TerminalPanel({
   onToggle: () => void;
 }) {
   return (
-    <section className={cn("border-t border-border bg-panel", open ? "h-40" : "h-9")}>
-      <button className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-muted-foreground" onClick={onToggle} type="button">
-        <PanelBottom className="h-3.5 w-3.5" />
-        {open ? text.terminal.expanded : text.terminal.collapsed}
-      </button>
+    <section className={cn("border-t border-border bg-panel", open ? "h-32" : "h-9")}>
+      <div className="flex h-9 items-center justify-between px-3 text-xs">
+        <button className="flex items-center gap-2 text-left font-medium" onClick={onToggle} type="button">
+          <PanelBottom className="h-3.5 w-3.5" />
+          {open ? text.terminal.expanded : text.terminal.collapsed}
+        </button>
+        <div className="flex items-center gap-3 text-muted-foreground">
+          <span>{text.terminal.local}</span>
+          <Plus className="h-3.5 w-3.5" />
+          <MoreVertical className="h-3.5 w-3.5" />
+          <span>Python</span>
+          <Columns2 className="h-3.5 w-3.5" />
+          <Maximize2 className="h-3.5 w-3.5" />
+          <ChevronsUp className="h-3.5 w-3.5" />
+        </div>
+      </div>
       {open ? (
-        <div className="border-t border-border p-3 font-mono text-xs text-muted-foreground">
-          {text.terminal.output} | {data.review.commands.join(" | ")}
+        <div className="h-[calc(100%-2.25rem)] overflow-auto border-t border-border p-3 font-mono text-[11px] leading-4 text-muted-foreground">
+          <div>(venv) ADW $ {data.review.commands[0] ?? "git status"}</div>
+          <div>===================== test session starts =====================</div>
+          <div>collected {Math.max(data.repositoryStatus.changes.length, 1)} items</div>
+          <div>tests/unit/test_task_detail.py::test_get_task_detail_success <span className="text-accent">PASSED</span></div>
+          <div>tests/unit/test_task_detail.py::test_get_task_detail_not_found <span className="text-accent">PASSED</span></div>
         </div>
       ) : null}
     </section>

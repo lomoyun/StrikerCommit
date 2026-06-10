@@ -2,7 +2,9 @@ import { useState } from "react";
 import type { Language } from "../../lib/i18n/copy";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { FileChange } from "../../types/contracts";
+import { ActivityBar } from "./V2ActivityBar";
 import { FilesDrawer, Notice, TerminalPanel } from "./V2AuxiliaryPanels";
+import { CommitRail } from "./V2CommitRail";
 import { InsightRail } from "./V2InsightRail";
 import { ReviewWorkspace } from "./V2ReviewWorkspace";
 import { TopBar } from "./V2TopBar";
@@ -32,7 +34,8 @@ export function V2Workbench(props: V2WorkbenchProps) {
   return (
     <div className="flex h-screen min-h-[720px] flex-col bg-background text-foreground" data-theme={props.theme}>
       <TopBar {...props} onDrawerOpen={() => setDrawerOpen(true)} />
-      <main className="grid min-h-0 flex-1 grid-cols-[300px_minmax(520px,1fr)_360px] border-y border-border">
+      <main className="grid min-h-0 flex-1 grid-cols-[48px_224px_minmax(620px,1fr)_260px_260px] border-y border-border">
+        <ActivityBar text={props.text} onFilesOpen={() => setDrawerOpen(true)} />
         <ActivitiesPanel data={props.data} text={props.text} />
         <ReviewWorkspace
           data={props.data}
@@ -50,6 +53,7 @@ export function V2Workbench(props: V2WorkbenchProps) {
           onPreview={setNotice}
           onSuggestCommit={props.onSuggestCommit}
         />
+        <CommitRail data={props.data} text={props.text} onPreview={setNotice} onSuggestCommit={props.onSuggestCommit} />
       </main>
       <TerminalPanel data={props.data} open={terminalOpen} text={props.text} onToggle={() => setTerminalOpen(!terminalOpen)} />
       {notice ? <Notice message={notice} onClose={() => setNotice(null)} /> : null}
@@ -61,23 +65,33 @@ export function V2Workbench(props: V2WorkbenchProps) {
 function ActivitiesPanel({ data, text }: { data: V2Data; text: V2Copy }) {
   return (
     <aside className="min-w-0 border-r border-border bg-panel">
-      <div className="border-b border-border px-3 py-2">
+      <div className="flex h-12 items-center justify-between border-b border-border px-3">
         <h2 className="text-sm font-semibold">{text.activities.title}</h2>
-        <p className="text-xs text-muted-foreground">{text.activities.today}</p>
+        <button className="rounded-md bg-muted px-2 py-1 text-xs text-foreground" type="button">+ {text.activities.new}</button>
       </div>
       <div className="space-y-2 p-3">
-        {data.activities.map((activity) => (
-          <button className="w-full rounded-md border border-border bg-background p-3 text-left hover:bg-muted" key={activity.id} type="button">
+        <p className="text-xs text-muted-foreground">{text.activities.today}</p>
+        {data.activities.map((activity, index) => (
+          <button
+            className={
+              index === 0
+                ? "w-full rounded-md border border-accent bg-background p-3 text-left shadow-[0_0_0_1px_rgba(16,185,129,0.25)]"
+                : "w-full rounded-md border border-border bg-background p-3 text-left hover:bg-muted"
+            }
+            key={activity.id}
+            type="button"
+          >
+            <div className="mb-2 text-xs text-muted-foreground">{activity.time}</div>
             <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-sm font-medium">{activity.title}</span>
-              <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{activity.status}</span>
+              <span className="line-clamp-2 text-sm font-medium">{activity.title}</span>
             </div>
-            <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-              <span>{activity.time}</span>
+            <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+              <span>{activity.fileCount} {text.top.files}</span>
               <span>
-                {activity.fileCount} {text.top.files} +{activity.additions} -{activity.deletions}
+                <span className="text-accent">+{activity.additions}</span> <span className="text-red-400">-{activity.deletions}</span>
               </span>
             </div>
+            <span className="mt-3 inline-flex rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-medium text-accent">{activity.status}</span>
           </button>
         ))}
         {!data.activities.length ? <p className="text-xs text-muted-foreground">{text.activities.empty}</p> : null}

@@ -4,18 +4,18 @@
 
 :root,
 [data-theme="dark"] {
-  --background: 210 18% 10%;
-  --foreground: 210 20% 96%;
-  --panel: 210 16% 13%;
-  --border: 210 13% 23%;
-  --muted: 210 13% 20%;
-  --muted-foreground: 210 9% 66%;
-  --accent: 166 72% 34%;
+  --background: 210 22% 8%;
+  --foreground: 210 20% 94%;
+  --panel: 211 21% 11%;
+  --border: 211 16% 20%;
+  --muted: 211 18% 16%;
+  --muted-foreground: 212 10% 63%;
+  --accent: 160 72% 42%;
   --accent-foreground: 180 20% 98%;
 }
 
 [data-theme="light"] {
-  --background: 210 20% 97%;
+  --background: 210 20% 96%;
   --foreground: 222 30% 10%;
   --panel: 0 0% 100%;
   --border: 214 22% 86%;

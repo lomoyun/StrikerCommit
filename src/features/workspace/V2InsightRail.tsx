@@ -1,8 +1,11 @@
-import { CheckCircle2 } from "lucide-react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { Button } from "../../components/ui/Button";
+import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { V2Data } from "./v2Model";
+
+type InsightTab = "summary" | "cleanup" | "risk" | "commit";
 
 interface InsightRailProps {
   data: V2Data;
@@ -13,58 +16,107 @@ interface InsightRailProps {
   onSuggestCommit: () => void;
 }
 
-export function InsightRail({
-  data,
-  text,
-  onAnalyzeCleanup,
-  onGenerateSummary,
-  onPreview,
-  onSuggestCommit,
-}: InsightRailProps) {
+const tabs: InsightTab[] = ["summary", "cleanup", "risk", "commit"];
+
+export function InsightRail(props: InsightRailProps) {
+  const [activeTab, setActiveTab] = useState<InsightTab>("summary");
+
   return (
-    <aside className="min-w-0 overflow-auto border-l border-border bg-panel p-3">
-      <h2 className="mb-3 text-sm font-semibold">{text.insight.title}</h2>
-      <InsightBlock action={text.review.copy} title={text.insight.summary} onAction={onGenerateSummary}>
-        {(data.summary?.mainChanges ?? [text.empty.noSummary]).map((item) => <p key={item}>{item}</p>)}
-      </InsightBlock>
-      <InsightBlock action={text.actions.analyze} title={text.insight.cleanup} onAction={onAnalyzeCleanup}>
-        {data.cleanup.map((item) => <p key={item.path}>{item.action}: {item.path}</p>)}
-        {!data.cleanup.length ? <p>{text.empty.noCleanup}</p> : null}
-      </InsightBlock>
-      <InsightBlock title={text.insight.risk}>
-        <p>{data.riskLabel}</p>
-        {(data.summary?.possibleImpact ?? []).map((item) => <p key={item}>{item}</p>)}
-      </InsightBlock>
-      <InsightBlock action={text.actions.suggest} title={text.insight.commit} onAction={onSuggestCommit}>
-        <p>{data.commit?.message ?? text.empty.noCommit}</p>
-        <p>{text.insight.score}: {Math.round((data.commit?.confidence ?? 0) * 100)} / 100</p>
-        <Button className="mt-2" onClick={() => onPreview(text.danger.commit)} size="sm" variant="outline">
-          <CheckCircle2 className="h-3.5 w-3.5" />
-          {text.actions.preview}
-        </Button>
-      </InsightBlock>
+    <aside className="min-w-0 overflow-auto border-l border-border bg-panel p-4 text-xs">
+      <h2 className="mb-3 text-sm font-semibold">{props.text.insight.title}</h2>
+      <div className="mb-4 flex border-b border-border">
+        {tabs.map((tab) => (
+          <button
+            className={cn("h-8 border-b px-2 text-muted-foreground", activeTab === tab ? "border-accent text-foreground" : "border-transparent")}
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            type="button"
+          >
+            {props.text.insight[tab]}
+          </button>
+        ))}
+      </div>
+      {activeTab === "summary" ? <SummaryTab {...props} /> : null}
+      {activeTab === "cleanup" ? <CleanupTab {...props} /> : null}
+      {activeTab === "risk" ? <RiskTab {...props} /> : null}
+      {activeTab === "commit" ? <CommitTab {...props} /> : null}
     </aside>
   );
 }
 
-function InsightBlock({
-  action,
-  children,
-  onAction,
-  title,
-}: {
-  action?: string;
-  children: ReactNode;
-  onAction?: () => void;
-  title: string;
-}) {
+function SummaryTab({ data, text, onGenerateSummary }: InsightRailProps) {
   return (
-    <div className="mb-3 rounded-md border border-border bg-background p-3 text-xs">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="font-semibold">{title}</h3>
-        {action && onAction ? <Button onClick={onAction} size="sm" variant="ghost">{action}</Button> : null}
-      </div>
-      <div className="space-y-1 text-muted-foreground">{children}</div>
+    <div className="space-y-5">
+      <Section title={text.insight.aiSummary}>
+        {(data.summary?.mainChanges ?? [text.empty.noSummary]).map((item) => <p className="leading-5" key={item}>{item}</p>)}
+      </Section>
+      <Section title={text.insight.keyChanges}>
+        {(data.summary?.mainChanges ?? []).map((item) => <p key={item}>- {item}</p>)}
+        {!data.summary?.mainChanges.length ? <p>{text.empty.noSummary}</p> : null}
+      </Section>
+      <Section title={text.insight.impact}>
+        <div className="flex flex-wrap gap-1.5">
+          {(data.summary?.possibleImpact ?? ["Task Detail API", "AsyncSession", "WebSocket Log Stream"]).map((item) => (
+            <span className="rounded-full bg-accent/15 px-2 py-1 text-[11px] text-accent" key={item}>{item}</span>
+          ))}
+        </div>
+      </Section>
+      <Section title={text.insight.tests}>
+        {(data.summary?.suggestedVerification ?? ["pytest tests/unit/test_task_detail.py"]).map((item) => <p key={item}>{item}</p>)}
+      </Section>
+      <Button onClick={onGenerateSummary} size="sm" variant="outline">{text.actions.analyze}</Button>
     </div>
+  );
+}
+
+function CleanupTab({ data, text, onAnalyzeCleanup }: InsightRailProps) {
+  return (
+    <div className="space-y-3">
+      {data.cleanup.map((item) => (
+        <div className="rounded-md border border-border bg-background p-3" key={item.path}>
+          <div className="font-mono text-foreground">{item.path}</div>
+          <div className="mt-1 text-muted-foreground">{item.action}: {item.reason}</div>
+        </div>
+      ))}
+      {!data.cleanup.length ? <p className="text-muted-foreground">{text.empty.noCleanup}</p> : null}
+      <Button onClick={onAnalyzeCleanup} size="sm" variant="outline">{text.actions.analyze}</Button>
+    </div>
+  );
+}
+
+function RiskTab({ data, text }: InsightRailProps) {
+  return (
+    <div className="space-y-4 text-muted-foreground">
+      <Section title={text.insight.risk}>
+        <p className="font-medium text-amber-400">{data.riskLabel}</p>
+      </Section>
+      <Section title={text.insight.impact}>
+        {(data.summary?.possibleImpact ?? []).map((item) => <p key={item}>- {item}</p>)}
+      </Section>
+    </div>
+  );
+}
+
+function CommitTab({ data, text, onPreview, onSuggestCommit }: InsightRailProps) {
+  return (
+    <div className="space-y-4 text-muted-foreground">
+      <Section title={text.insight.commit}>
+        <p className="font-mono text-foreground">{data.commit?.message ?? text.empty.noCommit}</p>
+        <p>{text.insight.score}: {Math.round((data.commit?.confidence ?? 0) * 100)} / 100</p>
+      </Section>
+      <div className="flex gap-2">
+        <Button onClick={onSuggestCommit} size="sm" variant="outline">{text.actions.suggest}</Button>
+        <Button onClick={() => onPreview(text.danger.commit)} size="sm">{text.actions.preview}</Button>
+      </div>
+    </div>
+  );
+}
+
+function Section({ children, title }: { children: ReactNode; title: string }) {
+  return (
+    <section className="space-y-2 border-b border-border pb-4 last:border-b-0">
+      <h3 className="font-semibold text-foreground">{title}</h3>
+      <div className="space-y-1 text-muted-foreground">{children}</div>
+    </section>
   );
 }
