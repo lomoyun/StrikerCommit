@@ -20,11 +20,11 @@
 
 ## Acceptance Criteria
 
-* [ ] 用户可以看到 commit type 和 message 建议。
-* [ ] 用户可以编辑 commit message 预览。
-* [ ] 用户可以看到拆分建议。
-* [ ] AI 不可用时仍有规则建议。
-* [ ] UI 不会执行真实 `git commit`。
+* [x] 用户可以看到 commit type 和 message 建议。
+* [x] 用户可以编辑 commit message 预览。
+* [x] 用户可以看到拆分建议。
+* [x] AI 不可用时仍有规则建议。
+* [x] UI 不会执行真实 `git commit`。
 
 ## Out of Scope
 
@@ -33,6 +33,8 @@
 
 ## Verification
 
-* 规则建议单元测试。
-* Mock AI 成功/失败测试。
-* 前端手动验证编辑和预览。
+* [x] 规则建议单元测试：`cargo test --manifest-path src-tauri\Cargo.toml`
+* [x] Mock AI 成功/失败测试：`cargo test --manifest-path src-tauri\Cargo.toml`
+* [x] 前端 lint：`npm run lint`
+* [x] 前端构建：`npm run build`
+* [ ] 前端手动验证编辑和预览。
