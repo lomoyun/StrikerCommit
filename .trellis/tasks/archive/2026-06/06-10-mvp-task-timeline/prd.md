@@ -20,11 +20,11 @@
 
 ## Acceptance Criteria
 
-* [ ] 用户可以创建 Task，并在 Timeline 中看到它。
-* [ ] 用户可以归档 Task，归档后状态正确。
-* [ ] 应用重启后 Task Timeline 数据仍存在。
-* [ ] 快照能保存当前仓库和变更统计的最小信息。
-* [ ] SQLite 初始化和重复迁移安全。
+* [x] 用户可以创建 Task，并在 Timeline 中看到它。
+* [x] 用户可以归档 Task，归档后状态正确。
+* [x] 应用重启后 Task Timeline 数据仍存在。
+* [x] 快照能保存当前仓库和变更统计的最小信息。
+* [x] SQLite 初始化和重复迁移安全。
 
 ## Out of Scope
 
@@ -33,5 +33,7 @@
 
 ## Verification
 
-* 临时 SQLite 数据库测试迁移、创建、列表、归档和快照读写。
-* 前端手动验证空态、创建态、归档态。
+* [x] `cargo test --manifest-path src-tauri\Cargo.toml`
+* [x] `npm run lint`
+* [x] `npm run build`
+* [ ] 前端手动验证空态、创建态、归档态。
