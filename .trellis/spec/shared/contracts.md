@@ -50,6 +50,9 @@ Task
   updated_at
   archived_at?
 
+CreateTaskInput
+  title
+
 TaskSnapshot
   task_id
   repository_path
@@ -58,6 +61,19 @@ TaskSnapshot
   summary?
   change_stats
   created_at
+
+ChangeStats
+  changed_files
+  additions
+  deletions
+
+CreateTaskSnapshotInput
+  task_id
+  repository_path
+  branch
+  prompt?
+  summary?
+  change_stats
 
 SummaryResult
   mode: ai | rules

@@ -46,4 +46,44 @@ export interface FileDiff {
   warning?: string;
 }
 
+export type TaskStatus = "active" | "archived";
+
+export interface Task {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  createdAt: string;
+  updatedAt: string;
+  archivedAt?: string;
+}
+
+export interface CreateTaskInput {
+  title: string;
+}
+
+export interface ChangeStats {
+  changedFiles: number;
+  additions: number;
+  deletions: number;
+}
+
+export interface TaskSnapshot {
+  taskId: string;
+  repositoryPath: string;
+  branch: string;
+  prompt?: string;
+  summary?: string;
+  changeStats: ChangeStats;
+  createdAt: string;
+}
+
+export interface CreateTaskSnapshotInput {
+  taskId: string;
+  repositoryPath: string;
+  branch: string;
+  prompt?: string;
+  summary?: string;
+  changeStats: ChangeStats;
+}
+
 export type AsyncStatus = "idle" | "loading" | "success" | "error";

@@ -18,7 +18,20 @@ impl AppError {
         Self::new("RepositoryAccess", message, true, Some(details.into()))
     }
 
-    fn new(code: &str, message: impl Into<String>, recoverable: bool, details: Option<String>) -> Self {
+    pub fn storage(message: impl Into<String>, details: impl Into<String>) -> Self {
+        Self::new("Storage", message, true, Some(details.into()))
+    }
+
+    pub fn validation(message: impl Into<String>, details: impl Into<String>) -> Self {
+        Self::new("Validation", message, true, Some(details.into()))
+    }
+
+    fn new(
+        code: &str,
+        message: impl Into<String>,
+        recoverable: bool,
+        details: Option<String>,
+    ) -> Self {
         Self {
             code: code.to_string(),
             message: message.into(),

@@ -36,7 +36,7 @@ export function App() {
       />
       <main className="grid min-h-0 flex-1 grid-cols-[280px_minmax(420px,1fr)_320px] border-y border-border">
         <aside className="min-w-0 border-r border-border bg-panel">
-          <TimelinePanel />
+          <TimelinePanel repositoryStatus={workspace.repositoryStatus} />
         </aside>
         <section className="grid min-w-0 grid-rows-[260px_minmax(0,1fr)]">
           <ChangeExplorer
