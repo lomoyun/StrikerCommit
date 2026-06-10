@@ -77,12 +77,20 @@ function CleanupTab({ data, text, onAnalyzeCleanup }: InsightRailProps) {
         <div className="rounded-md border border-border bg-background p-3" key={item.path}>
           <div className="font-mono text-foreground">{item.path}</div>
           <div className="mt-1 text-muted-foreground">{item.action}: {item.reason}</div>
+          <div className="mt-2 rounded bg-muted px-2 py-1 text-[11px] text-muted-foreground">
+            {decisionForPath(data, item.path, text)}
+          </div>
         </div>
       ))}
       {!data.cleanup.length ? <p className="text-muted-foreground">{text.empty.noCleanup}</p> : null}
       <Button onClick={onAnalyzeCleanup} size="sm" variant="outline">{text.actions.analyze}</Button>
     </div>
   );
+}
+
+function decisionForPath(data: V2Data, path: string, text: V2Copy) {
+  const decision = data.reviewSession.reviewFiles.find((file) => file.path === path)?.decision ?? "pending";
+  return text.review.decisions[decision];
 }
 
 function RiskTab({ data, text }: InsightRailProps) {

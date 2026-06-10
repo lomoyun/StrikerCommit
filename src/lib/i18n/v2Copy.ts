@@ -62,6 +62,14 @@ export const v2Copy = {
       desktopOnly: "Desktop runtime required",
       previewOnly: "Preview only",
       noDiff: "Select a changed text file to preview its diff.",
+      decisions: {
+        pending: "Pending",
+        keep: "Keep",
+        stage_candidate: "Stage",
+        ignore: "Ignore",
+        delete_candidate: "Delete",
+        exclude_from_commit: "Exclude",
+      },
     },
     insight: {
       title: "Insight",
@@ -88,6 +96,8 @@ export const v2Copy = {
       edit: "Edit Commit Info",
       included: "included",
       excluded: "excluded",
+      ready: "Ready to commit",
+      blocked: "Cleanup pending",
       checks: ["Type is correct", "Scope is clear", "Message is concise", "No obvious risk", "Recommended split reviewed"],
     },
     actions: {
@@ -178,6 +188,14 @@ export const v2Copy = {
       desktopOnly: "需要桌面运行时",
       previewOnly: "仅预览",
       noDiff: "选择一个已变更文本文件查看 Diff。",
+      decisions: {
+        pending: "待审查",
+        keep: "保留",
+        stage_candidate: "暂存",
+        ignore: "忽略",
+        delete_candidate: "删除",
+        exclude_from_commit: "排除",
+      },
     },
     insight: {
       title: "Insight",
@@ -204,6 +222,8 @@ export const v2Copy = {
       edit: "编辑提交信息",
       included: "已包含",
       excluded: "已排除",
+      ready: "可提交",
+      blocked: "清理未完成",
       checks: ["类型正确", "Scope 清晰", "描述简洁", "无明显风险", "建议拆分已检查"],
     },
     actions: {

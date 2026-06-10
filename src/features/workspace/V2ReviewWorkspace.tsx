@@ -2,13 +2,14 @@ import { CheckSquare, Copy, ExternalLink, FileCode2, Plus, SplitSquareHorizontal
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { FileChange } from "../../types/contracts";
-import type { ReviewFile, ReviewFileGroup } from "../../types/reviewSession";
+import type { ReviewDecision, ReviewFile, ReviewFileGroup } from "../../types/reviewSession";
 import type { ReviewDiffMode, V2Data } from "./v2Model";
 
 interface ReviewWorkspaceProps {
   data: V2Data;
   diffMode: ReviewDiffMode;
   text: V2Copy;
+  onDecisionChange: (path: string, decision: ReviewDecision) => void;
   onDiffModeChange: (mode: ReviewDiffMode) => void;
   onPreview: (message: string) => void;
   onSelectFile: (change: FileChange) => void;
@@ -27,7 +28,7 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
       <ReviewHeader data={props.data} text={props.text} />
       <ReviewToolbar data={props.data} diffMode={props.diffMode} stats={stats} text={props.text} onDiffModeChange={props.onDiffModeChange} />
       <div className="grid min-h-0 grid-cols-[240px_minmax(0,1fr)]">
-        <FileGroups files={reviewFiles} text={props.text} onSelectFile={props.onSelectFile} />
+        <FileGroups files={reviewFiles} text={props.text} onDecisionChange={props.onDecisionChange} onSelectFile={props.onSelectFile} />
         <DiffPane data={props.data} diffMode={props.diffMode} lines={lines} text={props.text} onPreview={props.onPreview} />
       </div>
     </section>
@@ -88,7 +89,17 @@ function ReviewToolbar({
   );
 }
 
-function FileGroups({ files, text, onSelectFile }: { files: ReviewFile[]; text: V2Copy; onSelectFile: (change: FileChange) => void }) {
+function FileGroups({
+  files,
+  text,
+  onDecisionChange,
+  onSelectFile,
+}: {
+  files: ReviewFile[];
+  text: V2Copy;
+  onDecisionChange: (path: string, decision: ReviewDecision) => void;
+  onSelectFile: (change: FileChange) => void;
+}) {
   const groups = groupReviewFiles(files);
   return (
     <aside className="min-h-0 overflow-auto border-r border-border p-4">
@@ -100,12 +111,21 @@ function FileGroups({ files, text, onSelectFile }: { files: ReviewFile[]; text: 
           </div>
           <div className="space-y-1">
             {group.files.map((file) => (
-              <button className="grid w-full grid-cols-[18px_minmax(0,1fr)_auto_auto] items-center gap-2 rounded px-1.5 py-1 text-left text-xs hover:bg-muted" key={file.path} onClick={() => onSelectFile(file)} type="button">
-                <CheckSquare className="h-3.5 w-3.5 text-accent" />
-                <span className="truncate font-mono">{shortPath(file.path)}</span>
-                <span className="text-accent">+{file.additions}</span>
-                <span className="text-red-400">-{file.deletions}</span>
-              </button>
+              <div className="rounded px-1.5 py-1 hover:bg-muted" key={file.path}>
+                <button className="grid w-full grid-cols-[18px_minmax(0,1fr)_auto_auto] items-center gap-2 text-left text-xs" onClick={() => onSelectFile(file)} type="button">
+                  <CheckSquare className="h-3.5 w-3.5 text-accent" />
+                  <span className="truncate font-mono">{shortPath(file.path)}</span>
+                  <span className="text-accent">+{file.additions}</span>
+                  <span className="text-red-400">-{file.deletions}</span>
+                </button>
+                <select
+                  className="mt-1 h-6 w-full rounded border border-border bg-background px-1 text-[11px] text-muted-foreground outline-none"
+                  onChange={(event) => onDecisionChange(file.path, event.target.value as ReviewDecision)}
+                  value={file.decision}
+                >
+                  {decisionOptions.map((decision) => <option key={decision} value={decision}>{text.review.decisions[decision]}</option>)}
+                </select>
+              </div>
             ))}
             {!group.files.length ? <p className="px-1.5 py-1 text-xs text-muted-foreground">{text.drawer.empty}</p> : null}
           </div>
@@ -114,6 +134,8 @@ function FileGroups({ files, text, onSelectFile }: { files: ReviewFile[]; text: 
     </aside>
   );
 }
+
+const decisionOptions: ReviewDecision[] = ["pending", "keep", "stage_candidate", "ignore", "delete_candidate", "exclude_from_commit"];
 
 function DiffPane({ data, diffMode, lines, text, onPreview }: { data: V2Data; diffMode: ReviewDiffMode; lines: string[]; text: V2Copy; onPreview: (message: string) => void }) {
   const selectedFile = data.reviewSession.reviewFiles.find((file) => file.path === data.selectedDiff?.path) ?? data.reviewSession.reviewFiles[0];

@@ -17,6 +17,7 @@ export function CommitRail({
   const plan = data.reviewSession.commitPlan;
   const confidence = Math.round(plan.confidence * 100);
   const body = plan.body ?? plan.splitSuggestions.map((item) => `- ${item}`).join("\n");
+  const cleanupBlocked = data.reviewSession.status === "cleanup_needed";
 
   return (
     <aside className="min-w-0 overflow-auto border-l border-border bg-panel p-4 text-xs">
@@ -28,6 +29,9 @@ export function CommitRail({
       <div className="grid grid-cols-2 gap-2 rounded-md border border-border bg-background p-2 text-muted-foreground">
         <span>{plan.recommendedFiles.length} {text.commitRail.included}</span>
         <span>{plan.excludedFiles.length} {text.commitRail.excluded}</span>
+      </div>
+      <div className={cleanupBlocked ? "mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-amber-300" : "mt-3 rounded-md border border-accent/40 bg-accent/10 p-2 text-accent"}>
+        {cleanupBlocked ? text.commitRail.blocked : text.commitRail.ready}
       </div>
       <div className="mt-4">
         <div className="mb-2 flex items-end justify-between">

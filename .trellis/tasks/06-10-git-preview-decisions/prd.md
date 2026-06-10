@@ -28,11 +28,11 @@ Add preview-level Git management decisions to ReviewSession so users can decide 
 
 ## Acceptance Criteria
 
-- [ ] User can change file review decisions in the UI.
-- [ ] Commit Rail updates included/excluded counts from decisions.
-- [ ] Delete/stage/commit actions produce preview-only confirmation UI.
-- [ ] Cleanup pending blocks ready-to-commit state.
-- [ ] `npm run lint` and `npm run build` pass.
+- [x] User can change file review decisions in the UI.
+- [x] Commit Rail updates included/excluded counts from decisions.
+- [x] Delete/stage/commit actions produce preview-only confirmation UI.
+- [x] Cleanup pending blocks ready-to-commit state.
+- [x] `npm run lint` and `npm run build` pass.
 
 ## Out of Scope
 
