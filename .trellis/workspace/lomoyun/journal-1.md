@@ -38,3 +38,36 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 2: UI Redesign V2 polish
+
+**Date**: 2026-06-10
+**Task**: UI Redesign V2 polish
+**Branch**: `feat-mdm-supplement-query`
+
+### Summary
+
+根据 docs/ui1.png 优化 V2 工作台布局：新增 Activity Bar 和 Commit Rail，重构 Review Workspace、Insight tabs、Terminal 展开态，并调整暗色 IDE 视觉与中英文文案。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c33861f` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
