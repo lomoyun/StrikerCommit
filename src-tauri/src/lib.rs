@@ -3,6 +3,7 @@ mod error;
 mod models;
 mod repository;
 mod storage;
+mod summary;
 
 pub fn run() {
     tauri::Builder::default()
@@ -11,6 +12,7 @@ pub fn run() {
             commands::tasks::archive_task,
             commands::tasks::create_task,
             commands::tasks::create_task_snapshot,
+            commands::summary::generate_summary,
             commands::repository::get_file_diff,
             commands::repository::get_repository_status,
             commands::tasks::list_task_snapshots,

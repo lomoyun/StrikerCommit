@@ -75,6 +75,9 @@ CreateTaskSnapshotInput
   summary?
   change_stats
 
+GenerateSummaryInput
+  repository_path
+
 SummaryResult
   mode: ai | rules
   main_changes[]

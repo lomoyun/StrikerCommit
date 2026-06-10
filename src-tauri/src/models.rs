@@ -120,3 +120,26 @@ pub struct ChangeStats {
     pub additions: u32,
     pub deletions: u32,
 }
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GenerateSummaryInput {
+    pub repository_path: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum SummaryMode {
+    Ai,
+    Rules,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SummaryResult {
+    pub mode: SummaryMode,
+    pub main_changes: Vec<String>,
+    pub possible_impact: Vec<String>,
+    pub suggested_verification: Vec<String>,
+    pub warnings: Vec<String>,
+}

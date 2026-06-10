@@ -52,7 +52,7 @@ export function App() {
           <InsightPanel repositoryStatus={workspace.repositoryStatus} />
         </aside>
       </main>
-      <BottomPanel />
+      <BottomPanel repositoryPath={workspace.repositoryPath} repositoryStatus={workspace.repositoryStatus} />
       <footer className="flex h-8 items-center justify-between border-t border-border bg-panel px-3 text-xs text-muted-foreground">
         <div className="flex items-center gap-4">
           <span className="inline-flex items-center gap-1.5">

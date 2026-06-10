@@ -86,4 +86,18 @@ export interface CreateTaskSnapshotInput {
   changeStats: ChangeStats;
 }
 
+export interface GenerateSummaryInput {
+  repositoryPath: string;
+}
+
+export type SummaryMode = "ai" | "rules";
+
+export interface SummaryResult {
+  mode: SummaryMode;
+  mainChanges: string[];
+  possibleImpact: string[];
+  suggestedVerification: string[];
+  warnings: string[];
+}
+
 export type AsyncStatus = "idle" | "loading" | "success" | "error";
