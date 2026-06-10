@@ -20,10 +20,10 @@
 
 ## Acceptance Criteria
 
-* [ ] 用户可以对当前变更生成摘要。
-* [ ] 无 AI key 或 Provider 失败时仍能得到规则摘要。
-* [ ] 摘要包含主要改动、可能影响、建议验证点。
-* [ ] Provider 错误不会破坏仓库状态和 diff UI。
+* [x] 用户可以对当前变更生成摘要。
+* [x] 无 AI key 或 Provider 失败时仍能得到规则摘要。
+* [x] 摘要包含主要改动、可能影响、建议验证点。
+* [x] Provider 错误不会破坏仓库状态和 diff UI。
 
 ## Out of Scope
 
@@ -32,6 +32,8 @@
 
 ## Verification
 
-* Mock Provider 成功、失败、超时。
-* 规则 fallback 单元测试。
-* 前端手动验证 Summary 面板状态。
+* [x] Mock Provider 成功、失败、超时：`cargo test --manifest-path src-tauri\Cargo.toml`
+* [x] 规则 fallback 单元测试：`cargo test --manifest-path src-tauri\Cargo.toml`
+* [x] 前端 lint：`npm run lint`
+* [x] 前端构建：`npm run build`
+* [ ] 前端手动验证 Summary 面板状态。
