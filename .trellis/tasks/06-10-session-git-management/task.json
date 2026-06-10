@@ -1,0 +1,31 @@
+{
+  "id": "session-git-management",
+  "name": "session-git-management",
+  "title": "Session Git Management",
+  "description": "",
+  "status": "planning",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "lomoyun",
+  "assignee": "lomoyun",
+  "createdAt": "2026-06-10",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "feat-mdm-supplement-query",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "06-10-review-session-view-model",
+    "06-10-review-session-ui-binding",
+    "06-10-session-persistence-planning",
+    "06-10-git-preview-decisions"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}
