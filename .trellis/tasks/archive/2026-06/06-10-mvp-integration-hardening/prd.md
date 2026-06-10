@@ -26,10 +26,10 @@
 ## Acceptance Criteria
 
 * [ ] 端到端流程可手动完成。
-* [ ] lint/typecheck/build 或项目等价验证完成并记录结果。
-* [ ] 关键失败场景有用户可理解提示。
-* [ ] README 说明 MVP 能力、限制和本地运行方式。
-* [ ] 性能基线记录到任务或文档。
+* [x] lint/typecheck/build 或项目等价验证完成并记录结果。
+* [x] 关键失败场景有用户可理解提示。
+* [x] README 说明 MVP 能力、限制和本地运行方式。
+* [x] 性能基线记录到任务或文档。
 
 ## Out of Scope
 
@@ -39,6 +39,8 @@
 
 ## Verification
 
-* 全量项目验证命令。
-* 手动 smoke test。
-* 检查 destructive action 不会无确认执行。
+* [x] 全量项目验证命令：`cargo test --manifest-path src-tauri\Cargo.toml`、`npm run lint`、`npm run build`
+* [x] Git 扫描性能基线：`git status --porcelain=v1` 282.89 ms；`git diff --numstat` 196.29 ms
+* [x] 静态预览 smoke：`npm run dev` 后 `http://127.0.0.1:1420/` 返回 HTTP 200。
+* [ ] Tauri runtime 手动 smoke test。
+* [x] 检查 destructive action 不会无确认执行：MVP 无真实 commit/delete 后端命令，README 已记录限制。
