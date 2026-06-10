@@ -13,6 +13,10 @@ export const v2Copy = {
       demo: "Demo Mode",
       live: "Live Mode",
       files: "files",
+      base: "base",
+      head: "head",
+      dirty: "dirty",
+      clean: "clean",
     },
     activityBar: {
       activities: "Activities",
@@ -72,6 +76,7 @@ export const v2Copy = {
       keyChanges: "Key Changes",
       impact: "Impact",
       tests: "Tests",
+      lowRisk: "Low-risk session.",
     },
     commitRail: {
       title: "Commit",
@@ -81,6 +86,8 @@ export const v2Copy = {
       description: "Extended Description",
       apply: "Apply Suggestion",
       edit: "Edit Commit Info",
+      included: "included",
+      excluded: "excluded",
       checks: ["Type is correct", "Scope is clear", "Message is concise", "No obvious risk", "Recommended split reviewed"],
     },
     actions: {
@@ -122,6 +129,10 @@ export const v2Copy = {
       demo: "演示模式",
       live: "真实模式",
       files: "个文件",
+      base: "base",
+      head: "head",
+      dirty: "dirty",
+      clean: "clean",
     },
     activityBar: {
       activities: "活动",
@@ -181,6 +192,7 @@ export const v2Copy = {
       keyChanges: "Key Changes",
       impact: "Impact",
       tests: "Tests",
+      lowRisk: "低风险会话。",
     },
     commitRail: {
       title: "Commit",
@@ -190,6 +202,8 @@ export const v2Copy = {
       description: "Extended Description",
       apply: "应用建议",
       edit: "编辑提交信息",
+      included: "已包含",
+      excluded: "已排除",
       checks: ["类型正确", "Scope 清晰", "描述简洁", "无明显风险", "建议拆分已检查"],
     },
     actions: {

@@ -14,17 +14,21 @@ export function CommitRail({
   onPreview: (message: string) => void;
   onSuggestCommit: () => void;
 }) {
-  const confidence = Math.round((data.commit?.confidence ?? 0.87) * 100);
-  const message = data.commit?.message ?? text.empty.noCommit;
-  const body = data.commit?.body ?? "- use explicit query to load task result\n- avoid implicit IO before commit";
+  const plan = data.reviewSession.commitPlan;
+  const confidence = Math.round(plan.confidence * 100);
+  const body = plan.body ?? plan.splitSuggestions.map((item) => `- ${item}`).join("\n");
 
   return (
     <aside className="min-w-0 overflow-auto border-l border-border bg-panel p-4 text-xs">
       <h2 className="mb-4 text-sm font-semibold">{text.commitRail.title}</h2>
-      <Field label={text.commitRail.type} value={data.commit?.type ?? "fix"} />
-      <Field label={text.commitRail.scope} value="task" />
-      <TextArea label={text.commitRail.message} value={message} />
+      <Field label={text.commitRail.type} value={plan.type} />
+      <Field label={text.commitRail.scope} value={plan.scope ?? "session"} />
+      <TextArea label={text.commitRail.message} value={plan.message} />
       <TextArea label={text.commitRail.description} value={body} />
+      <div className="grid grid-cols-2 gap-2 rounded-md border border-border bg-background p-2 text-muted-foreground">
+        <span>{plan.recommendedFiles.length} {text.commitRail.included}</span>
+        <span>{plan.excludedFiles.length} {text.commitRail.excluded}</span>
+      </div>
       <div className="mt-4">
         <div className="mb-2 flex items-end justify-between">
           <span className="font-medium">{text.insight.score}</span>
@@ -38,15 +42,15 @@ export function CommitRail({
         </div>
       </div>
       <div className="mt-4 space-y-2 text-muted-foreground">
-        {text.commitRail.checks.map((item) => (
-          <div className="flex items-center justify-between gap-2" key={item}>
+        {plan.checklist.map((item) => (
+          <div className="flex items-center justify-between gap-2" key={item.label}>
             <span className="inline-flex min-w-0 items-center gap-2">
               <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm border border-border">
-                <Check className="h-3 w-3 text-accent" />
+                <Check className={item.status === "passed" ? "h-3 w-3 text-accent" : "h-3 w-3 text-amber-400"} />
               </span>
-              <span className="truncate">{item}</span>
+              <span className="truncate">{item.label}</span>
             </span>
-            <Check className="h-3.5 w-3.5 text-accent" />
+            <Check className={item.status === "passed" ? "h-3.5 w-3.5 text-accent" : "h-3.5 w-3.5 text-amber-400"} />
           </div>
         ))}
       </div>

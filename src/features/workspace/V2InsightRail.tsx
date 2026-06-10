@@ -45,24 +45,25 @@ export function InsightRail(props: InsightRailProps) {
 }
 
 function SummaryTab({ data, text, onGenerateSummary }: InsightRailProps) {
+  const summary = data.reviewSession.summary;
   return (
     <div className="space-y-5">
       <Section title={text.insight.aiSummary}>
-        {(data.summary?.mainChanges ?? [text.empty.noSummary]).map((item) => <p className="leading-5" key={item}>{item}</p>)}
+        {(summary?.mainChanges ?? [text.empty.noSummary]).map((item) => <p className="leading-5" key={item}>{item}</p>)}
       </Section>
       <Section title={text.insight.keyChanges}>
-        {(data.summary?.mainChanges ?? []).map((item) => <p key={item}>- {item}</p>)}
-        {!data.summary?.mainChanges.length ? <p>{text.empty.noSummary}</p> : null}
+        {(summary?.mainChanges ?? []).map((item) => <p key={item}>- {item}</p>)}
+        {!summary?.mainChanges.length ? <p>{text.empty.noSummary}</p> : null}
       </Section>
       <Section title={text.insight.impact}>
         <div className="flex flex-wrap gap-1.5">
-          {(data.summary?.possibleImpact ?? ["Task Detail API", "AsyncSession", "WebSocket Log Stream"]).map((item) => (
+          {(data.reviewSession.riskAssessment.impactedAreas.length ? data.reviewSession.riskAssessment.impactedAreas : summary?.possibleImpact ?? ["Task Detail API"]).map((item) => (
             <span className="rounded-full bg-accent/15 px-2 py-1 text-[11px] text-accent" key={item}>{item}</span>
           ))}
         </div>
       </Section>
       <Section title={text.insight.tests}>
-        {(data.summary?.suggestedVerification ?? ["pytest tests/unit/test_task_detail.py"]).map((item) => <p key={item}>{item}</p>)}
+        {data.reviewSession.riskAssessment.suggestedVerification.map((item) => <p key={item}>{item}</p>)}
       </Section>
       <Button onClick={onGenerateSummary} size="sm" variant="outline">{text.actions.analyze}</Button>
     </div>
@@ -85,24 +86,28 @@ function CleanupTab({ data, text, onAnalyzeCleanup }: InsightRailProps) {
 }
 
 function RiskTab({ data, text }: InsightRailProps) {
+  const risk = data.reviewSession.riskAssessment;
   return (
     <div className="space-y-4 text-muted-foreground">
       <Section title={text.insight.risk}>
-        <p className="font-medium text-amber-400">{data.riskLabel}</p>
+        <p className="font-medium text-amber-400">{data.riskLabel} ({risk.score}/100)</p>
       </Section>
       <Section title={text.insight.impact}>
-        {(data.summary?.possibleImpact ?? []).map((item) => <p key={item}>- {item}</p>)}
+        {risk.reasons.map((item) => <p key={`${item.type}-${item.message}`}>- {item.message}</p>)}
+        {!risk.reasons.length ? <p>- {text.insight.lowRisk}</p> : null}
       </Section>
     </div>
   );
 }
 
 function CommitTab({ data, text, onPreview, onSuggestCommit }: InsightRailProps) {
+  const plan = data.reviewSession.commitPlan;
   return (
     <div className="space-y-4 text-muted-foreground">
       <Section title={text.insight.commit}>
-        <p className="font-mono text-foreground">{data.commit?.message ?? text.empty.noCommit}</p>
-        <p>{text.insight.score}: {Math.round((data.commit?.confidence ?? 0) * 100)} / 100</p>
+        <p className="font-mono text-foreground">{plan.message ?? text.empty.noCommit}</p>
+        <p>{text.insight.score}: {Math.round(plan.confidence * 100)} / 100</p>
+        <p>{plan.recommendedFiles.length} {text.commitRail.included} / {plan.excludedFiles.length} {text.commitRail.excluded}</p>
       </Section>
       <div className="flex gap-2">
         <Button onClick={onSuggestCommit} size="sm" variant="outline">{text.actions.suggest}</Button>

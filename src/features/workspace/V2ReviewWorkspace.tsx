@@ -2,6 +2,7 @@ import { CheckSquare, Copy, ExternalLink, FileCode2, Plus, SplitSquareHorizontal
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { FileChange } from "../../types/contracts";
+import type { ReviewFile, ReviewFileGroup } from "../../types/reviewSession";
 import type { ReviewDiffMode, V2Data } from "./v2Model";
 
 interface ReviewWorkspaceProps {
@@ -15,7 +16,8 @@ interface ReviewWorkspaceProps {
 
 export function ReviewWorkspace(props: ReviewWorkspaceProps) {
   const lines = props.data.selectedDiff?.hunks.flatMap((hunk) => [hunk.header, ...hunk.lines]) ?? [props.text.review.noDiff];
-  const stats = props.data.repositoryStatus.changes.reduce((sum, file) => ({
+  const reviewFiles = props.data.reviewSession.reviewFiles;
+  const stats = reviewFiles.reduce((sum, file) => ({
     additions: sum.additions + file.additions,
     deletions: sum.deletions + file.deletions,
   }), { additions: 0, deletions: 0 });
@@ -25,7 +27,7 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
       <ReviewHeader data={props.data} text={props.text} />
       <ReviewToolbar data={props.data} diffMode={props.diffMode} stats={stats} text={props.text} onDiffModeChange={props.onDiffModeChange} />
       <div className="grid min-h-0 grid-cols-[240px_minmax(0,1fr)]">
-        <FileGroups data={props.data} text={props.text} onSelectFile={props.onSelectFile} />
+        <FileGroups files={reviewFiles} text={props.text} onSelectFile={props.onSelectFile} />
         <DiffPane data={props.data} diffMode={props.diffMode} lines={lines} text={props.text} onPreview={props.onPreview} />
       </div>
     </section>
@@ -86,10 +88,11 @@ function ReviewToolbar({
   );
 }
 
-function FileGroups({ data, text, onSelectFile }: Pick<ReviewWorkspaceProps, "data" | "text" | "onSelectFile">) {
+function FileGroups({ files, text, onSelectFile }: { files: ReviewFile[]; text: V2Copy; onSelectFile: (change: FileChange) => void }) {
+  const groups = groupReviewFiles(files);
   return (
     <aside className="min-h-0 overflow-auto border-r border-border p-4">
-      {data.fileGroups.map((group) => (
+      {groups.map((group) => (
         <div className="mb-5" key={group.id}>
           <div className="mb-2 flex items-center justify-between">
             <h3 className="text-xs font-semibold text-foreground">{text.review.groups[group.id]} ({group.files.length})</h3>
@@ -113,14 +116,15 @@ function FileGroups({ data, text, onSelectFile }: Pick<ReviewWorkspaceProps, "da
 }
 
 function DiffPane({ data, diffMode, lines, text, onPreview }: { data: V2Data; diffMode: ReviewDiffMode; lines: string[]; text: V2Copy; onPreview: (message: string) => void }) {
+  const selectedFile = data.reviewSession.reviewFiles.find((file) => file.path === data.selectedDiff?.path) ?? data.reviewSession.reviewFiles[0];
   return (
     <div className="relative min-h-0 overflow-auto bg-[#10161d] p-3 font-mono text-xs text-slate-300">
       <div className="mb-2 flex h-8 items-center justify-between rounded-md border border-slate-800 bg-[#151c24] px-2">
         <span className="inline-flex min-w-0 items-center gap-2">
           <FileCode2 className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className="truncate">{data.selectedDiff?.path ?? data.repositoryStatus.changes[0]?.path ?? text.review.noDiff}</span>
+          <span className="truncate">{selectedFile?.path ?? text.review.noDiff}</span>
         </span>
-        <span><span className="text-accent">+120</span> <span className="text-red-400">-32</span></span>
+        <span><span className="text-accent">+{selectedFile?.additions ?? 0}</span> <span className="text-red-400">-{selectedFile?.deletions ?? 0}</span></span>
       </div>
       <div className="absolute right-6 top-32 flex gap-1 rounded-md border border-slate-700 bg-[#1b2430] p-1 shadow-xl">
         {[Copy, ExternalLink, SplitSquareHorizontal].map((Icon, index) => (
@@ -153,6 +157,19 @@ function SideBySideDiff({ lines, text }: { lines: string[]; text: V2Copy }) {
 
 function diffButton(active: boolean) {
   return cn("h-7 rounded px-3", active ? "bg-muted text-foreground" : "text-muted-foreground");
+}
+
+function groupReviewFiles(files: ReviewFile[]) {
+  const groupOrder: Array<{ id: keyof V2Copy["review"]["groups"]; group: ReviewFileGroup }> = [
+    { id: "taskFiles", group: "task" },
+    { id: "relatedFiles", group: "related" },
+    { id: "debugFiles", group: "debug" },
+    { id: "tempFiles", group: "temp" },
+  ];
+  return groupOrder.map((item) => ({
+    id: item.id,
+    files: files.filter((file) => file.group === item.group),
+  }));
 }
 
 function shortPath(path: string) {

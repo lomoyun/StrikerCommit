@@ -15,6 +15,10 @@ export function TopBar({
   onRefresh,
   onThemeChange,
 }: V2WorkbenchProps & { onDrawerOpen: () => void }) {
+  const reviewSession = data.reviewSession;
+  const baseCommit = shortCommit(reviewSession.agentSession.baseCommit);
+  const headCommit = shortCommit(reviewSession.currentSnapshot.headCommit);
+
   return (
     <header className="flex h-14 items-center justify-between border-b border-border bg-panel px-3">
       <div className="flex min-w-0 items-center gap-3">
@@ -36,6 +40,10 @@ export function TopBar({
               {data.repositoryStatus.changes.length} {text.top.files}
             </span>
             <span>{data.riskLabel}</span>
+            <span>
+              {text.top.base} {baseCommit} - {text.top.head} {headCommit}
+            </span>
+            <span>{reviewSession.currentSnapshot.isDirty ? text.top.dirty : text.top.clean}</span>
           </div>
         </div>
       </div>
@@ -52,6 +60,10 @@ export function TopBar({
       />
     </header>
   );
+}
+
+function shortCommit(value: string) {
+  return value.slice(0, 7);
 }
 
 function Toolbar({
