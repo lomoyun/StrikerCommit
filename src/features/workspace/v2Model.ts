@@ -1,0 +1,219 @@
+import type {
+  CleanupSuggestion,
+  CommitSuggestion,
+  FileChange,
+  FileDiff,
+  RepositoryStatus,
+  SummaryResult,
+  Task,
+} from "../../types/contracts";
+
+export type ThemeMode = "dark" | "light";
+export type ReviewDiffMode = "unified" | "sideBySide";
+export type ActivityStatus = "Reviewing" | "Committed" | "Cleanup Needed" | "Risk Medium" | "Draft";
+export type ReviewGroupId = "taskFiles" | "relatedFiles" | "debugFiles" | "tempFiles";
+
+export interface ActivityCard {
+  id: string;
+  title: string;
+  status: ActivityStatus;
+  time: string;
+  fileCount: number;
+  additions: number;
+  deletions: number;
+}
+
+export interface ReviewGroup {
+  id: ReviewGroupId;
+  title: string;
+  files: FileChange[];
+}
+
+export interface ReviewContext {
+  title: string;
+  startedAt: string;
+  endedAt: string;
+  agent: string;
+  duration: string;
+  prompt: string;
+  commands: string[];
+}
+
+export interface V2Data {
+  mode: "demo" | "live";
+  repositoryPath: string;
+  branch: string;
+  statusLabel: string;
+  riskLabel: string;
+  repositoryStatus: RepositoryStatus;
+  activities: ActivityCard[];
+  review: ReviewContext;
+  fileGroups: ReviewGroup[];
+  selectedDiff: FileDiff | null;
+  summary: SummaryResult | null;
+  cleanup: CleanupSuggestion[];
+  commit: CommitSuggestion | null;
+}
+
+export function buildLiveV2Data(input: {
+  repositoryPath: string;
+  repositoryStatus: RepositoryStatus | null;
+  selectedDiff: FileDiff | null;
+  selectedTask: Task | null;
+  summary: SummaryResult | null;
+  cleanup: CleanupSuggestion[];
+  commit: CommitSuggestion | null;
+}): V2Data | null {
+  if (!input.repositoryStatus) {
+    return null;
+  }
+
+  const title = input.selectedTask?.title ?? "Current review";
+  return {
+    mode: "live",
+    repositoryPath: input.repositoryPath,
+    branch: input.repositoryStatus.branch,
+    statusLabel: input.repositoryStatus.isDirty ? "Reviewing" : "Committed",
+    riskLabel: riskForChanges(input.repositoryStatus.changes),
+    repositoryStatus: input.repositoryStatus,
+    activities: buildActivities(input.repositoryStatus, title),
+    review: {
+      title,
+      startedAt: formatEpoch(input.selectedTask?.createdAt),
+      endedAt: input.selectedTask?.archivedAt ? formatEpoch(input.selectedTask.archivedAt) : "In progress",
+      agent: "ADW",
+      duration: "Live session",
+      prompt: input.summary?.mainChanges[0] ?? "No prompt captured yet",
+      commands: ["git status", "git diff", "npm run lint", "npm run build"],
+    },
+    fileGroups: groupReviewFiles(input.repositoryStatus.changes),
+    selectedDiff: input.selectedDiff,
+    summary: input.summary,
+    cleanup: input.cleanup,
+    commit: input.commit,
+  };
+}
+
+export const demoV2Data: V2Data = {
+  mode: "demo",
+  repositoryPath: "E:\\projects\\O-Ring Platform",
+  branch: "main",
+  statusLabel: "Reviewing",
+  riskLabel: "Risk: Medium",
+  repositoryStatus: {
+    path: "E:\\projects\\O-Ring Platform",
+    branch: "main",
+    head: "a1b2c3d",
+    isDirty: true,
+    scanStartedAt: "1765321200",
+    scanDurationMs: 186,
+    warnings: [],
+    changes: [
+      file("src/services/task_service.py", "modified", 124, 32),
+      file("src/api/task.py", "modified", 58, 12),
+      file("src/schema/task.py", "modified", 36, 8),
+      file("tests/test_task_detail.py", "added", 30, 0),
+      file("debug/debug_task.py", "untracked", 12, 0),
+      file("tmp/temp_result.json", "untracked", 0, 0),
+      file("logs/debug.log", "untracked", 0, 0),
+    ],
+  },
+  activities: [
+    { id: "1", title: "Fix AsyncSession Loading", status: "Reviewing", time: "Today 16:02", fileCount: 7, additions: 248, deletions: 63 },
+    { id: "2", title: "Add O-Ring Order Field", status: "Committed", time: "Today 13:40", fileCount: 3, additions: 56, deletions: 4 },
+    { id: "3", title: "Refactor Selection Flow", status: "Risk Medium", time: "Yesterday", fileCount: 12, additions: 391, deletions: 122 },
+  ],
+  review: {
+    title: "Fix AsyncSession Loading",
+    startedAt: "15:20",
+    endedAt: "16:02",
+    agent: "Claude Code",
+    duration: "42m",
+    prompt: "Fix greenlet_spawn error in task detail endpoint",
+    commands: ["uv run pytest", "git diff", "git status"],
+  },
+  fileGroups: [],
+  selectedDiff: {
+    path: "src/services/task_service.py",
+    kind: "text",
+    warning: "Unified demo diff",
+    hunks: [{ header: "@@ load task detail @@", lines: ["- result = task.result", "+ result = await load_task_result(task.id)", "+ attachments = await load_attachments(task.id)"] }],
+  },
+  summary: {
+    mode: "rules",
+    mainChanges: ["Explicitly loads task result and attachments before serializing response."],
+    possibleImpact: ["Task Detail API", "Task List API", "WebSocket Log Stream"],
+    suggestedVerification: ["task_result empty", "attachments empty", "failed task status"],
+    warnings: ["Demo Mode uses sample data."],
+  },
+  cleanup: [
+    { path: "debug/debug_task.py", category: "debug", action: "review", reason: "Debug helper should be reviewed", requiresConfirmation: false },
+    { path: "tmp/temp_result.json", category: "temp", action: "delete", reason: "Temporary result file", requiresConfirmation: true },
+  ],
+  commit: {
+    type: "fix",
+    message: "fix(task): resolve async task detail loading issue",
+    body: "Avoid implicit IO during task detail serialization.",
+    splitSuggestions: ["Keep API and tests together", "Review debug files before staging"],
+    confidence: 0.87,
+    warnings: ["Suggested split is optional."],
+  },
+};
+
+demoV2Data.fileGroups = groupReviewFiles(demoV2Data.repositoryStatus.changes);
+
+export function groupReviewFiles(changes: FileChange[]): ReviewGroup[] {
+  const tempFiles = changes.filter((change) => isTempFile(change.path));
+  const debugFiles = changes.filter((change) => !isTempFile(change.path) && isDebugFile(change.path));
+  const relatedFiles = changes.filter((change) => !isTempFile(change.path) && !isDebugFile(change.path) && isRelatedFile(change.path));
+  const taskFiles = changes.filter((change) => !isTempFile(change.path) && !isDebugFile(change.path) && !isRelatedFile(change.path) && isTaskFile(change.path));
+
+  return [
+    { id: "taskFiles", title: "Task Files", files: taskFiles },
+    { id: "relatedFiles", title: "Related Files", files: relatedFiles },
+    { id: "debugFiles", title: "Debug Files", files: debugFiles },
+    { id: "tempFiles", title: "Temp Files", files: tempFiles },
+  ] satisfies ReviewGroup[];
+}
+
+function buildActivities(status: RepositoryStatus, title: string): ActivityCard[] {
+  return [{
+    id: "current",
+    title,
+    status: status.isDirty ? "Reviewing" : "Committed",
+    time: "Now",
+    fileCount: status.changes.length,
+    additions: status.changes.reduce((total, change) => total + change.additions, 0),
+    deletions: status.changes.reduce((total, change) => total + change.deletions, 0),
+  }];
+}
+
+function file(path: string, status: FileChange["status"], additions: number, deletions: number): FileChange {
+  return { path, status, additions, deletions, isBinary: false };
+}
+
+function riskForChanges(changes: FileChange[]): string {
+  return changes.length > 10 || changes.some((change) => change.status === "deleted") ? "Risk: Medium" : "Risk: Low";
+}
+
+function formatEpoch(value?: string): string {
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000).toLocaleTimeString() : "Not captured";
+}
+
+function isTaskFile(path: string): boolean {
+  return path.startsWith("src/") || path.startsWith("src-tauri/") || path.startsWith("tests/");
+}
+
+function isRelatedFile(path: string): boolean {
+  return path.includes("schema") || path.includes("api") || path.endsWith(".toml") || path.endsWith(".json");
+}
+
+function isDebugFile(path: string): boolean {
+  return path.toLowerCase().includes("debug") || path.endsWith(".log");
+}
+
+function isTempFile(path: string): boolean {
+  const normalized = path.toLowerCase();
+  return normalized.includes("tmp/") || normalized.includes("temp") || normalized.includes("target/");
+}

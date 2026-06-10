@@ -2,7 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
+:root,
+[data-theme="dark"] {
   --background: 210 18% 10%;
   --foreground: 210 20% 96%;
   --panel: 210 16% 13%;
@@ -11,6 +12,17 @@
   --muted-foreground: 210 9% 66%;
   --accent: 166 72% 34%;
   --accent-foreground: 180 20% 98%;
+}
+
+[data-theme="light"] {
+  --background: 210 20% 97%;
+  --foreground: 222 30% 10%;
+  --panel: 0 0% 100%;
+  --border: 214 22% 86%;
+  --muted: 210 30% 94%;
+  --muted-foreground: 215 10% 42%;
+  --accent: 158 64% 41%;
+  --accent-foreground: 0 0% 100%;
 }
 
 * {
