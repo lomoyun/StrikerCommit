@@ -44,12 +44,12 @@ ReviewSession
 
 ## Acceptance Criteria
 
-- [ ] ReviewSession can be built from existing task, repository status, selected diff, summary, cleanup, and commit suggestion data.
-- [ ] UI can render Activities, Review Files, Insight, and Commit Rail from ReviewSession.
-- [ ] Review files support preview-level decisions without executing real Git writes.
-- [ ] Commit Plan distinguishes included and excluded files.
-- [ ] Risk and cleanup are visible as part of the session workflow.
-- [ ] Dangerous actions remain preview-only unless a later task explicitly enables controlled execution.
+- [x] ReviewSession can be built from existing task, repository status, selected diff, summary, cleanup, and commit suggestion data.
+- [x] UI can render Activities, Review Files, Insight, and Commit Rail from ReviewSession.
+- [x] Review files support preview-level decisions without executing real Git writes.
+- [x] Commit Plan distinguishes included and excluded files.
+- [x] Risk and cleanup are visible as part of the session workflow.
+- [x] Dangerous actions remain preview-only unless a later task explicitly enables controlled execution.
 
 ## Out of Scope
 
