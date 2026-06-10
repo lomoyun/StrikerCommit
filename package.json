@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
+    "dev": "node scripts/serve-dist.mjs",
+    "dev:build": "npm run build && node scripts/serve-dist.mjs",
+    "vite:dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
+    "postinstall": "node scripts/patch-vite-windows-realpath.mjs",
     "tauri:dev": "tauri dev",
     "build": "tsc && vite build",
     "tauri:build": "tauri build",

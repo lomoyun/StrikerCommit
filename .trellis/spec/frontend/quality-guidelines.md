@@ -24,6 +24,19 @@ For UI changes, verify:
 
 When automated tests are added, prefer component tests for panels and pure tests for formatting/grouping functions.
 
+## Local Preview On Windows
+
+On this workspace, `npm run dev` serves the already-built `dist/` directory through `scripts/serve-dist.mjs`. This avoids Vite dev server dependency scanning and HMR paths that can call blocked Windows child processes and fail with `spawn EPERM`.
+
+Use this flow for browser checks:
+
+```bash
+npm run build
+npm run dev
+```
+
+Use `npm run vite:dev` only when explicitly debugging Vite HMR behavior. If `vite:dev` fails with `spawn EPERM`, do not keep retrying it; use the static preview flow above.
+
 ## Forbidden Patterns
 
 - Marketing hero pages as the MVP entry point.

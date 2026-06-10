@@ -41,4 +41,5 @@
 * `npm run lint` 通过。
 * `npm run build` 通过。
 * `cargo check --manifest-path src-tauri\Cargo.toml` 通过。
-* `npm run dev` 已启动，`http://127.0.0.1:1420` 返回 HTTP 200，页面 title 为 `ADW`。
+* `npm run dev` 已改为静态预览服务，`http://127.0.0.1:1420` 返回 HTTP 200，页面 title 为 `ADW`。
+* Windows 当前环境下 `vite:dev` 可能因 Vite/esbuild 子进程或 realpath 优化触发 `spawn EPERM`；MVP shell 采用 `npm run build` + 静态预览规避该环境问题。
