@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Tauri/Rust module layout for the shell"}
+{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "React feature and workbench layout structure"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "ADW workbench component and layout rules"}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "TypeScript contract organization"}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "Initial IPC model boundary"}

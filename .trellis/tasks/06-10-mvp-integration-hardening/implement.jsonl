@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Backend-wide final verification"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "Frontend-wide final verification"}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "End-to-end contract verification"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Cross-layer MVP flow verification"}

@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "AI provider and fallback error behavior"}
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "AI provider diagnostic logging"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "AI fallback and testing requirements"}
+{"file": ".trellis/spec/frontend/hook-guidelines.md", "reason": "Summary async hook behavior"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Summary panel UI states"}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "SummaryResult and AI degradation contracts"}

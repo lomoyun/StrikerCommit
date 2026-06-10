@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Check repository failure behavior"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Check Git safety and test coverage"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Check diff UI states"}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "Check repository and diff contract consistency"}

@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Check backend-wide ADW constraints"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "Check frontend-wide ADW constraints"}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "Check final contract consistency"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Check end-to-end cross-layer flow"}

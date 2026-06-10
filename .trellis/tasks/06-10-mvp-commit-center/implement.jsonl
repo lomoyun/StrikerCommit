@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Commit suggestion and AI fallback errors"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Rule that MVP must not execute real git commit"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Commit Center preview and editor UI"}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "CommitSuggestion type safety"}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "CommitSuggestion contract and no-execute MVP boundary"}

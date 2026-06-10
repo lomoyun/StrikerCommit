@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/backend/database-guidelines.md", "reason": "SQLite persistence and migration rules"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Task service and storage ownership"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Storage and validation errors"}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "Timeline and selected task state ownership"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Timeline panel UI rules"}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "Task and TaskSnapshot contracts"}

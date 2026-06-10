@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Backend entrypoint for ADW Rust/Tauri implementation constraints"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "Frontend entrypoint for ADW React workbench constraints"}
+{"file": ".trellis/spec/shared/index.md", "reason": "Shared IPC and model contract entrypoint"}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "Core MVP model and destructive action contract definitions"}

@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Check Rust/Tauri shell organization"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Check workbench UI quality and layout"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Check frontend verification and forbidden patterns"}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "Check IPC type boundary"}

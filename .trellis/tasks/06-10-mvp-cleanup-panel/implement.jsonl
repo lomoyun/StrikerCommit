@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "CleanupSafety error behavior"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Cleanup safety and path boundary requirements"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Cleanup panel confirmation UI"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Destructive action UI rules"}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "CleanupSuggestion and destructive action contracts"}
