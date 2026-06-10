@@ -32,4 +32,18 @@ export interface RepositoryStatus {
   warnings: string[];
 }
 
+export type FileDiffKind = "text" | "binary" | "tooLarge" | "unavailable";
+
+export interface DiffHunk {
+  header: string;
+  lines: string[];
+}
+
+export interface FileDiff {
+  path: string;
+  kind: FileDiffKind;
+  hunks: DiffHunk[];
+  warning?: string;
+}
+
 export type AsyncStatus = "idle" | "loading" | "success" | "error";

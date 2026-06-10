@@ -3,7 +3,7 @@
   "name": "mvp-repository-diff",
   "title": "MVP Repository Diff",
   "description": "Implement repository open status changes and diff viewer",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": null,
   "scope": null,
   "package": null,

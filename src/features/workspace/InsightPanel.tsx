@@ -1,13 +1,22 @@
 import { Boxes, ShieldAlert, Sparkles } from "lucide-react";
 import { Panel, PanelHeader } from "../../components/ui/Panel";
+import type { RepositoryStatus } from "../../types/contracts";
 
-const insights = [
-  { icon: Boxes, label: "Project map", value: "Waiting for scan" },
-  { icon: Sparkles, label: "AI insight", value: "Fallback ready" },
-  { icon: ShieldAlert, label: "Risk", value: "No analysis yet" },
-];
+interface InsightPanelProps {
+  repositoryStatus: RepositoryStatus | null;
+}
 
-export function InsightPanel() {
+export function InsightPanel({ repositoryStatus }: InsightPanelProps) {
+  const insights = [
+    { icon: Boxes, label: "Project map", value: repositoryStatus?.path ?? "Waiting for scan" },
+    { icon: Sparkles, label: "Branch", value: repositoryStatus?.branch ?? "No repository" },
+    {
+      icon: ShieldAlert,
+      label: "Scan",
+      value: repositoryStatus ? `${repositoryStatus.scanDurationMs} ms · ${repositoryStatus.changes.length} changes` : "No analysis yet",
+    },
+  ];
+
   return (
     <Panel className="flex h-full flex-col">
       <PanelHeader>

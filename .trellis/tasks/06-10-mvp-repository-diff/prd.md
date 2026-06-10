@@ -20,12 +20,12 @@
 
 ## Acceptance Criteria
 
-* [ ] 用户可以打开一个 Git 仓库并看到分支和变更列表。
-* [ ] 变更按 Modified / Added / Deleted / Untracked 分组展示。
-* [ ] 点击文本变更文件可查看 diff。
-* [ ] 二进制或不可用 diff 有清晰空态。
-* [ ] 非 Git 目录或权限错误返回可理解错误。
-* [ ] 记录基础扫描耗时，为 10000+ 文件目标留出性能基线。
+* [x] 用户可以打开一个 Git 仓库并看到分支和变更列表。
+* [x] 变更按 Modified / Added / Deleted / Untracked 分组展示。
+* [x] 点击文本变更文件可查看 diff。
+* [x] 二进制、过大或不可用 diff 有清晰空态。
+* [x] 非 Git 目录或权限错误返回可理解错误。
+* [x] 记录基础扫描耗时，为 10000+ 文件目标留出性能基线。
 
 ## Out of Scope
 
@@ -35,5 +35,8 @@
 
 ## Verification
 
-* 使用 fixture 或真实 Git 仓库测试 clean、dirty、untracked 场景。
-* 运行 Rust 测试和前端 typecheck/build。
+* `npm run typecheck` 通过。
+* `npm run lint` 通过。
+* `npm run build` 通过。
+* `cargo test --manifest-path src-tauri\Cargo.toml` 通过，包含 status 解析单元测试。
+* Rust Core 使用 `git` CLI 读取仓库状态、numstat 和文本 diff；前端通过 typed Tauri wrapper 调用。

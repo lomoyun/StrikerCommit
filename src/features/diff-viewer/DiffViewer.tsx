@@ -1,34 +1,53 @@
 import { Code2 } from "lucide-react";
 import { Panel, PanelHeader } from "../../components/ui/Panel";
+import type { AppError, AsyncStatus, FileDiff } from "../../types/contracts";
 
-const sampleLines = [
-  "Select a changed file to preview its diff.",
-  "Text diffs will appear here with stable line spacing.",
-  "Binary, too-large, or unavailable files will show a clear empty state.",
-];
+interface DiffViewerProps {
+  diff: FileDiff | null;
+  error: AppError | null;
+  status: AsyncStatus;
+}
 
-export function DiffViewer() {
+export function DiffViewer({ diff, error, status }: DiffViewerProps) {
+  const lines = diff?.hunks.flatMap((hunk) => [hunk.header, ...hunk.lines]) ?? [];
+
   return (
     <Panel className="flex h-full flex-col">
       <PanelHeader>
         <div>
           <h2 className="text-sm font-semibold">Diff Viewer</h2>
-          <p className="text-xs text-muted-foreground">Inline text diff</p>
+          <p className="text-xs text-muted-foreground">{diff?.path ?? "Inline text diff"}</p>
         </div>
-        <span className="rounded-sm bg-muted px-2 py-1 text-xs text-muted-foreground">No file selected</span>
+        <span className="rounded-sm bg-muted px-2 py-1 text-xs text-muted-foreground">{diff?.kind ?? status}</span>
       </PanelHeader>
       <div className="min-h-0 flex-1 overflow-auto bg-[#111418] p-4 font-mono text-xs text-slate-300">
         <div className="mb-3 flex items-center gap-2 text-slate-400">
           <Code2 className="h-4 w-4" />
-          Waiting for repository data
+          {diff?.warning ?? error?.message ?? "Waiting for repository data"}
         </div>
-        {sampleLines.map((line, index) => (
+        {(lines.length > 0 ? lines : ["Select a changed text file to preview its diff."]).map((line, index) => (
           <div key={line} className="grid grid-cols-[48px_1fr] gap-3 border-l border-slate-700/70 pl-3">
             <span className="select-none text-right text-slate-600">{index + 1}</span>
-            <span>{line}</span>
+            <span className={lineColor(line)}>{line}</span>
           </div>
         ))}
       </div>
     </Panel>
   );
+}
+
+function lineColor(line: string) {
+  if (line.startsWith("+")) {
+    return "text-emerald-300";
+  }
+
+  if (line.startsWith("-")) {
+    return "text-red-300";
+  }
+
+  if (line.startsWith("@@")) {
+    return "text-sky-300";
+  }
+
+  return "";
 }
