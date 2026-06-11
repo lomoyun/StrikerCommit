@@ -11,6 +11,7 @@ export function TopBar({
   text,
   onDrawerOpen,
   onLanguageChange,
+  onOpenProject,
   onPathChange,
   onRefresh,
   onThemeChange,
@@ -54,6 +55,7 @@ export function TopBar({
         text={text}
         onDrawerOpen={onDrawerOpen}
         onLanguageChange={onLanguageChange}
+        onOpenProject={onOpenProject}
         onPathChange={onPathChange}
         onRefresh={onRefresh}
         onThemeChange={onThemeChange}
@@ -73,10 +75,14 @@ function Toolbar({
   text,
   onDrawerOpen,
   onLanguageChange,
+  onOpenProject,
   onPathChange,
   onRefresh,
   onThemeChange,
-}: Pick<V2WorkbenchProps, "language" | "theme" | "text" | "onLanguageChange" | "onPathChange" | "onRefresh" | "onThemeChange"> & {
+}: Pick<
+  V2WorkbenchProps,
+  "language" | "theme" | "text" | "onLanguageChange" | "onOpenProject" | "onPathChange" | "onRefresh" | "onThemeChange"
+> & {
   path: string;
   onDrawerOpen: () => void;
 }) {
@@ -91,7 +97,7 @@ function Toolbar({
         onChange={(event) => onPathChange(event.target.value)}
         value={path}
       />
-      <Button onClick={onRefresh} size="sm" variant="outline">
+      <Button onClick={onOpenProject} size="sm" variant="outline">
         <FolderOpen className="h-3.5 w-3.5" />
         {text.top.openProject}
       </Button>

@@ -17,6 +17,7 @@ export interface V2WorkbenchProps {
   theme: ThemeMode;
   text: V2Copy;
   onLanguageChange: (language: Language) => void;
+  onOpenProject: () => void;
   onThemeChange: (theme: ThemeMode) => void;
   onPathChange: (path: string) => void;
   onRefresh: () => void;

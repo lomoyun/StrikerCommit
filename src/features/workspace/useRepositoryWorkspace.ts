@@ -14,7 +14,7 @@ interface RepositoryWorkspaceState {
   error: AppError | null;
   diffError: AppError | null;
   setRepositoryPath: (path: string) => void;
-  refreshRepository: () => Promise<void>;
+  refreshRepository: (pathOverride?: string) => Promise<void>;
   selectFile: (change: FileChange) => Promise<void>;
 }
 
@@ -28,12 +28,18 @@ export function useRepositoryWorkspace(): RepositoryWorkspaceState {
   const [error, setError] = useState<AppError | null>(null);
   const [diffError, setDiffError] = useState<AppError | null>(null);
 
-  const refreshRepository = useCallback(async () => {
+  const refreshRepository = useCallback(async (pathOverride?: string) => {
+    const targetPath = pathOverride ?? repositoryPath;
+
+    if (pathOverride) {
+      setRepositoryPath(pathOverride);
+    }
+
     setStatus("loading");
     setError(null);
 
     try {
-      const result = await getRepositoryStatus(repositoryPath);
+      const result = await getRepositoryStatus(targetPath);
       setRepositoryStatus(result);
       setSelectedFile(null);
       setSelectedDiff(null);

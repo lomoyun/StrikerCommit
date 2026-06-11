@@ -7,6 +7,7 @@ import { V2Workbench } from "../features/workspace/V2Workbench";
 import { buildLiveV2Data, demoV2Data, type ThemeMode } from "../features/workspace/v2Model";
 import { useRepositoryWorkspace } from "../features/workspace/useRepositoryWorkspace";
 import { getAppHealth } from "../lib/tauri/app";
+import { openProjectDirectory } from "../lib/tauri/dialog";
 import { type Language } from "../lib/i18n/copy";
 import { v2Copy } from "../lib/i18n/v2Copy";
 import type { AppHealth } from "../types/contracts";
@@ -51,6 +52,16 @@ export function App() {
   const isBrowserPreview = health?.runtime === "browser-preview";
   const data = isBrowserPreview || !liveData ? demoV2Data : liveData;
 
+  async function openProject() {
+    const path = await openProjectDirectory();
+    if (!path) {
+      return;
+    }
+
+    await workspace.refreshRepository(path);
+    void tasks.refresh();
+  }
+
   return (
     <V2Workbench
       data={data}
@@ -60,6 +71,7 @@ export function App() {
       onAnalyzeCleanup={() => void cleanup.refresh(workspace.repositoryPath)}
       onGenerateSummary={() => void summary.refresh(workspace.repositoryPath)}
       onLanguageChange={setLanguage}
+      onOpenProject={() => void openProject()}
       onPathChange={workspace.setRepositoryPath}
       onRefresh={() => {
         void workspace.refreshRepository();
