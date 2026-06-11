@@ -4,6 +4,7 @@ import type {
   FileChange,
   FileDiff,
   RepositoryStatus,
+  ReviewSessionDetails,
   ReviewSessionSummary,
   SummaryResult,
   Task,
@@ -24,6 +25,16 @@ export interface ActivityCard {
   fileCount: number;
   additions: number;
   deletions: number;
+}
+
+export interface ActivitySessionContext {
+  id: string;
+  title: string;
+  branch: string;
+  baseCommit: string;
+  currentHead: string;
+  capturedAt: string;
+  reviewFileCount: number;
 }
 
 export interface ReviewGroup {
@@ -50,6 +61,8 @@ export interface V2Data {
   riskLabel: string;
   repositoryStatus: RepositoryStatus;
   activities: ActivityCard[];
+  selectedActivityId: string | null;
+  activitySession: ActivitySessionContext | null;
   review: ReviewContext;
   fileGroups: ReviewGroup[];
   selectedDiff: FileDiff | null;
@@ -65,6 +78,7 @@ export function buildLiveV2Data(input: {
   selectedDiff: FileDiff | null;
   selectedTask: Task | null;
   reviewSessions?: ReviewSessionSummary[];
+  selectedReviewSession?: ReviewSessionDetails | null;
   summary: SummaryResult | null;
   cleanup: CleanupSuggestion[];
   commit: CommitSuggestion | null;
@@ -74,6 +88,7 @@ export function buildLiveV2Data(input: {
   }
 
   const title = input.selectedTask?.title ?? "Current review";
+  const activitySession = input.selectedReviewSession ? buildActivitySession(input.selectedReviewSession) : null;
   const reviewSession = buildReviewSession({
     cleanup: input.cleanup,
     commit: input.commit,
@@ -91,11 +106,13 @@ export function buildLiveV2Data(input: {
     riskLabel: riskLabel(reviewSession.riskAssessment.level),
     repositoryStatus: input.repositoryStatus,
     activities: buildActivities(input.repositoryStatus, title, input.reviewSessions),
+    selectedActivityId: input.selectedReviewSession?.id ?? input.reviewSessions?.[0]?.id ?? null,
+    activitySession,
     review: {
-      title,
-      startedAt: formatEpoch(input.selectedTask?.createdAt),
+      title: activitySession?.title ?? title,
+      startedAt: formatEpoch(input.selectedReviewSession?.startedAt ?? input.selectedTask?.createdAt),
       endedAt: input.selectedTask?.archivedAt ? formatEpoch(input.selectedTask.archivedAt) : "In progress",
-      agent: "ADW",
+      agent: input.selectedReviewSession?.agentName ?? "ADW",
       duration: "Live session",
       prompt: input.summary?.mainChanges[0] ?? "No prompt captured yet",
       commands: ["git status", "git diff", "npm run lint", "npm run build"],
@@ -172,6 +189,8 @@ export const demoV2Data: V2Data = {
     { id: "2", title: "Add O-Ring Order Field", status: "Committed", time: "Today 13:40", fileCount: 3, additions: 56, deletions: 4 },
     { id: "3", title: "Refactor Selection Flow", status: "Risk Medium", time: "Yesterday", fileCount: 12, additions: 391, deletions: 122 },
   ],
+  selectedActivityId: "1",
+  activitySession: null,
   review: demoReview,
   fileGroups: [],
   selectedDiff: {
@@ -239,6 +258,18 @@ function activityStatus(status: string, isDirty: boolean): ActivityStatus {
   if (status === "cleanup_needed") return "Cleanup Needed";
   if (status === "ready_to_commit") return "Draft";
   return isDirty ? "Reviewing" : "Draft";
+}
+
+function buildActivitySession(session: ReviewSessionDetails): ActivitySessionContext {
+  return {
+    id: session.id,
+    title: session.title,
+    branch: session.currentSnapshot.branch,
+    baseCommit: session.baseCommit,
+    currentHead: session.currentSnapshot.headCommit,
+    capturedAt: formatEpoch(session.currentSnapshot.capturedAt),
+    reviewFileCount: session.reviewFiles.length,
+  };
 }
 
 function file(path: string, status: FileChange["status"], additions: number, deletions: number): FileChange {

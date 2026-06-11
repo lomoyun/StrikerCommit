@@ -17,8 +17,10 @@ export interface V2WorkbenchProps {
   theme: ThemeMode;
   text: V2Copy;
   onLanguageChange: (language: Language) => void;
+  onCaptureActivity: () => void;
   onNewActivity: () => void;
   onOpenProject: () => void;
+  onSelectActivity: (activityId: string) => void;
   onThemeChange: (theme: ThemeMode) => void;
   onPathChange: (path: string) => void;
   onRefresh: () => void;
@@ -49,7 +51,13 @@ export function V2Workbench(props: V2WorkbenchProps) {
       <TopBar {...props} data={data} onDrawerOpen={() => setDrawerOpen(true)} />
       <main className="grid min-h-0 flex-1 grid-cols-[48px_224px_minmax(620px,1fr)_260px_260px] border-y border-border">
         <ActivityBar text={props.text} onFilesOpen={() => setDrawerOpen(true)} />
-        <ActivitiesPanel data={data} text={props.text} onNewActivity={props.onNewActivity} />
+        <ActivitiesPanel
+          data={data}
+          text={props.text}
+          onCaptureActivity={props.onCaptureActivity}
+          onNewActivity={props.onNewActivity}
+          onSelectActivity={props.onSelectActivity}
+        />
         <ReviewWorkspace
           data={data}
           diffMode={diffMode}
@@ -100,25 +108,55 @@ function isIncluded(decision: ReviewDecision) {
   return decision !== "delete_candidate" && decision !== "exclude_from_commit" && decision !== "ignore";
 }
 
-function ActivitiesPanel({ data, text, onNewActivity }: { data: V2Data; text: V2Copy; onNewActivity: () => void }) {
+function ActivitiesPanel({
+  data,
+  text,
+  onCaptureActivity,
+  onNewActivity,
+  onSelectActivity,
+}: {
+  data: V2Data;
+  text: V2Copy;
+  onCaptureActivity: () => void;
+  onNewActivity: () => void;
+  onSelectActivity: (activityId: string) => void;
+}) {
   return (
     <aside className="min-w-0 border-r border-border bg-panel">
-      <div className="flex h-12 items-center justify-between border-b border-border px-3">
+      <div className="flex h-12 items-center justify-between gap-2 border-b border-border px-3">
         <h2 className="text-sm font-semibold">{text.activities.title}</h2>
         <button className="rounded-md bg-muted px-2 py-1 text-xs text-foreground hover:bg-accent hover:text-accent-foreground" onClick={onNewActivity} type="button">
-          + {text.activities.new}
+          Start Activity
         </button>
       </div>
       <div className="space-y-2 p-3">
+        {data.activitySession ? (
+          <div className="rounded-md border border-border bg-background p-3 text-xs text-muted-foreground">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate font-medium text-foreground">{data.activitySession.title}</span>
+              <button className="rounded bg-accent px-2 py-1 text-[11px] font-medium text-accent-foreground" onClick={onCaptureActivity} type="button">
+                Capture Snapshot
+              </button>
+            </div>
+            <div className="grid grid-cols-[52px_minmax(0,1fr)] gap-y-1">
+              <span>branch</span><span className="truncate font-mono text-foreground">{data.activitySession.branch}</span>
+              <span>base</span><span className="truncate font-mono text-foreground">{data.activitySession.baseCommit}</span>
+              <span>head</span><span className="truncate font-mono text-foreground">{data.activitySession.currentHead}</span>
+              <span>files</span><span className="text-foreground">{data.activitySession.reviewFileCount}</span>
+              <span>captured</span><span className="truncate text-foreground">{data.activitySession.capturedAt}</span>
+            </div>
+          </div>
+        ) : null}
         <p className="text-xs text-muted-foreground">{text.activities.today}</p>
         {data.activities.map((activity, index) => (
           <button
             className={
-              index === 0
+              activity.id === data.selectedActivityId || (!data.selectedActivityId && index === 0)
                 ? "w-full rounded-md border border-accent bg-background p-3 text-left shadow-[0_0_0_1px_rgba(16,185,129,0.25)]"
                 : "w-full rounded-md border border-border bg-background p-3 text-left hover:bg-muted"
             }
             key={activity.id}
+            onClick={() => onSelectActivity(activity.id)}
             type="button"
           >
             <div className="mb-2 text-xs text-muted-foreground">{activity.time}</div>

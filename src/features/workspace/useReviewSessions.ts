@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { listReviewSessions, refreshReviewSession, startManualReviewSession } from "../../lib/tauri/sessions";
+import { getReviewSession, listReviewSessions, refreshReviewSession, startManualReviewSession } from "../../lib/tauri/sessions";
 import type { AppError, AsyncStatus, ReviewSessionDetails, ReviewSessionSummary } from "../../types/contracts";
 
 interface ReviewSessionsState {
@@ -10,6 +10,7 @@ interface ReviewSessionsState {
   refresh: (repositoryPath?: string) => Promise<void>;
   startManual: (repositoryPath: string, title: string) => Promise<void>;
   captureCurrent: (reviewSessionId: string) => Promise<void>;
+  load: (reviewSessionId: string) => Promise<void>;
 }
 
 export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
@@ -59,11 +60,24 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
     }
   }, [refresh]);
 
+  const load = useCallback(async (reviewSessionId: string) => {
+    setStatus("loading");
+    setError(null);
+    try {
+      const result = await getReviewSession(reviewSessionId);
+      setSelectedSession(result.detail);
+      setStatus("success");
+    } catch (cause) {
+      setError(toAppError(cause));
+      setStatus("error");
+    }
+  }, []);
+
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  return { sessions, selectedSession, status, error, refresh, startManual, captureCurrent };
+  return { sessions, selectedSession, status, error, refresh, startManual, captureCurrent, load };
 }
 
 function toAppError(cause: unknown): AppError {

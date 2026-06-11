@@ -53,3 +53,7 @@ Use `npm run vite:dev` only when explicitly debugging Vite HMR behavior. If `vit
 - Are destructive actions confirmation-gated?
 - Are empty and error states clear?
 - Does the layout remain stable under long paths, many files, and long commit messages?
+
+## Delivery Notes
+
+When a task lands a user-visible workflow, add a short product description and usage guide before finishing the task. The notes can live in the task PRD for small changes or in `docs/` for workflows users need to try manually.

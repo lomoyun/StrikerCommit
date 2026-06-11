@@ -40,6 +40,7 @@ export function App() {
     repositoryPath: workspace.repositoryPath,
     repositoryStatus: workspace.repositoryStatus,
     reviewSessions: reviewSessions.sessions,
+    selectedReviewSession: reviewSessions.selectedSession,
     selectedDiff: workspace.selectedDiff,
     selectedTask: tasks.selectedTask,
     summary: summary.data,
@@ -52,6 +53,7 @@ export function App() {
     workspace.repositoryStatus,
     workspace.selectedDiff,
     reviewSessions.sessions,
+    reviewSessions.selectedSession,
   ]);
   const isBrowserPreview = health?.runtime === "browser-preview";
   const data = isBrowserPreview || !liveData ? demoV2Data : liveData;
@@ -73,6 +75,17 @@ export function App() {
     await workspace.refreshRepository();
   }
 
+  async function captureActivity() {
+    const sessionId = reviewSessions.selectedSession?.id ?? reviewSessions.sessions[0]?.id;
+    if (!sessionId) {
+      await startActivity();
+      return;
+    }
+
+    await reviewSessions.captureCurrent(sessionId);
+    await workspace.refreshRepository();
+  }
+
   return (
     <V2Workbench
       data={data}
@@ -80,6 +93,7 @@ export function App() {
       text={v2Copy[language]}
       theme={theme}
       onAnalyzeCleanup={() => void cleanup.refresh(workspace.repositoryPath)}
+      onCaptureActivity={() => void captureActivity()}
       onGenerateSummary={() => void summary.refresh(workspace.repositoryPath)}
       onLanguageChange={setLanguage}
       onNewActivity={() => void startActivity()}
@@ -91,6 +105,7 @@ export function App() {
         void reviewSessions.refresh();
       }}
       onSelectFile={(change) => void workspace.selectFile(change)}
+      onSelectActivity={(activityId) => void reviewSessions.load(activityId)}
       onSuggestCommit={() => void commit.refresh(workspace.repositoryPath)}
       onThemeChange={setTheme}
     />
