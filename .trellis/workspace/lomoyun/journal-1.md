@@ -208,3 +208,36 @@ Implemented the manual Activity user flow with Start Activity, Capture Snapshot,
 ### Next Steps
 
 - None - task complete
+
+
+## Session 7: Persisted Activity Review Restore
+
+**Date**: 2026-06-11
+**Task**: Persisted Activity Review Restore
+**Branch**: `feat-mdm-supplement-query`
+
+### Summary
+
+让历史 Activity 恢复其持久化 Git snapshot 到 Review Workspace，补充恢复逻辑测试、使用说明与验证。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `a0d45f8` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
