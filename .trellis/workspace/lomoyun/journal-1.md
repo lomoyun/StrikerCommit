@@ -108,3 +108,37 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 4: Open Project Folder Picker
+
+**Date**: 2026-06-11
+**Task**: Open Project Folder Picker
+**Branch**: `feat-mdm-supplement-query`
+
+### Summary
+
+Implemented native folder picker for Open Project, refreshed repository status from selected paths, added Tauri dialog permissions, and fixed desktop bundle icon configuration.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `61d3560` | (see git log) |
+| `b594e8d` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
