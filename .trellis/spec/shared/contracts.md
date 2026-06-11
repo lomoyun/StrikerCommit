@@ -106,6 +106,65 @@ CommitSuggestion
 GenerateCommitSuggestionInput
   repository_path
 
+CreateManualReviewSessionInput
+  repository_path
+  title
+  prompt?
+
+RefreshReviewSessionInput
+  review_session_id
+
+ReviewSessionSummary
+  id
+  title
+  status
+  repository_path
+  branch
+  head_commit
+  is_dirty
+  file_count
+  additions
+  deletions
+  updated_at
+
+ReviewSessionDetails
+  id
+  status
+  created_at
+  updated_at
+  agent_session_id
+  title
+  prompt?
+  agent_name
+  agent_source
+  repository_path
+  branch_at_start
+  base_commit
+  agent_status
+  started_at
+  ended_at?
+  before_snapshot
+  current_snapshot
+  review_files[]
+
+GitSnapshotRecord
+  id
+  repository_path
+  branch
+  head_commit
+  is_dirty
+  changed_files[]
+  captured_at
+
+ReviewFileDecisionRecord
+  path
+  status
+  group_name
+  role
+  decision
+  reason?
+  updated_at
+
 AppError
   code
   message
@@ -146,6 +205,59 @@ AI-enhanced features must expose fallback mode:
 - `SummaryResult.mode = rules` when provider is unavailable.
 - `CommitSuggestion.warnings` explains when AI was skipped or failed.
 - Provider errors should not invalidate local Git status, cleanup suggestions, or task timeline.
+
+## Manual Review Session Contract
+
+Dashboard-managed sessions are created explicitly by the user, not implicitly by an external agent runtime.
+
+### 1. Scope / Trigger
+
+- Trigger: `start_manual_review_session` is called from the UI for a selected repository path.
+- The backend reads Git status, creates an `agent_sessions` row with `agent_source = manual`, captures a `before` `git_snapshots` row, and creates a `review_sessions` row.
+- `refresh_review_session` captures a new `current` snapshot and updates review file decisions while preserving existing decisions for unchanged paths.
+
+### 2. Signatures
+
+- `start_manual_review_session(input: CreateManualReviewSessionInput) -> ManualReviewSessionResult`
+- `refresh_review_session(input: RefreshReviewSessionInput) -> ManualReviewSessionResult`
+- `list_review_sessions(repository_path?: string) -> ReviewSessionSummary[]`
+- `get_review_session(review_session_id: string) -> ManualReviewSessionResult`
+
+### 3. Contracts
+
+- Repository paths are validated through existing Git repository status loading.
+- Timestamps use the same epoch-seconds UTC string convention as existing task storage.
+- `changed_files` stores `FileChange[]` metadata only; raw diff hunks are not persisted in this contract.
+- `risk_assessment_json` and `commit_plan_json` are reserved JSON metadata and must include schema detail before richer persisted plans are introduced.
+
+### 4. Validation & Error Matrix
+
+- Empty repository path or title -> `Validation`.
+- Unknown review session id -> storage-layer not found failure.
+- Invalid Git repository or unreadable path -> repository error from `get_repository_status`.
+- SQLite migration/query failure -> `Storage`.
+
+### 5. Good/Base/Bad Cases
+
+- Good: user opens a Git project, clicks New Activity, then refreshes after an external agent changes files.
+- Base: user creates a session when the tree is clean; snapshot persists with `is_dirty = false`.
+- Bad: user creates a session for a non-Git folder; no session rows should be inserted.
+
+### 6. Tests Required
+
+- Migration version 2 is idempotent.
+- Manual session create/list/detail round-trip persists before/current snapshots.
+- Refresh creates a current snapshot and updates review file decision metadata.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+Persisting UI-only demo Activity cards without capturing Git facts.
+
+#### Correct
+
+Capture Git status in Rust, persist snapshot metadata, and let the UI render Activities from `ReviewSessionSummary`.
 
 ## Change Discipline
 

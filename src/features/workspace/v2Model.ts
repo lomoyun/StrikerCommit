@@ -4,6 +4,7 @@ import type {
   FileChange,
   FileDiff,
   RepositoryStatus,
+  ReviewSessionSummary,
   SummaryResult,
   Task,
 } from "../../types/contracts";
@@ -63,6 +64,7 @@ export function buildLiveV2Data(input: {
   repositoryStatus: RepositoryStatus | null;
   selectedDiff: FileDiff | null;
   selectedTask: Task | null;
+  reviewSessions?: ReviewSessionSummary[];
   summary: SummaryResult | null;
   cleanup: CleanupSuggestion[];
   commit: CommitSuggestion | null;
@@ -88,7 +90,7 @@ export function buildLiveV2Data(input: {
     statusLabel: reviewSession.status,
     riskLabel: riskLabel(reviewSession.riskAssessment.level),
     repositoryStatus: input.repositoryStatus,
-    activities: buildActivities(input.repositoryStatus, title),
+    activities: buildActivities(input.repositoryStatus, title, input.reviewSessions),
     review: {
       title,
       startedAt: formatEpoch(input.selectedTask?.createdAt),
@@ -208,7 +210,19 @@ export function groupReviewFiles(changes: FileChange[]): ReviewGroup[] {
   ] satisfies ReviewGroup[];
 }
 
-function buildActivities(status: RepositoryStatus, title: string): ActivityCard[] {
+function buildActivities(status: RepositoryStatus, title: string, sessions: ReviewSessionSummary[] = []): ActivityCard[] {
+  if (sessions.length) {
+    return sessions.map((session) => ({
+      id: session.id,
+      title: session.title,
+      status: activityStatus(session.status, session.isDirty),
+      time: formatEpoch(session.updatedAt),
+      fileCount: session.fileCount,
+      additions: session.additions,
+      deletions: session.deletions,
+    }));
+  }
+
   return [{
     id: "current",
     title,
@@ -218,6 +232,13 @@ function buildActivities(status: RepositoryStatus, title: string): ActivityCard[
     additions: status.changes.reduce((total, change) => total + change.additions, 0),
     deletions: status.changes.reduce((total, change) => total + change.deletions, 0),
   }];
+}
+
+function activityStatus(status: string, isDirty: boolean): ActivityStatus {
+  if (status === "committed") return "Committed";
+  if (status === "cleanup_needed") return "Cleanup Needed";
+  if (status === "ready_to_commit") return "Draft";
+  return isDirty ? "Reviewing" : "Draft";
 }
 
 function file(path: string, status: FileChange["status"], additions: number, deletions: number): FileChange {

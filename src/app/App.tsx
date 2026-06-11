@@ -5,6 +5,7 @@ import { useSummary } from "../features/summary/useSummary";
 import { useTasks } from "../features/timeline/useTasks";
 import { V2Workbench } from "../features/workspace/V2Workbench";
 import { buildLiveV2Data, demoV2Data, type ThemeMode } from "../features/workspace/v2Model";
+import { useReviewSessions } from "../features/workspace/useReviewSessions";
 import { useRepositoryWorkspace } from "../features/workspace/useRepositoryWorkspace";
 import { getAppHealth } from "../lib/tauri/app";
 import { openProjectDirectory } from "../lib/tauri/dialog";
@@ -21,6 +22,7 @@ export function App() {
   const summary = useSummary();
   const cleanup = useCleanup();
   const commit = useCommitSuggestion();
+  const reviewSessions = useReviewSessions(workspace.repositoryPath);
 
   useEffect(() => {
     void getAppHealth().then(setHealth).catch(() => {
@@ -37,6 +39,7 @@ export function App() {
     commit: commit.data,
     repositoryPath: workspace.repositoryPath,
     repositoryStatus: workspace.repositoryStatus,
+    reviewSessions: reviewSessions.sessions,
     selectedDiff: workspace.selectedDiff,
     selectedTask: tasks.selectedTask,
     summary: summary.data,
@@ -48,6 +51,7 @@ export function App() {
     workspace.repositoryPath,
     workspace.repositoryStatus,
     workspace.selectedDiff,
+    reviewSessions.sessions,
   ]);
   const isBrowserPreview = health?.runtime === "browser-preview";
   const data = isBrowserPreview || !liveData ? demoV2Data : liveData;
@@ -60,6 +64,13 @@ export function App() {
 
     await workspace.refreshRepository(path);
     void tasks.refresh();
+    void reviewSessions.refresh(path);
+  }
+
+  async function startActivity() {
+    const title = workspace.repositoryStatus?.isDirty ? "Manual Review" : "Manual Activity";
+    await reviewSessions.startManual(workspace.repositoryPath, title);
+    await workspace.refreshRepository();
   }
 
   return (
@@ -71,11 +82,13 @@ export function App() {
       onAnalyzeCleanup={() => void cleanup.refresh(workspace.repositoryPath)}
       onGenerateSummary={() => void summary.refresh(workspace.repositoryPath)}
       onLanguageChange={setLanguage}
+      onNewActivity={() => void startActivity()}
       onOpenProject={() => void openProject()}
       onPathChange={workspace.setRepositoryPath}
       onRefresh={() => {
         void workspace.refreshRepository();
         void tasks.refresh();
+        void reviewSessions.refresh();
       }}
       onSelectFile={(change) => void workspace.selectFile(change)}
       onSuggestCommit={() => void commit.refresh(workspace.repositoryPath)}

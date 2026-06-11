@@ -17,6 +17,7 @@ export interface V2WorkbenchProps {
   theme: ThemeMode;
   text: V2Copy;
   onLanguageChange: (language: Language) => void;
+  onNewActivity: () => void;
   onOpenProject: () => void;
   onThemeChange: (theme: ThemeMode) => void;
   onPathChange: (path: string) => void;
@@ -48,7 +49,7 @@ export function V2Workbench(props: V2WorkbenchProps) {
       <TopBar {...props} data={data} onDrawerOpen={() => setDrawerOpen(true)} />
       <main className="grid min-h-0 flex-1 grid-cols-[48px_224px_minmax(620px,1fr)_260px_260px] border-y border-border">
         <ActivityBar text={props.text} onFilesOpen={() => setDrawerOpen(true)} />
-        <ActivitiesPanel data={data} text={props.text} />
+        <ActivitiesPanel data={data} text={props.text} onNewActivity={props.onNewActivity} />
         <ReviewWorkspace
           data={data}
           diffMode={diffMode}
@@ -99,12 +100,14 @@ function isIncluded(decision: ReviewDecision) {
   return decision !== "delete_candidate" && decision !== "exclude_from_commit" && decision !== "ignore";
 }
 
-function ActivitiesPanel({ data, text }: { data: V2Data; text: V2Copy }) {
+function ActivitiesPanel({ data, text, onNewActivity }: { data: V2Data; text: V2Copy; onNewActivity: () => void }) {
   return (
     <aside className="min-w-0 border-r border-border bg-panel">
       <div className="flex h-12 items-center justify-between border-b border-border px-3">
         <h2 className="text-sm font-semibold">{text.activities.title}</h2>
-        <button className="rounded-md bg-muted px-2 py-1 text-xs text-foreground" type="button">+ {text.activities.new}</button>
+        <button className="rounded-md bg-muted px-2 py-1 text-xs text-foreground hover:bg-accent hover:text-accent-foreground" onClick={onNewActivity} type="button">
+          + {text.activities.new}
+        </button>
       </div>
       <div className="space-y-2 p-3">
         <p className="text-xs text-muted-foreground">{text.activities.today}</p>

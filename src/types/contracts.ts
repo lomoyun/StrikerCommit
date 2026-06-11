@@ -130,3 +130,72 @@ export interface CommitSuggestion {
 }
 
 export type AsyncStatus = "idle" | "loading" | "success" | "error";
+
+export interface CreateManualReviewSessionInput {
+  repositoryPath: string;
+  title: string;
+  prompt?: string;
+}
+
+export interface RefreshReviewSessionInput {
+  reviewSessionId: string;
+}
+
+export interface ReviewSessionSummary {
+  id: string;
+  title: string;
+  status: string;
+  repositoryPath: string;
+  branch: string;
+  headCommit: string;
+  isDirty: boolean;
+  fileCount: number;
+  additions: number;
+  deletions: number;
+  updatedAt: string;
+}
+
+export interface GitSnapshotRecord {
+  id: string;
+  repositoryPath: string;
+  branch: string;
+  headCommit: string;
+  isDirty: boolean;
+  changedFiles: FileChange[];
+  capturedAt: string;
+}
+
+export interface ReviewFileDecisionRecord {
+  path: string;
+  status: string;
+  groupName: string;
+  role: string;
+  decision: string;
+  reason?: string;
+  updatedAt: string;
+}
+
+export interface ReviewSessionDetails {
+  id: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  agentSessionId: string;
+  title: string;
+  prompt?: string;
+  agentName: string;
+  agentSource: string;
+  repositoryPath: string;
+  branchAtStart: string;
+  baseCommit: string;
+  agentStatus: string;
+  startedAt: string;
+  endedAt?: string;
+  beforeSnapshot: GitSnapshotRecord;
+  currentSnapshot: GitSnapshotRecord;
+  reviewFiles: ReviewFileDecisionRecord[];
+}
+
+export interface ManualReviewSessionResult {
+  detail: ReviewSessionDetails;
+}

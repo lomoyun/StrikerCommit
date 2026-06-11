@@ -21,7 +21,7 @@ pub struct RepositoryStatus {
     pub warnings: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FileChange {
     pub path: String,
@@ -31,7 +31,7 @@ pub struct FileChange {
     pub deletions: u32,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FileChangeStatus {
     Modified,
@@ -197,4 +197,87 @@ pub struct CommitSuggestion {
     pub split_suggestions: Vec<String>,
     pub confidence: f32,
     pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateManualReviewSessionInput {
+    pub repository_path: String,
+    pub title: String,
+    pub prompt: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RefreshReviewSessionInput {
+    pub review_session_id: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManualReviewSessionResult {
+    pub detail: ReviewSessionDetails,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSessionSummary {
+    pub id: String,
+    pub title: String,
+    pub status: String,
+    pub repository_path: String,
+    pub branch: String,
+    pub head_commit: String,
+    pub is_dirty: bool,
+    pub file_count: u32,
+    pub additions: u32,
+    pub deletions: u32,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSessionDetails {
+    pub id: String,
+    pub status: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub agent_session_id: String,
+    pub title: String,
+    pub prompt: Option<String>,
+    pub agent_name: String,
+    pub agent_source: String,
+    pub repository_path: String,
+    pub branch_at_start: String,
+    pub base_commit: String,
+    pub agent_status: String,
+    pub started_at: String,
+    pub ended_at: Option<String>,
+    pub before_snapshot: GitSnapshotRecord,
+    pub current_snapshot: GitSnapshotRecord,
+    pub review_files: Vec<ReviewFileDecisionRecord>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitSnapshotRecord {
+    pub id: String,
+    pub repository_path: String,
+    pub branch: String,
+    pub head_commit: String,
+    pub is_dirty: bool,
+    pub changed_files: Vec<FileChange>,
+    pub captured_at: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewFileDecisionRecord {
+    pub path: String,
+    pub status: String,
+    pub group_name: String,
+    pub role: String,
+    pub decision: String,
+    pub reason: Option<String>,
+    pub updated_at: String,
 }

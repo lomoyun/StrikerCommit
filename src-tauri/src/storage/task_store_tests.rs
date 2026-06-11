@@ -22,7 +22,7 @@ fn migrations_are_idempotent() {
         .query_row("SELECT COUNT(*) FROM schema_migrations", [], |row| row.get(0))
         .expect("schema_migrations should exist");
 
-    assert_eq!(1, version_count);
+    assert_eq!(2, version_count);
 }
 
 #[test]
