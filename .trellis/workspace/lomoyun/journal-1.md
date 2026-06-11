@@ -175,3 +175,36 @@ Implemented manual Activity session persistence with SQLite v2 tables, Tauri ses
 ### Next Steps
 
 - None - task complete
+
+
+## Session 6: Manual Activity Usage Flow
+
+**Date**: 2026-06-11
+**Task**: Manual Activity Usage Flow
+**Branch**: `feat-mdm-supplement-query`
+
+### Summary
+
+Implemented the manual Activity user flow with Start Activity, Capture Snapshot, click-to-load persisted sessions, visible base/head mapping metadata, and a product usage guide.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c3b0b68` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

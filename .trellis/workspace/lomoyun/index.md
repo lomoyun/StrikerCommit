@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 5
+- **Total Sessions**: 6
 - **Last Active**: 2026-06-11
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~177 | Active |
+| `journal-1.md` | ~210 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 6 | 2026-06-11 | Manual Activity Usage Flow | `c3b0b68` | `feat-mdm-supplement-query` |
 | 5 | 2026-06-11 | Manual Activity Session Persistence | `826a9e0` | `feat-mdm-supplement-query` |
 | 4 | 2026-06-11 | Open Project Folder Picker | `61d3560`, `b594e8d` | `feat-mdm-supplement-query` |
 | 3 | 2026-06-10 | Session Git Management | `8980aac`, `84b442e`, `023af75`, `873bebe`, `7707720` | `feat-mdm-supplement-query` |
