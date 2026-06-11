@@ -142,3 +142,36 @@ Implemented native folder picker for Open Project, refreshed repository status f
 ### Next Steps
 
 - None - task complete
+
+
+## Session 5: Manual Activity Session Persistence
+
+**Date**: 2026-06-11
+**Task**: Manual Activity Session Persistence
+**Branch**: `feat-mdm-supplement-query`
+
+### Summary
+
+Implemented manual Activity session persistence with SQLite v2 tables, Tauri session commands, typed frontend session wrappers, New Activity capture, persisted activity summaries, tests, and shared contract documentation.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `826a9e0` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
