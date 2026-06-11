@@ -1,0 +1,3 @@
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verify user-visible workflow notes and frontend quality checks before finishing."}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "Ensure no accidental IPC or persistence contract drift."}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Check persisted snapshot data flows correctly into the review workspace."}

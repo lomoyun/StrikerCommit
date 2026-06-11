@@ -11,6 +11,9 @@
   },
   "include": [
     "src/features/workspace/reviewSessionModel.ts",
+    "src/features/workspace/persistedActivityModel.ts",
+    "src/features/workspace/v2Model.ts",
+    "src/features/workspace/v2DemoData.ts",
     "src/types/contracts.ts",
     "src/types/reviewSession.ts"
   ]

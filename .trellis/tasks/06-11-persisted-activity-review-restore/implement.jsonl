@@ -1,0 +1,8 @@
+{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Confirms feature and documentation placement for workspace view-model work."}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Keeps the workbench interaction dense and stable while Activity selection changes review context."}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "Defines ownership for selected Activity, backend status, and derived view-model state."}
+{"file": ".trellis/spec/frontend/hook-guidelines.md", "reason": "Confirms hooks remain responsible for Tauri calls while view models derive display state."}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "Required because persisted session contracts are mapped into UI review models."}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Requires delivery notes for user-visible workflow changes and local Windows preview guidance."}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "Manual Review Session contract defines the persisted snapshot and review file payloads."}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "The feature displays persisted backend data through frontend-derived view models."}
