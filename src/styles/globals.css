@@ -3,26 +3,74 @@
 @tailwind utilities;
 
 :root,
-[data-theme="dark"] {
-  --background: 210 22% 8%;
-  --foreground: 210 20% 94%;
-  --panel: 211 21% 11%;
-  --border: 211 16% 20%;
-  --muted: 211 18% 16%;
-  --muted-foreground: 212 10% 63%;
-  --accent: 160 72% 42%;
-  --accent-foreground: 180 20% 98%;
+[data-theme="light"] {
+  --color-bg-page: #f6f8fb;
+  --color-bg-panel: #ffffff;
+  --color-bg-subtle: #fafbfc;
+  --color-border: #e5eaf0;
+  --color-divider: #edf0f3;
+  --color-text-primary: #172033;
+  --color-text-secondary: #667085;
+  --color-text-tertiary: #98a2b3;
+  --color-primary: #3478f6;
+  --color-primary-subtle: #eef4ff;
+  --color-success: #22a06b;
+  --color-success-subtle: #ecfdf3;
+  --color-warning: #f79009;
+  --color-warning-subtle: #fff7e8;
+  --color-danger: #e5484d;
+  --color-danger-subtle: #fff1f2;
+  --color-purple: #7a5af8;
+
+  --background: 216 45% 97%;
+  --foreground: 222 37% 15%;
+  --panel: 0 0% 100%;
+  --subtle: 210 29% 98%;
+  --border: 214 29% 92%;
+  --divider: 210 23% 94%;
+  --muted: 214 32% 95%;
+  --muted-foreground: 220 11% 45%;
+  --tertiary-foreground: 218 15% 62%;
+  --accent: 217 92% 58%;
+  --accent-foreground: 0 0% 100%;
+  --success: 158 65% 38%;
+  --warning: 34 94% 50%;
+  --danger: 358 75% 59%;
 }
 
-[data-theme="light"] {
-  --background: 210 20% 96%;
-  --foreground: 222 30% 10%;
-  --panel: 0 0% 100%;
-  --border: 214 22% 86%;
-  --muted: 210 30% 94%;
-  --muted-foreground: 215 10% 42%;
-  --accent: 158 64% 41%;
-  --accent-foreground: 0 0% 100%;
+[data-theme="dark"] {
+  --color-bg-page: #0f1115;
+  --color-bg-panel: #161a21;
+  --color-bg-subtle: #1b2029;
+  --color-border: #2a303b;
+  --color-divider: #232936;
+  --color-text-primary: #f2f4f7;
+  --color-text-secondary: #aab2c0;
+  --color-text-tertiary: #7f8998;
+  --color-primary: #5b8ff9;
+  --color-primary-subtle: rgba(91, 143, 249, 0.14);
+  --color-success: #32c48d;
+  --color-success-subtle: rgba(50, 196, 141, 0.14);
+  --color-warning: #f5a524;
+  --color-warning-subtle: rgba(245, 165, 36, 0.14);
+  --color-danger: #f97066;
+  --color-danger-subtle: rgba(249, 112, 102, 0.14);
+  --color-purple: #9b8afb;
+
+  --background: 220 17% 7%;
+  --foreground: 220 24% 96%;
+  --panel: 218 21% 11%;
+  --subtle: 218 20% 13%;
+  --border: 220 17% 20%;
+  --divider: 221 20% 17%;
+  --muted: 218 20% 16%;
+  --muted-foreground: 218 16% 71%;
+  --tertiary-foreground: 217 11% 55%;
+  --accent: 219 93% 67%;
+  --accent-foreground: 220 24% 96%;
+  --success: 157 56% 48%;
+  --warning: 38 91% 55%;
+  --danger: 4 93% 69%;
 }
 
 * {
@@ -41,4 +89,31 @@ button,
 input,
 textarea {
   font: inherit;
+}
+
+.turns-scrollbar {
+  scrollbar-width: none;
+}
+
+.turns-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.workspace-scrollbar {
+  scrollbar-color: hsl(var(--border)) transparent;
+  scrollbar-width: thin;
+}
+
+.workspace-scrollbar::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+
+.workspace-scrollbar::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 999px;
+}
+
+.workspace-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
 }

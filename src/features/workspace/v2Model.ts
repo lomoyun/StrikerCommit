@@ -3,6 +3,7 @@ import type {
   CommitSuggestion,
   FileChange,
   FileDiff,
+  GitVisualization,
   RepositoryStatus,
   ReviewSessionDetails,
   ReviewSessionSummary,
@@ -22,8 +23,12 @@ export interface ActivityCard {
   id: string;
   title: string;
   status: ActivityStatus;
+  source: string;
   time: string;
+  branch: string;
+  headCommit: string;
   fileCount: number;
+  turnCount: number;
   additions: number;
   deletions: number;
 }
@@ -36,6 +41,7 @@ export interface ActivitySessionContext {
   currentHead: string;
   capturedAt: string;
   reviewFileCount: number;
+  turnCount: number;
 }
 
 export interface ReviewGroup {
@@ -61,6 +67,7 @@ export interface V2Data {
   statusLabel: string;
   riskLabel: string;
   repositoryStatus: RepositoryStatus;
+  gitVisualization: GitVisualization | null;
   activities: ActivityCard[];
   selectedActivityId: string | null;
   activitySession: ActivitySessionContext | null;
@@ -76,6 +83,7 @@ export interface V2Data {
 export function buildLiveV2Data(input: {
   repositoryPath: string;
   repositoryStatus: RepositoryStatus | null;
+  gitVisualization?: GitVisualization | null;
   selectedDiff: FileDiff | null;
   selectedTask: Task | null;
   reviewSessions?: ReviewSessionSummary[];
@@ -104,7 +112,7 @@ export function buildLiveV2Data(input: {
   const reviewSession = input.selectedReviewSession
     ? restorePersistedReviewSession(buildReviewSession(buildInput), input.selectedReviewSession, buildInput)
     : buildReviewSession(buildInput);
-  const selectedDiff = input.selectedReviewSession ? null : keepDiffForStatus(input.selectedDiff, displayStatus);
+  const selectedDiff = keepDiffForStatus(input.selectedDiff, displayStatus);
 
   return {
     mode: "live",
@@ -113,6 +121,7 @@ export function buildLiveV2Data(input: {
     statusLabel: reviewSession.status,
     riskLabel: riskLabel(reviewSession.riskAssessment.level),
     repositoryStatus: displayStatus,
+    gitVisualization: input.gitVisualization ?? null,
     activities: buildActivities(displayStatus, title, input.reviewSessions),
     selectedActivityId: input.selectedReviewSession?.id ?? input.reviewSessions?.[0]?.id ?? null,
     activitySession,
@@ -154,8 +163,12 @@ function buildActivities(status: RepositoryStatus, title: string, sessions: Revi
       id: session.id,
       title: session.title,
       status: activityStatus(session.status, session.isDirty),
+      source: session.agentSource ?? "unknown",
       time: formatEpoch(session.updatedAt),
+      branch: session.branch,
+      headCommit: session.headCommit,
       fileCount: session.fileCount,
+      turnCount: session.turnCount ?? 0,
       additions: session.additions,
       deletions: session.deletions,
     }));
@@ -165,8 +178,12 @@ function buildActivities(status: RepositoryStatus, title: string, sessions: Revi
     id: "current",
     title,
     status: status.isDirty ? "Reviewing" : "Committed",
+    source: "live",
     time: "Now",
+    branch: status.branch,
+    headCommit: status.head,
     fileCount: status.changes.length,
+    turnCount: 1,
     additions: status.changes.reduce((total, change) => total + change.additions, 0),
     deletions: status.changes.reduce((total, change) => total + change.deletions, 0),
   }];
@@ -188,6 +205,7 @@ function buildActivitySession(session: ReviewSessionDetails): ActivitySessionCon
     currentHead: session.currentSnapshot.headCommit,
     capturedAt: formatEpoch(session.currentSnapshot.capturedAt),
     reviewFileCount: session.reviewFiles.length,
+    turnCount: session.turns?.length ?? 0,
   };
 }
 

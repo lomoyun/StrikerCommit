@@ -10,9 +10,9 @@ pub fn ensure_candidate_inside_repo(repo: &Path, candidate: &str) -> Result<Path
         ));
     }
 
-    let repo_root = repo
-        .canonicalize()
-        .map_err(|error| AppError::repository_access("Repository path is unavailable", error.to_string()))?;
+    let repo_root = repo.canonicalize().map_err(|error| {
+        AppError::repository_access("Repository path is unavailable", error.to_string())
+    })?;
     let full_path = repo_root.join(candidate);
     let normalized = normalize_path(&full_path);
 

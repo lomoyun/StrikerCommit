@@ -13,7 +13,9 @@ pub enum CommitProviderError {
 impl CommitProviderError {
     pub fn warning(&self) -> String {
         match self {
-            CommitProviderError::Unavailable(message) => format!("AI commit provider unavailable: {message}"),
+            CommitProviderError::Unavailable(message) => {
+                format!("AI commit provider unavailable: {message}")
+            }
             CommitProviderError::Failed(message) => format!("AI commit provider failed: {message}"),
         }
     }

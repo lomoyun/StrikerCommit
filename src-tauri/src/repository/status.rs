@@ -10,7 +10,8 @@ pub fn get_repository_status(path: String) -> Result<RepositoryStatus, AppError>
     let started = Instant::now();
     let scan_started_at = current_timestamp();
     let repo = resolve_repo(&path)?;
-    let branch = run_git(&repo, &["branch", "--show-current"]).unwrap_or_else(|_| "HEAD".to_string());
+    let branch =
+        run_git(&repo, &["branch", "--show-current"]).unwrap_or_else(|_| "HEAD".to_string());
     let head = run_git(&repo, &["rev-parse", "--short", "HEAD"]).unwrap_or_default();
     let status_output = run_git(&repo, &["status", "--porcelain=v1"])?;
     let stats = collect_stats(&repo);
@@ -62,7 +63,11 @@ fn parse_status_line(line: &str, stats: &HashMap<String, (u32, u32, bool)>) -> O
 
     let code = &line[..2];
     let raw_path = line[3..].trim();
-    let path = raw_path.split(" -> ").last().unwrap_or(raw_path).to_string();
+    let path = raw_path
+        .split(" -> ")
+        .last()
+        .unwrap_or(raw_path)
+        .to_string();
     let status = status_from_code(code);
     let (additions, deletions, is_binary) = stats.get(&path).copied().unwrap_or((0, 0, false));
 

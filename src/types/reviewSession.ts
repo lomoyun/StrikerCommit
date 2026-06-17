@@ -3,6 +3,7 @@ import type {
   CommitSuggestion,
   FileChange,
   RepositoryStatus,
+  SessionTurn,
   SummaryResult,
   Task,
 } from "./contracts";
@@ -103,6 +104,7 @@ export interface ReviewSession {
   beforeSnapshot: GitSnapshot;
   currentSnapshot: GitSnapshot;
   reviewFiles: ReviewFile[];
+  turns: SessionTurn[];
   cleanupSuggestions: CleanupSuggestion[];
   summary: SummaryResult | null;
   riskAssessment: RiskAssessment;

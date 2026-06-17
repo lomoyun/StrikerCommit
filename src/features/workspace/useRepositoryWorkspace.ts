@@ -1,32 +1,48 @@
 import { useCallback, useState } from "react";
-import { getFileDiff, getRepositoryStatus } from "../../lib/tauri/repository";
-import type { AppError, AsyncStatus, FileChange, FileDiff, RepositoryStatus } from "../../types/contracts";
+import { getFileDiff, getGitBranchLog, getGitVisualization, getRepositoryStatus } from "../../lib/tauri/repository";
+import type { AppError, AsyncStatus, FileChange, FileDiff, GitCommitNode, GitVisualization, RepositoryStatus } from "../../types/contracts";
 
 const defaultRepositoryPath = "E:\\projects\\StrikerCommit";
+const repositoryPathPreferenceKey = "adw.repositoryPath";
+const selectedFilePreferenceKey = "adw.selectedFilePath";
 
 interface RepositoryWorkspaceState {
   repositoryPath: string;
   repositoryStatus: RepositoryStatus | null;
+  gitVisualization: GitVisualization | null;
   selectedFile: FileChange | null;
   selectedDiff: FileDiff | null;
+  gitBranchLogs: Record<string, GitCommitNode[]>;
+  gitBranchLogStatus: AsyncStatus;
   status: AsyncStatus;
   diffStatus: AsyncStatus;
   error: AppError | null;
   diffError: AppError | null;
+  gitBranchLogError: AppError | null;
   setRepositoryPath: (path: string) => void;
   refreshRepository: (pathOverride?: string) => Promise<void>;
   selectFile: (change: FileChange) => Promise<void>;
+  loadGitBranchLog: (branchName: string) => Promise<void>;
 }
 
 export function useRepositoryWorkspace(): RepositoryWorkspaceState {
-  const [repositoryPath, setRepositoryPath] = useState(defaultRepositoryPath);
+  const [repositoryPath, setRepositoryPathState] = useState(readRepositoryPathPreference);
   const [repositoryStatus, setRepositoryStatus] = useState<RepositoryStatus | null>(null);
+  const [gitVisualization, setGitVisualization] = useState<GitVisualization | null>(null);
   const [selectedFile, setSelectedFile] = useState<FileChange | null>(null);
   const [selectedDiff, setSelectedDiff] = useState<FileDiff | null>(null);
+  const [gitBranchLogs, setGitBranchLogs] = useState<Record<string, GitCommitNode[]>>({});
+  const [gitBranchLogStatus, setGitBranchLogStatus] = useState<AsyncStatus>("idle");
   const [status, setStatus] = useState<AsyncStatus>("idle");
   const [diffStatus, setDiffStatus] = useState<AsyncStatus>("idle");
   const [error, setError] = useState<AppError | null>(null);
   const [diffError, setDiffError] = useState<AppError | null>(null);
+  const [gitBranchLogError, setGitBranchLogError] = useState<AppError | null>(null);
+
+  const setRepositoryPath = useCallback((path: string) => {
+    setRepositoryPathState(path);
+    window.localStorage.setItem(repositoryPathPreferenceKey, path);
+  }, []);
 
   const refreshRepository = useCallback(async (pathOverride?: string) => {
     const targetPath = pathOverride ?? repositoryPath;
@@ -39,16 +55,37 @@ export function useRepositoryWorkspace(): RepositoryWorkspaceState {
     setError(null);
 
     try {
-      const result = await getRepositoryStatus(targetPath);
-      setRepositoryStatus(result);
-      setSelectedFile(null);
-      setSelectedDiff(null);
+      const [statusResult, gitResult] = await Promise.all([
+        getRepositoryStatus(targetPath),
+        getGitVisualization(targetPath),
+      ]);
+      setRepositoryStatus(statusResult);
+      setGitVisualization(gitResult);
+      setGitBranchLogs({});
+      window.localStorage.setItem(repositoryPathPreferenceKey, targetPath);
+      const persistedFile = restoreSelectedFile(statusResult);
+      setSelectedFile(persistedFile);
+      if (persistedFile) {
+        try {
+          setDiffStatus("loading");
+          const diff = await getFileDiff(targetPath, persistedFile.path);
+          setSelectedDiff(diff);
+          setDiffStatus("success");
+        } catch (cause) {
+          setSelectedDiff(null);
+          setDiffError(toAppError(cause));
+          setDiffStatus("error");
+        }
+      } else {
+        setSelectedDiff(null);
+        setDiffStatus("idle");
+      }
       setStatus("success");
     } catch (cause) {
       setError(toAppError(cause));
       setStatus("error");
     }
-  }, [repositoryPath]);
+  }, [repositoryPath, setRepositoryPath]);
 
   const selectFile = useCallback(
     async (change: FileChange) => {
@@ -57,6 +94,7 @@ export function useRepositoryWorkspace(): RepositoryWorkspaceState {
       }
 
       setSelectedFile(change);
+      window.localStorage.setItem(selectedFilePreferenceKey, change.path);
       setDiffStatus("loading");
       setDiffError(null);
 
@@ -72,19 +110,56 @@ export function useRepositoryWorkspace(): RepositoryWorkspaceState {
     [repositoryStatus],
   );
 
+  const loadGitBranchLog = useCallback(async (branchName: string) => {
+    if (gitBranchLogs[branchName]) {
+      return;
+    }
+
+    setGitBranchLogStatus("loading");
+    setGitBranchLogError(null);
+
+    try {
+      const result = await getGitBranchLog(repositoryPath, branchName);
+      setGitBranchLogs((current) => ({ ...current, [result.branchName]: result.commits }));
+      setGitBranchLogStatus("success");
+    } catch (cause) {
+      setGitBranchLogError(toAppError(cause));
+      setGitBranchLogStatus("error");
+    }
+  }, [gitBranchLogs, repositoryPath]);
+
   return {
     repositoryPath,
     repositoryStatus,
+    gitVisualization,
     selectedFile,
     selectedDiff,
+    gitBranchLogs,
+    gitBranchLogStatus,
     status,
     diffStatus,
     error,
     diffError,
+    gitBranchLogError,
     setRepositoryPath,
     refreshRepository,
     selectFile,
+    loadGitBranchLog,
   };
+}
+
+function readRepositoryPathPreference() {
+  return window.localStorage.getItem(repositoryPathPreferenceKey) ?? defaultRepositoryPath;
+}
+
+function restoreSelectedFile(status: RepositoryStatus) {
+  const selectedPath = window.localStorage.getItem(selectedFilePreferenceKey);
+  if (!selectedPath) return null;
+  const file = status.changes.find((change) => change.path === selectedPath) ?? null;
+  if (!file) {
+    window.localStorage.removeItem(selectedFilePreferenceKey);
+  }
+  return file;
 }
 
 function toAppError(cause: unknown): AppError {

@@ -29,6 +29,63 @@ RepositoryStatus
   changes[]
   warnings[]
 
+GitVisualization
+  repository_path
+  current_branch
+  head_commit
+  upstream_branch?
+  ahead
+  behind
+  is_dirty
+  branches[]
+  lanes[]
+  recent_commits[]
+  warnings[]
+
+GitBranchLog
+  branch_name
+  commits[]
+  warnings[]
+
+GitBranchRef
+  name
+  short_commit
+  is_current
+  is_remote
+  upstream?
+  color_index
+
+GitLane
+  id
+  title
+  kind: task | related | debug | temp | untracked
+  file_count
+  additions
+  deletions
+  files[]
+
+GitVisualFile
+  path
+  status
+  index_state
+  worktree_state
+  additions
+  deletions
+  is_binary
+  lane_id
+
+GitCommitNode
+  hash
+  short_hash
+  parent_hashes[]
+  subject
+  author
+  timestamp
+  refs[]
+  branch_refs[]
+  color_index
+  is_head
+
 FileChange
   path
   status: modified | added | deleted | untracked | renamed
@@ -111,6 +168,17 @@ CreateManualReviewSessionInput
   title
   prompt?
 
+CodexSessionSummary
+  id
+  title
+  repository_path
+  started_at
+  updated_at
+  originator?
+  model_provider?
+  cli_version?
+  turn_count
+
 RefreshReviewSessionInput
   review_session_id
 
@@ -118,6 +186,8 @@ ReviewSessionSummary
   id
   title
   status
+  agent_name
+  agent_source
   repository_path
   branch
   head_commit
@@ -125,7 +195,61 @@ ReviewSessionSummary
   file_count
   additions
   deletions
+  turn_count
   updated_at
+
+TurnCommand
+  command
+  status: success | failed | unknown
+  exit_code?
+  output_summary?
+
+TurnFileChange
+  path
+  status
+  additions
+  deletions
+  reason?
+  diff_snapshot?
+
+TurnDiffSnapshot
+  source
+  captured_at
+  diff?
+  warning?
+
+SessionTurn
+  id
+  session_id
+  index
+  user_message_summary
+  assistant_message_summary
+  started_at
+  ended_at?
+  commands[]
+  changed_files[]
+  transcript[]
+  analysis_snapshot?
+  status: planned | edited | tested | failed | completed
+
+TurnTranscriptEntry
+  role
+  summary
+  excerpt
+  redacted
+  timestamp?
+
+TurnAnalysisSnapshot
+  source
+  generated_at
+  risk_score
+  risk_reasons[]
+  suggested_verification[]
+  commit_type
+  commit_message
+  included_files[]
+  excluded_files[]
+  warnings[]
 
 ReviewSessionDetails
   id
@@ -146,6 +270,7 @@ ReviewSessionDetails
   before_snapshot
   current_snapshot
   review_files[]
+  turns[]
 
 GitSnapshotRecord
   id
@@ -222,12 +347,19 @@ Dashboard-managed sessions are created explicitly by the user, not implicitly by
 - `refresh_review_session(input: RefreshReviewSessionInput) -> ManualReviewSessionResult`
 - `list_review_sessions(repository_path?: string) -> ReviewSessionSummary[]`
 - `get_review_session(review_session_id: string) -> ManualReviewSessionResult`
+- `list_review_session_turns(review_session_id: string) -> SessionTurn[]`
+- `get_review_session_turn(review_session_id: string, turn_id: string) -> SessionTurn`
 
 ### 3. Contracts
 
 - Repository paths are validated through existing Git repository status loading.
 - Timestamps use the same epoch-seconds UTC string convention as existing task storage.
 - `changed_files` stores `FileChange[]` metadata only; raw diff hunks are not persisted in this contract.
+- `turns` stores interaction-level summaries, commands, file attribution metadata, and optional bounded `TurnDiffSnapshot` records.
+- `TurnDiffSnapshot.diff` uses the same `FileDiff` shape and existing backend size/binary guards. It may be absent with `warning` when the turn changed too many files or the diff could not be read.
+- `get_review_session` returns lightweight turn records by default: transcript is empty and `TurnFileChange.diff_snapshot` is absent. The UI must call `get_review_session_turn` when the user opens a specific turn that needs full transcript or diff snapshot data.
+- `TurnAnalysisSnapshot` is a deterministic local-rules preview for the turn scope. It is not a commit execution request and must not trigger cleanup or git commit side effects.
+- Raw transcript content is not persisted in this MVP contract. Codex imports may store bounded, redacted `TurnTranscriptEntry` excerpts for review, with `redacted = true` when sensitive-looking content is removed.
 - `risk_assessment_json` and `commit_plan_json` are reserved JSON metadata and must include schema detail before richer persisted plans are introduced.
 
 ### 4. Validation & Error Matrix
@@ -258,6 +390,87 @@ Persisting UI-only demo Activity cards without capturing Git facts.
 #### Correct
 
 Capture Git status in Rust, persist snapshot metadata, and let the UI render Activities from `ReviewSessionSummary`.
+
+## Codex Session Adapter Contract
+
+Dashboard can import a local Codex development session into the same Review Session model used by manual activities.
+
+### 1. Scope / Trigger
+
+- Trigger: the UI calls `import_latest_codex_session` for the selected repository path.
+- The backend scans the local Codex session directory read-only, finds sessions whose `cwd` or `workspace_roots` match the selected repository, reads current Git status, then creates an `agent_sessions` row with `agent_source = codex`.
+- The adapter must not read or return Codex `auth.json`, provider credentials, or full transcript content in the MVP.
+
+### 2. Signatures
+
+- `list_codex_sessions(repository_path: string) -> CodexSessionSummary[]`
+- `import_latest_codex_session(repository_path: string) -> ManualReviewSessionResult`
+
+### 3. Contracts
+
+- Repository paths are matched with normalized path strings; the backend owns matching logic.
+- `CodexSessionSummary` contains metadata only: id, title, repository path, timestamps, originator/model/CLI metadata, and turn count.
+- Imported sessions reuse the existing review session output shape so the frontend renders them through `ReviewSessionSummary` and `ReviewSessionDetails`.
+- Codex import may parse session turns from local JSONL files, but must only return summaries, command metadata, and touched file paths. It must not return credentials or full raw transcripts.
+
+### 4. Validation & Error Matrix
+
+- Empty repository path -> `Validation`.
+- No matching Codex session -> recoverable `Validation`.
+- Unreadable `.codex/sessions` directory or JSONL file -> `RepositoryAccess` or `Validation`.
+- Invalid Git repository or unreadable selected path -> repository error from `get_repository_status`.
+
+### 5. Good/Base/Bad Cases
+
+- Good: user opens a Git project previously worked on with Codex and imports the latest session into Activities.
+- Base: no matching session exists; the UI shows a recoverable error and manual Activity remains available.
+- Bad: adapter reads Codex credentials or raw transcript by default.
+
+### 6. Tests Required
+
+- Path matching covers child `cwd` and exact `workspace_roots`.
+- Import creates a review session with `agent_source = codex`.
+
+## Git Visualization Contract
+
+ADW Git Board is a read-only repository visualization surface. It helps the UI present IDEA-style file status clarity and GitButler-style virtual work lanes without mutating Git state.
+
+### 1. Scope / Trigger
+
+- Trigger: the UI calls `get_git_visualization` when a repository is opened or refreshed.
+- The backend reads Git branch/status/diff/log facts and returns a derived `GitVisualization`.
+- The frontend may select files from Git Board and reuse existing diff loading, but must not execute stage, commit, push, checkout, branch creation, or worktree changes through this contract.
+
+### 2. Signatures
+
+- `get_git_visualization(repository_path: string) -> GitVisualization`
+- `get_git_branch_log(repository_path: string, branch_name: string) -> GitBranchLog`
+
+### 3. Contracts
+
+- `GitVisualization` uses repo-relative paths for files, matching `FileChange.path`.
+- `GitVisualFile.status` uses the same `FileChangeStatus` enum as repository status.
+- `index_state` and `worktree_state` are display labels derived from Git porcelain status and are not command inputs.
+- `lanes` are virtual ADW groups only; they must not imply real Git branches or worktrees.
+- `branches` includes local and remote branch refs used by the UI legend.
+- `recent_commits` is retained for compatibility and demo data; live branch history is loaded on demand through `get_git_branch_log`.
+- `GitBranchLog.commits` is a bounded `--topo-order` history for the selected branch line.
+- `GitCommitNode.parent_hashes`, `branch_refs`, and `color_index` support read-only branch graph rendering.
+
+### 4. Validation & Error Matrix
+
+- Empty or non-existent repository path -> repository validation/access error.
+- Git command failure -> `RepositoryAccess`.
+- Missing upstream -> `upstream_branch = null`, `ahead = 0`, `behind = 0`.
+- Clean tree -> `is_dirty = false`, lanes may contain only empty/default lanes.
+
+### 5. Tests Required
+
+- Branch header parsing covers upstream plus ahead/behind.
+- Porcelain file parsing preserves index/worktree state and status.
+- Untracked files are assigned to the untracked lane.
+- Commit refs mark `is_head` when `HEAD` is present.
+- Branch refs parse current/local/remote/upstream metadata.
 
 ## Change Discipline
 

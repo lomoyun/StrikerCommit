@@ -15,7 +15,9 @@ pub fn run_git(repo: &Path, args: &[&str]) -> Result<String, AppError> {
         return Err(AppError::repository_access("Git command failed", details));
     }
 
-    Ok(String::from_utf8_lossy(&output.stdout).trim_end().to_string())
+    Ok(String::from_utf8_lossy(&output.stdout)
+        .trim_end()
+        .to_string())
 }
 
 pub fn resolve_repo(path: &str) -> Result<std::path::PathBuf, AppError> {

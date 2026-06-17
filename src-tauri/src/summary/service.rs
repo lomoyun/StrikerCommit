@@ -78,7 +78,10 @@ mod tests {
         let result = summarize_status(&sample_status(), &provider);
 
         assert_eq!(SummaryMode::Rules, result.mode);
-        assert!(result.warnings.iter().any(|item| item.contains("mock failure")));
+        assert!(result
+            .warnings
+            .iter()
+            .any(|item| item.contains("mock failure")));
     }
 
     #[test]
@@ -90,7 +93,10 @@ mod tests {
         let result = summarize_status(&sample_status(), &provider);
 
         assert_eq!(SummaryMode::Rules, result.mode);
-        assert!(result.warnings.iter().any(|item| item.contains("timed out")));
+        assert!(result
+            .warnings
+            .iter()
+            .any(|item| item.contains("timed out")));
     }
 
     fn sample_status() -> RepositoryStatus {

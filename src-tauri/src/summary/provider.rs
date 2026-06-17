@@ -39,9 +39,15 @@ impl SummaryProvider for EnvironmentSummaryProvider {
             Some("mock-success") => Ok(SummaryResult {
                 mode: SummaryMode::Ai,
                 main_changes: vec!["Mock AI summary generated from configured provider".to_string()],
-                possible_impact: vec!["Mock provider does not inspect repository contents".to_string()],
-                suggested_verification: vec!["Use rules mode or install a real provider adapter".to_string()],
-                warnings: vec!["ADW_SUMMARY_PROVIDER=mock-success is for local validation only".to_string()],
+                possible_impact: vec![
+                    "Mock provider does not inspect repository contents".to_string()
+                ],
+                suggested_verification: vec![
+                    "Use rules mode or install a real provider adapter".to_string()
+                ],
+                warnings: vec![
+                    "ADW_SUMMARY_PROVIDER=mock-success is for local validation only".to_string(),
+                ],
             }),
             Some("mock-fail") => Err(ProviderError::Failed(
                 "mock provider failure requested by configuration".to_string(),

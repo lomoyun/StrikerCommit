@@ -32,6 +32,71 @@ export interface RepositoryStatus {
   warnings: string[];
 }
 
+export interface GitVisualization {
+  repositoryPath: string;
+  currentBranch: string;
+  headCommit: string;
+  upstreamBranch?: string;
+  ahead: number;
+  behind: number;
+  isDirty: boolean;
+  branches: GitBranchRef[];
+  lanes: GitLane[];
+  recentCommits: GitCommitNode[];
+  warnings: string[];
+}
+
+export interface GitBranchLog {
+  branchName: string;
+  commits: GitCommitNode[];
+  warnings: string[];
+}
+
+export interface GitBranchRef {
+  name: string;
+  shortCommit: string;
+  isCurrent: boolean;
+  isRemote: boolean;
+  upstream?: string;
+  colorIndex: number;
+}
+
+export interface GitLane {
+  id: string;
+  title: string;
+  kind: GitLaneKind;
+  fileCount: number;
+  additions: number;
+  deletions: number;
+  files: GitVisualFile[];
+}
+
+export type GitLaneKind = "task" | "related" | "debug" | "temp" | "untracked";
+
+export interface GitVisualFile {
+  path: string;
+  status: FileChangeStatus;
+  indexState: string;
+  worktreeState: string;
+  additions: number;
+  deletions: number;
+  isBinary: boolean;
+  laneId: string;
+}
+
+export interface GitCommitNode {
+  hash: string;
+  shortHash: string;
+  parentHashes: string[];
+  subject: string;
+  author: string;
+  timestamp: string;
+  refs: string[];
+  branchRefs: string[];
+  colorIndex: number;
+  isHead: boolean;
+}
+
 export type FileDiffKind = "text" | "binary" | "tooLarge" | "unavailable";
 
 export interface DiffHunk {
@@ -137,6 +202,18 @@ export interface CreateManualReviewSessionInput {
   prompt?: string;
 }
 
+export interface CodexSessionSummary {
+  id: string;
+  title: string;
+  repositoryPath: string;
+  startedAt: string;
+  updatedAt: string;
+  originator?: string;
+  modelProvider?: string;
+  cliVersion?: string;
+  turnCount: number;
+}
+
 export interface RefreshReviewSessionInput {
   reviewSessionId: string;
 }
@@ -145,6 +222,8 @@ export interface ReviewSessionSummary {
   id: string;
   title: string;
   status: string;
+  agentName: string;
+  agentSource: string;
   repositoryPath: string;
   branch: string;
   headCommit: string;
@@ -152,6 +231,7 @@ export interface ReviewSessionSummary {
   fileCount: number;
   additions: number;
   deletions: number;
+  turnCount: number;
   updatedAt: string;
 }
 
@@ -175,6 +255,65 @@ export interface ReviewFileDecisionRecord {
   updatedAt: string;
 }
 
+export interface TurnCommand {
+  command: string;
+  status: "success" | "failed" | "unknown";
+  exitCode?: number;
+  outputSummary?: string;
+}
+
+export interface TurnFileChange {
+  path: string;
+  status: FileChangeStatus;
+  additions: number;
+  deletions: number;
+  reason?: string;
+  diffSnapshot?: TurnDiffSnapshot;
+}
+
+export interface TurnDiffSnapshot {
+  source: string;
+  capturedAt: string;
+  diff?: FileDiff;
+  warning?: string;
+}
+
+export interface SessionTurn {
+  id: string;
+  sessionId: string;
+  index: number;
+  userMessageSummary: string;
+  assistantMessageSummary: string;
+  startedAt: string;
+  endedAt?: string;
+  commands: TurnCommand[];
+  changedFiles: TurnFileChange[];
+  transcript: TurnTranscriptEntry[];
+  analysisSnapshot?: TurnAnalysisSnapshot;
+  status: "planned" | "edited" | "tested" | "failed" | "completed";
+}
+
+export interface TurnTranscriptEntry {
+  role: string;
+  summary: string;
+  excerpt: string;
+  redacted: boolean;
+  timestamp?: string;
+}
+
+export interface TurnAnalysisSnapshot {
+  source: string;
+  generatedAt: string;
+  riskScore: number;
+  riskReasons: string[];
+  suggestedVerification: string[];
+  commitType: string;
+  commitMessage: string;
+  includedFiles: string[];
+  excludedFiles: string[];
+  warnings: string[];
+}
+
 export interface ReviewSessionDetails {
   id: string;
   status: string;
@@ -194,6 +333,7 @@ export interface ReviewSessionDetails {
   beforeSnapshot: GitSnapshotRecord;
   currentSnapshot: GitSnapshotRecord;
   reviewFiles: ReviewFileDecisionRecord[];
+  turns: SessionTurn[];
 }
 
 export interface ManualReviewSessionResult {

@@ -1,6 +1,9 @@
 use crate::models::{CommitSuggestion, FileChangeStatus, RepositoryStatus};
 
-pub fn build_rule_commit_suggestion(status: &RepositoryStatus, warnings: Vec<String>) -> CommitSuggestion {
+pub fn build_rule_commit_suggestion(
+    status: &RepositoryStatus,
+    warnings: Vec<String>,
+) -> CommitSuggestion {
     let commit_type = infer_commit_type(status);
     let scope = infer_scope(status);
     let message = format!("{commit_type}({scope}): update workspace changes");
@@ -16,11 +19,23 @@ pub fn build_rule_commit_suggestion(status: &RepositoryStatus, warnings: Vec<Str
 }
 
 fn infer_commit_type(status: &RepositoryStatus) -> String {
-    if status.changes.iter().all(|change| is_doc_path(&change.path)) {
+    if status
+        .changes
+        .iter()
+        .all(|change| is_doc_path(&change.path))
+    {
         "docs".to_string()
-    } else if status.changes.iter().any(|change| is_test_path(&change.path)) {
+    } else if status
+        .changes
+        .iter()
+        .any(|change| is_test_path(&change.path))
+    {
         "test".to_string()
-    } else if status.changes.iter().any(|change| is_config_path(&change.path)) {
+    } else if status
+        .changes
+        .iter()
+        .any(|change| is_config_path(&change.path))
+    {
         "chore".to_string()
     } else if status
         .changes
@@ -34,9 +49,17 @@ fn infer_commit_type(status: &RepositoryStatus) -> String {
 }
 
 fn infer_scope(status: &RepositoryStatus) -> String {
-    if status.changes.iter().any(|change| change.path.starts_with("src-tauri/")) {
+    if status
+        .changes
+        .iter()
+        .any(|change| change.path.starts_with("src-tauri/"))
+    {
         "backend".to_string()
-    } else if status.changes.iter().any(|change| change.path.starts_with("src/")) {
+    } else if status
+        .changes
+        .iter()
+        .any(|change| change.path.starts_with("src/"))
+    {
         "frontend".to_string()
     } else {
         "repo".to_string()
@@ -58,13 +81,26 @@ fn build_body(status: &RepositoryStatus) -> Option<String> {
 fn split_suggestions(status: &RepositoryStatus) -> Vec<String> {
     let mut suggestions = Vec::new();
 
-    if status.changes.iter().any(|change| change.path.starts_with("src-tauri/"))
-        && status.changes.iter().any(|change| change.path.starts_with("src/"))
+    if status
+        .changes
+        .iter()
+        .any(|change| change.path.starts_with("src-tauri/"))
+        && status
+            .changes
+            .iter()
+            .any(|change| change.path.starts_with("src/"))
     {
-        suggestions.push("Consider splitting backend and frontend changes if they are independently valuable".to_string());
+        suggestions.push(
+            "Consider splitting backend and frontend changes if they are independently valuable"
+                .to_string(),
+        );
     }
 
-    if status.changes.iter().any(|change| matches!(change.status, FileChangeStatus::Untracked)) {
+    if status
+        .changes
+        .iter()
+        .any(|change| matches!(change.status, FileChangeStatus::Untracked))
+    {
         suggestions.push("Review untracked files before staging".to_string());
     }
 

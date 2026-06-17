@@ -22,6 +22,43 @@ Expected component families:
 - `BottomPanel`: Terminal / Summary / Cleanup / Commit / Risk tabs.
 - `CommitCenter`: commit type, message editor, preview, and confirmation flow.
 
+## Workspace View Architecture
+
+The ADW workbench is organized into three top-level views. Do not collapse these responsibilities back into one page:
+
+- `Overview`: project cockpit for Git status, Session/Turn flow, file impact, and the Git Repository -> Session -> Turn -> File relationship.
+- `Session`: detailed agent review workspace with compact Session list, vertical Turn timeline, scoped file list, Diff Viewer, and AI Insight.
+- `Changes`: focused Git change review with grouped files, full Diff Viewer, risk/test context, and commit suggestion panel.
+
+Use URL query state such as `?view=overview`, `?view=session`, and `?view=changes` plus local UI persistence for selected view, selected Turn, theme, language, and panel preferences. Keep backend data as the source of truth; the frontend may only derive view models and UI preferences.
+
+### Convention: Vertical Turn Timeline
+
+**What**: Turn navigation uses a vertical timeline/list in Session and Overview contexts.
+
+**Why**: Horizontal Turn cards compress summaries, file counts, status, and risk markers until the Agent execution sequence becomes hard to scan.
+
+**Good**:
+```tsx
+<TurnTimeline
+  selectedTurnId={selectedTurnId}
+  turns={reviewSession.turns}
+  onSelectTurn={setSelectedTurnId}
+/>
+```
+
+**Bad**:
+```tsx
+// Do not squeeze every Turn into one horizontal strip.
+<div className="flex overflow-x-auto">{turns.map(renderTinyTurnCard)}</div>
+```
+
+### Convention: Semantic Theme Tokens
+
+Use semantic tokens for workbench surfaces and states. Components should reference tokens through Tailwind names such as `bg-background`, `bg-panel`, `bg-subtle`, `border-border`, `text-muted-foreground`, `text-accent`, `text-success`, `text-warning`, and `text-danger`.
+
+Avoid hard-coded status colors inside feature components except for rare one-off visualizations. Status and risk should normally go through shared UI primitives such as `StatusBadge`.
+
 ## Interaction Rules
 
 - Destructive actions require explicit confirmation UI.

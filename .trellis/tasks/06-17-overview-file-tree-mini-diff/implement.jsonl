@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/frontend/index.md", "reason": "Overview view contract and required frontend reading"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Workbench layout, semantic token, StatusBadge and vertical timeline conventions"}
+{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Feature/component placement for workspace UI changes"}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "Selection, view and derived state ownership for Overview interactions"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Workbench rendering, empty/error states and verification requirements"}

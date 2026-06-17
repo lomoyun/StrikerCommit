@@ -7,7 +7,7 @@ const MAX_TEXT_DIFF_BYTES: usize = 200_000;
 
 pub fn get_file_diff(path: String, file_path: String) -> Result<FileDiff, AppError> {
     let repo = resolve_repo(&path)?;
-    let diff = run_git(&repo, &["diff", "--no-ext-diff", "--", &file_path])?;
+    let diff = collect_file_diff(&repo, &file_path)?;
 
     if diff.is_empty() {
         return Ok(FileDiff {
@@ -45,4 +45,18 @@ pub fn get_file_diff(path: String, file_path: String) -> Result<FileDiff, AppErr
         }],
         warning: None,
     })
+}
+
+fn collect_file_diff(repo: &std::path::Path, file_path: &str) -> Result<String, AppError> {
+    let unstaged = run_git(repo, &["diff", "--no-ext-diff", "--", file_path])?;
+    let staged = run_git(
+        repo,
+        &["diff", "--cached", "--no-ext-diff", "--", file_path],
+    )?;
+
+    Ok([staged, unstaged]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n"))
 }

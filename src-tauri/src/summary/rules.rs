@@ -49,11 +49,21 @@ fn possible_impact(status: &RepositoryStatus) -> Vec<String> {
         impact.push("Deleted files may affect imports, routes, or generated assets".to_string());
     }
 
-    if status.changes.iter().any(|change| is_config_path(&change.path)) {
-        impact.push("Configuration changes may affect build, runtime, or dependency behavior".to_string());
+    if status
+        .changes
+        .iter()
+        .any(|change| is_config_path(&change.path))
+    {
+        impact.push(
+            "Configuration changes may affect build, runtime, or dependency behavior".to_string(),
+        );
     }
 
-    if status.changes.iter().any(|change| change.path.starts_with("src")) {
+    if status
+        .changes
+        .iter()
+        .any(|change| change.path.starts_with("src"))
+    {
         impact.push("Source changes may affect application behavior".to_string());
     }
 
@@ -67,11 +77,19 @@ fn possible_impact(status: &RepositoryStatus) -> Vec<String> {
 fn suggested_verification(status: &RepositoryStatus) -> Vec<String> {
     let mut checks = vec!["Review the diff for intended scope".to_string()];
 
-    if status.changes.iter().any(|change| change.path.ends_with(".rs")) {
+    if status
+        .changes
+        .iter()
+        .any(|change| change.path.ends_with(".rs"))
+    {
         checks.push("Run cargo test --manifest-path src-tauri\\Cargo.toml".to_string());
     }
 
-    if status.changes.iter().any(|change| is_frontend_path(&change.path)) {
+    if status
+        .changes
+        .iter()
+        .any(|change| is_frontend_path(&change.path))
+    {
         checks.push("Run npm run lint and npm run build".to_string());
     }
 
@@ -140,6 +158,9 @@ mod tests {
 
         assert_eq!(SummaryMode::Rules, result.mode);
         assert!(result.main_changes[0].contains("1 changed files"));
-        assert!(result.suggested_verification.iter().any(|item| item.contains("npm run")));
+        assert!(result
+            .suggested_verification
+            .iter()
+            .any(|item| item.contains("npm run")));
     }
 }

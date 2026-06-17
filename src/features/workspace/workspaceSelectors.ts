@@ -1,0 +1,140 @@
+import type { FileChange, FileChangeStatus, GitCommitNode, GitVisualization, SessionTurn } from "../../types/contracts";
+import type { RiskLevel, ReviewFile, ReviewSessionStatus } from "../../types/reviewSession";
+import type { StatusTone } from "../../components/ui/StatusBadge";
+import type { ActivityCard, V2Data } from "./v2Model";
+
+export interface FileStats {
+  additions: number;
+  added: number;
+  deleted: number;
+  deletions: number;
+  modified: number;
+  renamed: number;
+  total: number;
+  untracked: number;
+}
+
+export function projectName(path: string) {
+  const normalized = path.replace(/[\\/]+$/, "");
+  return normalized.split(/[\\/]/).pop() || "Workspace";
+}
+
+export function shortCommit(value?: string) {
+  return value ? value.slice(0, 7) : "unknown";
+}
+
+export function formatEpochTime(value?: string) {
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Not captured";
+}
+
+export function formatEpochDateTime(value?: string) {
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000).toLocaleString() : "Not captured";
+}
+
+export function formatDuration(startedAt?: string, endedAt?: string) {
+  const started = Number(startedAt);
+  const ended = Number(endedAt);
+  if (!Number.isFinite(started) || started <= 0) return "Live session";
+  if (!Number.isFinite(ended) || ended <= 0) return "Live session";
+  const minutes = Math.max(Math.round((ended - started) / 60), 1);
+  return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
+}
+
+export function fileStats(files: Array<Pick<FileChange, "additions" | "deletions" | "status">>): FileStats {
+  return files.reduce<FileStats>((stats, file) => {
+    stats.total += 1;
+    stats.additions += file.additions;
+    stats.deletions += file.deletions;
+    if (file.status === "added") stats.added += 1;
+    if (file.status === "deleted") stats.deleted += 1;
+    if (file.status === "modified") stats.modified += 1;
+    if (file.status === "renamed") stats.renamed += 1;
+    if (file.status === "untracked") stats.untracked += 1;
+    return stats;
+  }, { additions: 0, added: 0, deleted: 0, deletions: 0, modified: 0, renamed: 0, total: 0, untracked: 0 });
+}
+
+export function filesForTurn(files: ReviewFile[], turns: SessionTurn[], selectedTurnId: string) {
+  if (selectedTurnId === "all") return files;
+  const turn = turns.find((item) => item.id === selectedTurnId);
+  if (!turn) return files;
+  const paths = new Set(turn.changedFiles.map((file) => file.path));
+  return files.filter((file) => paths.has(file.path));
+}
+
+export function selectedTurn(data: V2Data, selectedTurnId: string) {
+  return data.reviewSession.turns.find((turn) => turn.id === selectedTurnId) ?? null;
+}
+
+export function sourceTurnsForFile(turns: SessionTurn[], path: string) {
+  return turns.filter((turn) => turn.changedFiles.some((file) => file.path === path));
+}
+
+export function latestCommits(git: GitVisualization | null, limit = 5): GitCommitNode[] {
+  return git?.recentCommits.slice(0, limit) ?? [];
+}
+
+export function activityTone(status: ActivityCard["status"]): StatusTone {
+  if (status === "Committed") return "success";
+  if (status === "Cleanup Needed" || status === "Risk Medium") return "warning";
+  if (status === "Reviewing") return "primary";
+  return "neutral";
+}
+
+export function sessionTone(status: ReviewSessionStatus | string): StatusTone {
+  if (status === "committed" || status === "completed") return "success";
+  if (status === "cleanup_needed" || status === "paused" || status === "ready_to_commit") return "warning";
+  if (status === "failed") return "danger";
+  if (status === "reviewing" || status === "running") return "primary";
+  return "neutral";
+}
+
+export function turnTone(status: SessionTurn["status"] | string): StatusTone {
+  if (status === "failed") return "danger";
+  if (status === "tested" || status === "completed") return "success";
+  if (status === "edited") return "primary";
+  if (status === "planned") return "warning";
+  return "neutral";
+}
+
+export function riskTone(level?: RiskLevel | string): StatusTone {
+  if (level === "high" || level === "critical") return "danger";
+  if (level === "medium") return "warning";
+  return "success";
+}
+
+export function fileStatusTone(status: FileChangeStatus): StatusTone {
+  if (status === "added") return "success";
+  if (status === "deleted") return "danger";
+  if (status === "renamed") return "purple";
+  if (status === "untracked") return "warning";
+  return "primary";
+}
+
+export function fileStatusCode(status: FileChangeStatus) {
+  return {
+    added: "A",
+    deleted: "D",
+    modified: "M",
+    renamed: "R",
+    untracked: "?",
+  }[status];
+}
+
+export function fileStatusLabel(status: FileChangeStatus) {
+  return {
+    added: "Added",
+    deleted: "Deleted",
+    modified: "Modified",
+    renamed: "Renamed",
+    untracked: "Untracked",
+  }[status];
+}
+
+export function turnSuccessRate(turns: SessionTurn[]) {
+  if (!turns.length) return 0;
+  const passed = turns.filter((turn) => turn.status === "completed" || turn.status === "tested" || turn.status === "edited").length;
+  return Math.round((passed / turns.length) * 100);
+}

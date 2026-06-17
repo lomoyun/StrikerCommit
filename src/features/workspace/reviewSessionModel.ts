@@ -1,4 +1,4 @@
-import type { CleanupSuggestion, FileChange, RepositoryStatus } from "../../types/contracts";
+import type { CleanupSuggestion, FileChange, RepositoryStatus, SessionTurn } from "../../types/contracts";
 import type {
   AgentSession,
   BuildReviewSessionInput,
@@ -32,11 +32,53 @@ export function buildReviewSession(input: BuildReviewSessionInput): ReviewSessio
     beforeSnapshot: buildSnapshot(input.repositoryStatus, "before"),
     currentSnapshot: buildSnapshot(input.repositoryStatus, "current"),
     reviewFiles,
+    turns: buildDefaultTurns(input.repositoryStatus),
     cleanupSuggestions: input.cleanup,
     summary: input.summary,
     riskAssessment,
     commitPlan,
   };
+}
+
+function buildDefaultTurns(status: RepositoryStatus): SessionTurn[] {
+  return [{
+    id: `turn:${status.path}:${status.head}:1`,
+    sessionId: `review:${status.path}:${status.head}`,
+    index: 1,
+    userMessageSummary: "Current working changes",
+    assistantMessageSummary: "Current repository snapshot captured",
+    startedAt: status.scanStartedAt,
+    commands: [
+      { command: "git status", status: "success" },
+      { command: "git diff", status: "success" },
+    ],
+    changedFiles: status.changes.map((change) => ({
+      path: change.path,
+      status: change.status,
+      additions: change.additions,
+      deletions: change.deletions,
+      reason: "current git status",
+      diffSnapshot: {
+        source: "currentWorkingTree",
+        capturedAt: status.scanStartedAt,
+        warning: "Live review uses current working-tree diff until persisted session snapshot is created.",
+      },
+    })),
+    transcript: [],
+    analysisSnapshot: {
+      source: "localRules",
+      generatedAt: status.scanStartedAt,
+      riskScore: status.changes.length ? 20 : 0,
+      riskReasons: status.changes.length ? ["Live working changes require review"] : [],
+      suggestedVerification: ["Review scoped diff"],
+      commitType: "chore",
+      commitMessage: "chore(session): review working changes",
+      includedFiles: status.changes.map((change) => change.path),
+      excludedFiles: [],
+      warnings: ["Live analysis is regenerated from current repository state."],
+    },
+    status: status.isDirty ? "edited" : "completed",
+  }];
 }
 
 export function buildReviewFile(file: FileChange, cleanup: CleanupSuggestion[]): ReviewFile {

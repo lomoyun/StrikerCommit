@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { assessRisk, buildCommitPlan, buildReviewFile, buildReviewSession } from "../.tmp/review-session-test/src/features/workspace/reviewSessionModel.js";
+import { usefulDroppedPaths } from "../.tmp/review-session-test/src/features/workspace/projectDropModel.js";
+import { diffForScope, diffSnapshotWarning } from "../.tmp/review-session-test/src/features/workspace/scopedDiffModel.js";
+import { buildTurnScopeSummary, pathsForTurn, scopedCleanup, scopedCommitCounts, scopedRisk } from "../.tmp/review-session-test/src/features/workspace/turnScopeModel.js";
 import { buildLiveV2Data } from "../.tmp/review-session-test/src/features/workspace/v2Model.js";
 
 run("classifies review files and assigns safe default decisions", () => {
@@ -82,6 +85,64 @@ run("restores review workspace from selected persisted activity", () => {
   assert.deepEqual(data.reviewSession.commitPlan.excludedFiles, ["debug/session.log"]);
 });
 
+run("scopes turn cleanup risk and commit counts to selected files", () => {
+  const cleanup = [cleanupItem("tmp/result.json", "delete"), cleanupItem("debug/session.log", "review")];
+  const files = [
+    buildReviewFile(file("src/service.ts", "modified", 8, 2), cleanup),
+    buildReviewFile(file("tmp/result.json", "untracked", 0, 0), cleanup),
+    buildReviewFile(file("debug/session.log", "untracked", 0, 0), cleanup),
+  ];
+  const risk = assessRisk(repositoryStatus(files), files, cleanup, []);
+  const plan = buildCommitPlan(files, risk, input(files, cleanup));
+  const turn = sessionTurn("turn-1", [files[1]]);
+
+  assert.deepEqual(pathsForTurn(turn), ["tmp/result.json"]);
+  assert.deepEqual(scopedCleanup(cleanup, pathsForTurn(turn)).map((item) => item.path), ["tmp/result.json"]);
+  assert.deepEqual(scopedCommitCounts(plan, pathsForTurn(turn)), { included: 0, excluded: 1 });
+
+  const scoped = scopedRisk(risk, pathsForTurn(turn));
+  assert.ok(scoped.reasons.every((reason) => reason.relatedFiles.includes("tmp/result.json")));
+
+  const summary = buildTurnScopeSummary({ cleanup, commitPlan: plan, reviewFiles: [files[1]], riskAssessment: risk, turn });
+  assert.equal(summary.fileCount, 1);
+  assert.equal(summary.cleanupCount, 1);
+  assert.equal(summary.excludedCount, 1);
+  assert.equal(turn.analysisSnapshot.commitMessage, "chore(session): review turn changes");
+});
+
+run("hides selected diff when it is outside the turn scope", () => {
+  const scopedFiles = [buildReviewFile(file("src/scoped.ts", "modified"), [])];
+  const scopedDiff = diff("src/scoped.ts");
+  const outsideDiff = diff("src/outside.ts");
+
+  assert.equal(diffForScope(scopedDiff, scopedFiles), scopedDiff);
+  assert.equal(diffForScope(outsideDiff, scopedFiles), null);
+});
+
+run("prefers persisted turn diff snapshot over current selected diff", () => {
+  const current = diff("src/scoped.ts", "+current");
+  const snapshot = diff("src/scoped.ts", "+captured");
+  const scopedFiles = [buildReviewFile(file("src/scoped.ts", "modified"), [])];
+  const turn = sessionTurn("turn-snapshot", [scopedFiles[0]], snapshot);
+
+  assert.equal(diffForScope(current, scopedFiles, turn), snapshot);
+  assert.equal(diffSnapshotWarning(turn, "src/scoped.ts"), "captured at session time");
+});
+
+run("keeps only useful absolute project drop paths", () => {
+  assert.deepEqual(usefulDroppedPaths([
+    { path: "E:\\projects\\StrikerCommit" },
+    { path: "/Users/dev/project" },
+    { path: "\\\\server\\share\\project" },
+    { path: "relative/project" },
+    {},
+  ]), [
+    "E:\\projects\\StrikerCommit",
+    "/Users/dev/project",
+    "\\\\server\\share\\project",
+  ]);
+});
+
 function input(changes, cleanup = []) {
   return {
     repositoryPath: "E:/repo",
@@ -112,6 +173,44 @@ function file(path, status, additions = 1, deletions = 0) {
 
 function cleanupItem(path, action) {
   return { path, action, category: "temp", reason: "test cleanup", requiresConfirmation: action === "delete" };
+}
+
+function diff(path, line = "+change") {
+  return { path, kind: "text", hunks: [{ header: "@@", lines: [line] }] };
+}
+
+function sessionTurn(id, changedFiles, snapshot) {
+  return {
+    id,
+    sessionId: "review-1",
+    index: 1,
+    userMessageSummary: "clean temp file",
+    assistantMessageSummary: "marked temp file for cleanup",
+    startedAt: "1765321200",
+    commands: [{ command: "git status", status: "success" }],
+    changedFiles: changedFiles.map((change) => ({
+      path: change.path,
+      status: change.status,
+      additions: change.additions,
+      deletions: change.deletions,
+      reason: "test",
+      diffSnapshot: snapshot ? { source: "workingTreeAtCapture", capturedAt: "1765321200", diff: snapshot, warning: "captured at session time" } : undefined,
+    })),
+    transcript: [{ role: "user", summary: "clean temp", excerpt: "clean temp file", redacted: false }],
+    analysisSnapshot: {
+      source: "localRules",
+      generatedAt: "1765321200",
+      riskScore: 20,
+      riskReasons: ["Temporary file"],
+      suggestedVerification: ["Review scoped diff"],
+      commitType: "chore",
+      commitMessage: "chore(session): review turn changes",
+      includedFiles: changedFiles.map((change) => change.path),
+      excludedFiles: [],
+      warnings: [],
+    },
+    status: "edited",
+  };
 }
 
 function reviewSessionDetails(changes) {

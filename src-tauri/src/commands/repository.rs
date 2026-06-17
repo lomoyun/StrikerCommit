@@ -1,10 +1,20 @@
 use crate::error::AppError;
-use crate::models::{FileDiff, RepositoryStatus};
+use crate::models::{FileDiff, GitBranchLog, GitVisualization, RepositoryStatus};
 use crate::repository;
 
 #[tauri::command]
 pub fn get_repository_status(path: String) -> Result<RepositoryStatus, AppError> {
     repository::status::get_repository_status(path)
+}
+
+#[tauri::command]
+pub fn get_git_visualization(path: String) -> Result<GitVisualization, AppError> {
+    repository::git_visualization::get_git_visualization(path)
+}
+
+#[tauri::command]
+pub fn get_git_branch_log(path: String, branch_name: String) -> Result<GitBranchLog, AppError> {
+    repository::git_visualization::get_git_branch_log(path, branch_name)
 }
 
 #[tauri::command]

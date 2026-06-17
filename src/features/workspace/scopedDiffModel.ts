@@ -1,0 +1,24 @@
+import type { FileDiff, SessionTurn } from "../../types/contracts";
+import type { ReviewFile } from "../../types/reviewSession";
+
+export function diffForScope(selectedDiff: FileDiff | null, files: ReviewFile[], turn?: SessionTurn | null) {
+  const selectedPath = selectedDiff?.path ?? files[0]?.path;
+  const snapshot = selectedPath ? snapshotDiffForPath(turn, selectedPath) : null;
+  if (snapshot) return snapshot;
+  if (!selectedDiff) return null;
+  return files.some((file) => file.path === selectedDiff.path) ? selectedDiff : null;
+}
+
+export function snapshotDiffForPath(turn: SessionTurn | null | undefined, path: string) {
+  return turn?.changedFiles.find((file) => file.path === path)?.diffSnapshot?.diff ?? null;
+}
+
+export function diffSnapshotWarning(turn: SessionTurn | null | undefined, path?: string) {
+  if (!path) return undefined;
+  return turn?.changedFiles.find((file) => file.path === path)?.diffSnapshot?.warning;
+}
+
+export function diffSnapshotSource(turn: SessionTurn | null | undefined, path?: string) {
+  if (!path) return undefined;
+  return turn?.changedFiles.find((file) => file.path === path)?.diffSnapshot?.source;
+}

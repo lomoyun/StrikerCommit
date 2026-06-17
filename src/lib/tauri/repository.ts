@@ -1,8 +1,16 @@
 import { invokeCommand } from "./invoke";
-import type { FileDiff, RepositoryStatus } from "../../types/contracts";
+import type { FileDiff, GitBranchLog, GitVisualization, RepositoryStatus } from "../../types/contracts";
 
 export function getRepositoryStatus(path: string): Promise<RepositoryStatus> {
   return invokeCommand<RepositoryStatus>("get_repository_status", { path });
+}
+
+export function getGitVisualization(path: string): Promise<GitVisualization> {
+  return invokeCommand<GitVisualization>("get_git_visualization", { path });
+}
+
+export function getGitBranchLog(path: string, branchName: string): Promise<GitBranchLog> {
+  return invokeCommand<GitBranchLog>("get_git_branch_log", { path, branchName });
 }
 
 export function getFileDiff(path: string, filePath: string): Promise<FileDiff> {

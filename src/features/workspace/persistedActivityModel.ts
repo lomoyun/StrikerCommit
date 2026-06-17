@@ -46,6 +46,7 @@ export function restorePersistedReviewSession(
     beforeSnapshot: snapshotRecordToView(details.beforeSnapshot),
     currentSnapshot: snapshotRecordToView(details.currentSnapshot),
     reviewFiles,
+    turns: details.turns,
     riskAssessment,
     commitPlan,
   };

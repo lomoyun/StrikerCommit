@@ -1,84 +1,177 @@
-import { CheckSquare, Copy, ExternalLink, FileCode2, Plus, SplitSquareHorizontal } from "lucide-react";
+import { useEffect, useMemo } from "react";
+import { CheckSquare, Plus } from "lucide-react";
+import { ResizableColumns } from "../../components/layout/ResizableColumns";
+import { StatusBadge } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
-import type { FileChange } from "../../types/contracts";
+import type { FileChange, SessionTurn } from "../../types/contracts";
 import type { ReviewDecision, ReviewFile, ReviewFileGroup } from "../../types/reviewSession";
+import { ScopedDiffPane } from "./V2ScopedDiffPane";
+import { TurnScopePanel } from "./V2TurnScopePanel";
+import { filesForScope, reasonForTurnFile, TurnTimeline } from "./V2TurnTimeline";
+import { fileStats, formatDuration, formatEpochTime, riskTone, sessionTone, shortCommit } from "./workspaceSelectors";
 import type { ReviewDiffMode, V2Data } from "./v2Model";
 
 interface ReviewWorkspaceProps {
   data: V2Data;
   diffMode: ReviewDiffMode;
+  selectedTurnId: string;
   text: V2Copy;
   onDecisionChange: (path: string, decision: ReviewDecision) => void;
   onDiffModeChange: (mode: ReviewDiffMode) => void;
+  onLoadTurn?: (reviewSessionId: string, turnId: string) => void;
   onPreview: (message: string) => void;
+  onScopeChange?: (label: string, paths: string[] | null) => void;
   onSelectFile: (change: FileChange) => void;
+  onSelectTurn: (turnId: string) => void;
 }
 
 export function ReviewWorkspace(props: ReviewWorkspaceProps) {
-  const lines = props.data.selectedDiff?.hunks.flatMap((hunk) => [hunk.header, ...hunk.lines]) ?? [props.text.review.noDiff];
-  const reviewFiles = props.data.reviewSession.reviewFiles;
+  const onScopeChange = props.onScopeChange;
+  const reviewFiles = useMemo(
+    () => filesForScope(props.data.reviewSession.reviewFiles, props.data.reviewSession.turns, props.selectedTurnId),
+    [props.data.reviewSession.reviewFiles, props.data.reviewSession.turns, props.selectedTurnId],
+  );
+  const selectedTurn = props.data.reviewSession.turns.find((turn) => turn.id === props.selectedTurnId) ?? null;
+  function selectTurn(turnId: string) {
+    props.onSelectTurn(turnId);
+    if (turnId !== "all") {
+      props.onLoadTurn?.(props.data.reviewSession.id, turnId);
+    }
+  }
+
+  useEffect(() => {
+    onScopeChange?.(
+      selectedTurn ? `Scoped to Turn ${selectedTurn.index}` : "Session scope",
+      selectedTurn ? selectedTurn.changedFiles.map((file) => file.path) : null,
+    );
+  }, [onScopeChange, selectedTurn]);
   const stats = reviewFiles.reduce((sum, file) => ({
     additions: sum.additions + file.additions,
     deletions: sum.deletions + file.deletions,
   }), { additions: 0, deletions: 0 });
 
   return (
-    <section className="grid min-w-0 grid-rows-[174px_40px_minmax(0,1fr)] bg-background">
+    <section className="grid h-full min-w-0 grid-rows-[auto_minmax(0,1fr)] bg-background">
       <ReviewHeader data={props.data} text={props.text} />
-      <ReviewToolbar data={props.data} diffMode={props.diffMode} stats={stats} text={props.text} onDiffModeChange={props.onDiffModeChange} />
-      <div className="grid min-h-0 grid-cols-[240px_minmax(0,1fr)]">
-        <FileGroups files={reviewFiles} text={props.text} onDecisionChange={props.onDecisionChange} onSelectFile={props.onSelectFile} />
-        <DiffPane data={props.data} diffMode={props.diffMode} lines={lines} text={props.text} onPreview={props.onPreview} />
-      </div>
+      <ResizableColumns
+        panels={[
+          {
+            id: "turns",
+            label: props.text.workspace.timeline.title,
+            defaultSize: 220,
+            minSize: 180,
+            maxSize: 360,
+            children: (
+              <TurnTimeline
+                selectedTurnId={props.selectedTurnId}
+                text={props.text}
+                turns={props.data.reviewSession.turns}
+                onSelectTurn={selectTurn}
+              />
+            ),
+          },
+          {
+            id: "files",
+            label: props.text.review.files,
+            defaultSize: 250,
+            minSize: 200,
+            maxSize: 420,
+            children: (
+              <FileGroups
+                cleanup={props.data.cleanup}
+                commitPlan={props.data.reviewSession.commitPlan}
+                files={reviewFiles}
+                riskAssessment={props.data.reviewSession.riskAssessment}
+                selectedTurn={selectedTurn}
+                text={props.text}
+                onDecisionChange={props.onDecisionChange}
+                onSelectFile={props.onSelectFile}
+              />
+            ),
+          },
+          {
+            id: "diff",
+            label: "Diff",
+            defaultSize: 760,
+            minSize: 420,
+            children: (
+              <div className="grid h-full min-h-0 grid-rows-[38px_minmax(0,1fr)]">
+                <ReviewToolbar diffMode={props.diffMode} fileCount={reviewFiles.length} stats={stats} text={props.text} onDiffModeChange={props.onDiffModeChange} />
+                <ScopedDiffPane
+                  data={props.data}
+                  diffMode={props.diffMode}
+                  files={reviewFiles}
+                  selectedTurn={selectedTurn}
+                  text={props.text}
+                  onPreview={props.onPreview}
+                  onSelectFile={props.onSelectFile}
+                />
+              </div>
+            ),
+          },
+        ]}
+        storageKey="adw.session.reviewColumns"
+      />
     </section>
   );
 }
 
 function ReviewHeader({ data, text }: { data: V2Data; text: V2Copy }) {
+  const session = data.reviewSession;
+  const stats = fileStats(session.reviewFiles);
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_352px] border-b border-border">
-      <div className="min-w-0 p-5">
-        <h1 className="truncate text-lg font-semibold">{data.review.title}</h1>
-        <p className="mt-2 text-xs text-muted-foreground">
-          {text.review.started}: {data.review.startedAt}
-          <span className="mx-3">{text.review.ended}: {data.review.endedAt}</span>
-          <span className="mr-3">{text.review.agent}: {data.review.agent}</span>
-          {text.review.duration}: {data.review.duration}
-        </p>
-        <p className="mt-5 max-w-2xl text-sm leading-6 text-muted-foreground">{text.review.description}</p>
-        <button className="mt-3 text-xs text-foreground hover:text-accent" type="button">{text.review.showMore}</button>
-      </div>
-      <div className="border-l border-border p-4 text-xs">
-        <h3 className="mb-2 font-medium">{text.review.prompt}</h3>
-        <p className="line-clamp-2 leading-5 text-muted-foreground">{data.review.prompt}</p>
-        <h3 className="mb-2 mt-4 font-medium">{text.review.commands} ({data.review.commands.length})</h3>
-        <div className="rounded-md border border-border bg-panel p-2 font-mono text-[11px] text-muted-foreground">
-          {data.review.commands[0] ?? "git status"}
-          <div>+{Math.max(data.review.commands.length - 1, 0)} more</div>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 border-b border-border bg-panel px-4 py-3">
+      <div className="min-w-0">
+        <div className="mb-3 flex min-w-0 items-center gap-2">
+          <h1 className="truncate text-xl font-semibold">{data.review.title}</h1>
+          <StatusBadge tone={sessionTone(session.status)}>{session.status}</StatusBadge>
+          <StatusBadge tone="primary">{text.workspace.sessions.live}</StatusBadge>
         </div>
+        <div className="grid max-w-5xl grid-cols-[repeat(auto-fit,minmax(118px,1fr))] gap-2 text-xs">
+          <HeaderMetric label={text.workspace.sessionHeader.agent} value={session.agentSession.agentName} />
+          <HeaderMetric label={text.workspace.sessionHeader.started} value={formatEpochTime(session.agentSession.startedAt)} />
+          <HeaderMetric label={text.workspace.sessionHeader.duration} value={formatDuration(session.agentSession.startedAt, session.agentSession.endedAt)} />
+          <HeaderMetric label={text.workspace.sessionHeader.branch} value={session.currentSnapshot.branch} mono />
+          <HeaderMetric label={text.top.base} value={shortCommit(session.agentSession.baseCommit)} mono />
+          <HeaderMetric label={text.top.head} value={shortCommit(session.currentSnapshot.headCommit)} mono />
+          <HeaderMetric label={text.workspace.sessionHeader.files} value={`${stats.total} · +${stats.additions} -${stats.deletions}`} />
+        </div>
+      </div>
+      <div className="flex items-start gap-2">
+        <StatusBadge tone={riskTone(session.riskAssessment.level)}>{data.riskLabel}</StatusBadge>
+        <StatusBadge dot={false} tone="neutral">{session.turns.length} {text.workspace.sessionHeader.turns}</StatusBadge>
       </div>
     </div>
   );
 }
 
+function HeaderMetric({ label, mono, value }: { label: string; mono?: boolean; value: string }) {
+  return (
+    <div className="min-w-0 rounded-md border border-border bg-background px-2 py-1.5">
+      <div className="truncate text-[11px] text-muted-foreground">{label}</div>
+      <div className={cn("mt-0.5 truncate font-medium text-foreground", mono && "font-mono")}>{value}</div>
+    </div>
+  );
+}
+
 function ReviewToolbar({
-  data,
   diffMode,
+  fileCount,
   stats,
   text,
   onDiffModeChange,
 }: {
-  data: V2Data;
   diffMode: ReviewDiffMode;
+  fileCount: number;
   stats: { additions: number; deletions: number };
   text: V2Copy;
   onDiffModeChange: (mode: ReviewDiffMode) => void;
 }) {
   return (
-    <div className="flex items-center justify-between border-b border-border px-4 text-xs">
+    <div className="flex items-center justify-between border-b border-border bg-panel px-4 text-xs">
       <div className="flex items-center gap-5">
-        <span>{text.review.files} <span className="rounded-full bg-muted px-1.5">{data.repositoryStatus.changes.length}</span></span>
+        <span>{text.review.files} <span className="rounded-full bg-muted px-1.5">{fileCount}</span></span>
         <span>{text.review.changes} <span className="text-accent">+{stats.additions}</span> <span className="text-red-400">-{stats.deletions}</span></span>
       </div>
       <div className="inline-flex rounded-md border border-border bg-panel p-0.5">
@@ -90,19 +183,40 @@ function ReviewToolbar({
 }
 
 function FileGroups({
+  cleanup,
+  commitPlan,
   files,
+  riskAssessment,
+  selectedTurn,
   text,
   onDecisionChange,
   onSelectFile,
 }: {
+  cleanup: V2Data["cleanup"];
+  commitPlan: V2Data["reviewSession"]["commitPlan"];
   files: ReviewFile[];
+  riskAssessment: V2Data["reviewSession"]["riskAssessment"];
+  selectedTurn: SessionTurn | null;
   text: V2Copy;
   onDecisionChange: (path: string, decision: ReviewDecision) => void;
   onSelectFile: (change: FileChange) => void;
 }) {
   const groups = groupReviewFiles(files);
   return (
-    <aside className="min-h-0 overflow-auto border-r border-border p-4">
+    <aside className="workspace-scrollbar min-h-0 overflow-auto border-r border-border bg-subtle p-3">
+      <TurnScopePanel
+        cleanup={cleanup}
+        commitPlan={commitPlan}
+        files={files}
+        riskAssessment={riskAssessment}
+        text={text}
+        turn={selectedTurn}
+      />
+      {!files.length ? (
+        <p className="mb-4 rounded border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
+          {selectedTurn ? text.review.scope.noTurnFiles : text.drawer.empty}
+        </p>
+      ) : null}
       {groups.map((group) => (
         <div className="mb-5" key={group.id}>
           <div className="mb-2 flex items-center justify-between">
@@ -111,13 +225,14 @@ function FileGroups({
           </div>
           <div className="space-y-1">
             {group.files.map((file) => (
-              <div className="rounded px-1.5 py-1 hover:bg-muted" key={file.path}>
+              <div className="rounded-md border border-border bg-background px-1.5 py-1 hover:bg-muted" key={file.path}>
                 <button className="grid w-full grid-cols-[18px_minmax(0,1fr)_auto_auto] items-center gap-2 text-left text-xs" onClick={() => onSelectFile(file)} type="button">
                   <CheckSquare className="h-3.5 w-3.5 text-accent" />
                   <span className="truncate font-mono">{shortPath(file.path)}</span>
                   <span className="text-accent">+{file.additions}</span>
                   <span className="text-red-400">-{file.deletions}</span>
                 </button>
+                {selectedTurn ? <p className="mt-1 truncate text-[11px] text-muted-foreground">{reasonForTurnFile(selectedTurn, file.path)}</p> : null}
                 <select
                   className="mt-1 h-6 w-full rounded border border-border bg-background px-1 text-[11px] text-muted-foreground outline-none"
                   onChange={(event) => onDecisionChange(file.path, event.target.value as ReviewDecision)}
@@ -136,46 +251,6 @@ function FileGroups({
 }
 
 const decisionOptions: ReviewDecision[] = ["pending", "keep", "stage_candidate", "ignore", "delete_candidate", "exclude_from_commit"];
-
-function DiffPane({ data, diffMode, lines, text, onPreview }: { data: V2Data; diffMode: ReviewDiffMode; lines: string[]; text: V2Copy; onPreview: (message: string) => void }) {
-  const selectedFile = data.reviewSession.reviewFiles.find((file) => file.path === data.selectedDiff?.path) ?? data.reviewSession.reviewFiles[0];
-  return (
-    <div className="relative min-h-0 overflow-auto bg-[#10161d] p-3 font-mono text-xs text-slate-300">
-      <div className="mb-2 flex h-8 items-center justify-between rounded-md border border-slate-800 bg-[#151c24] px-2">
-        <span className="inline-flex min-w-0 items-center gap-2">
-          <FileCode2 className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className="truncate">{selectedFile?.path ?? text.review.noDiff}</span>
-        </span>
-        <span><span className="text-accent">+{selectedFile?.additions ?? 0}</span> <span className="text-red-400">-{selectedFile?.deletions ?? 0}</span></span>
-      </div>
-      <div className="absolute right-6 top-32 flex gap-1 rounded-md border border-slate-700 bg-[#1b2430] p-1 shadow-xl">
-        {[Copy, ExternalLink, SplitSquareHorizontal].map((Icon, index) => (
-          <button className="rounded p-1 text-slate-400 hover:bg-slate-700 hover:text-slate-100" key={index} onClick={() => onPreview(text.review.previewOnly)} type="button">
-            <Icon className="h-3.5 w-3.5" />
-          </button>
-        ))}
-      </div>
-      {diffMode === "sideBySide" ? <SideBySideDiff lines={lines} text={text} /> : <UnifiedDiff lines={lines} />}
-    </div>
-  );
-}
-
-function UnifiedDiff({ lines }: { lines: string[] }) {
-  return (
-    <>
-      {lines.map((line, index) => (
-        <div className={cn("grid min-h-6 grid-cols-[44px_1fr] gap-3 border-l border-slate-700/70 pl-3", lineBg(line))} key={`${index}-${line}`}>
-          <span className="text-right text-slate-600">{220 + index}</span>
-          <span className={lineColor(line)}>{line}</span>
-        </div>
-      ))}
-    </>
-  );
-}
-
-function SideBySideDiff({ lines, text }: { lines: string[]; text: V2Copy }) {
-  return <div className="grid grid-cols-2 gap-3">{[text.review.before, text.review.after].map((title) => <div key={title}><div className="mb-2 text-slate-500">{title}</div><UnifiedDiff lines={lines} /></div>)}</div>;
-}
 
 function diffButton(active: boolean) {
   return cn("h-7 rounded px-3", active ? "bg-muted text-foreground" : "text-muted-foreground");
@@ -196,17 +271,4 @@ function groupReviewFiles(files: ReviewFile[]) {
 
 function shortPath(path: string) {
   return path.split(/[\\/]/).pop() ?? path;
-}
-
-function lineBg(line: string) {
-  if (line.startsWith("+")) return "bg-emerald-950/40";
-  if (line.startsWith("-")) return "bg-red-950/40";
-  return "";
-}
-
-function lineColor(line: string) {
-  if (line.startsWith("+")) return "text-emerald-300";
-  if (line.startsWith("-")) return "text-red-300";
-  if (line.startsWith("@@")) return "text-sky-300";
-  return "";
 }

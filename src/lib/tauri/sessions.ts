@@ -4,6 +4,7 @@ import type {
   ManualReviewSessionResult,
   RefreshReviewSessionInput,
   ReviewSessionSummary,
+  SessionTurn,
 } from "../../types/contracts";
 
 export function startManualReviewSession(input: CreateManualReviewSessionInput): Promise<ManualReviewSessionResult> {
@@ -20,4 +21,12 @@ export function listReviewSessions(repositoryPath?: string): Promise<ReviewSessi
 
 export function getReviewSession(reviewSessionId: string): Promise<ManualReviewSessionResult> {
   return invokeCommand<ManualReviewSessionResult>("get_review_session", { reviewSessionId });
+}
+
+export function listReviewSessionTurns(reviewSessionId: string): Promise<SessionTurn[]> {
+  return invokeCommand<SessionTurn[]>("list_review_session_turns", { reviewSessionId });
+}
+
+export function getReviewSessionTurn(reviewSessionId: string, turnId: string): Promise<SessionTurn> {
+  return invokeCommand<SessionTurn>("get_review_session_turn", { reviewSessionId, turnId });
 }

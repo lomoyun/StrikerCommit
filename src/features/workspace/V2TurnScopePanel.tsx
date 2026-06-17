@@ -1,0 +1,271 @@
+import { useEffect, useState } from "react";
+import type { V2Copy } from "../../lib/i18n/v2Copy";
+import type { CleanupSuggestion, SessionTurn } from "../../types/contracts";
+import type { CommitPlan, ReviewFile, RiskAssessment } from "../../types/reviewSession";
+import { buildTurnScopeSummary } from "./turnScopeModel";
+import { turnStatusClass } from "./V2TurnTimeline";
+
+interface TurnScopePanelProps {
+  cleanup: CleanupSuggestion[];
+  commitPlan: CommitPlan;
+  files: ReviewFile[];
+  riskAssessment: RiskAssessment;
+  text: V2Copy;
+  turn: SessionTurn | null;
+}
+
+export function TurnScopePanel(props: TurnScopePanelProps) {
+  const [expanded, setExpanded] = useState(false);
+  const turnId = props.turn?.id;
+  const hasTurn = Boolean(props.turn);
+
+  useEffect(() => {
+    setExpanded(hasTurn);
+  }, [hasTurn, turnId]);
+
+  const summary = buildTurnScopeSummary({
+    cleanup: props.cleanup,
+    commitPlan: props.commitPlan,
+    reviewFiles: props.files,
+    riskAssessment: props.riskAssessment,
+    turn: props.turn,
+  });
+
+  return (
+    <div className="mb-4 space-y-3 rounded border border-border bg-panel p-3 text-xs">
+      <PanelHeader text={props.text} turn={props.turn} />
+      <ScopeStats summary={summary} text={props.text} />
+      {props.turn ? (
+        <>
+          <Conversation text={props.text} turn={props.turn} />
+          <CommandList text={props.text} turn={props.turn} />
+          <RiskList reasons={summary.riskReasons} text={props.text} />
+          <CommitScope included={summary.includedCount} excluded={summary.excludedCount} text={props.text} />
+        </>
+      ) : (
+        <SessionOverview summary={summary} text={props.text} />
+      )}
+      <button
+        aria-expanded={expanded}
+        className="text-[11px] font-medium text-foreground hover:text-accent"
+        onClick={() => setExpanded((value) => !value)}
+        type="button"
+      >
+        {expanded ? props.text.review.scope.hideDetails : props.text.review.scope.showDetails}
+      </button>
+      {expanded ? <TurnDetails files={props.files} text={props.text} turn={props.turn} /> : null}
+    </div>
+  );
+}
+
+function SessionOverview({ summary, text }: { summary: ReturnType<typeof buildTurnScopeSummary>; text: V2Copy }) {
+  return (
+    <div className="space-y-2">
+      <div className="rounded border border-border bg-background px-2 py-1 text-muted-foreground">
+        {text.review.scope.commitScope}: <span className="text-foreground">{summary.includedCount}</span> {text.review.scope.included} / <span className="text-foreground">{summary.excludedCount}</span> {text.review.scope.excluded}
+      </div>
+      <div className="rounded border border-border bg-background px-2 py-1 text-muted-foreground">
+        {text.review.scope.risk}: <span className="text-foreground">{summary.riskScore}/100</span>
+      </div>
+    </div>
+  );
+}
+
+function PanelHeader({ text, turn }: { text: V2Copy; turn: SessionTurn | null }) {
+  if (!turn) {
+    return (
+      <div>
+        <div className="font-semibold text-foreground">{text.review.scope.session}</div>
+        <div className="mt-1 text-[11px] text-muted-foreground">{text.review.scope.allTurns}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <div>
+        <div className="font-semibold text-foreground">Turn {turn.index}</div>
+        <div className="mt-1 text-[11px] text-muted-foreground">{turn.startedAt}</div>
+      </div>
+      <span className={turnStatusClass(turn.status)}>{turn.status}</span>
+    </div>
+  );
+}
+
+function ScopeStats({ summary, text }: { summary: ReturnType<typeof buildTurnScopeSummary>; text: V2Copy }) {
+  const stats = [
+    [text.review.scope.files, summary.fileCount],
+    [text.review.scope.commands, summary.commandCount],
+    [text.review.scope.cleanup, summary.cleanupCount],
+    [text.review.scope.risk, summary.riskScore],
+  ];
+
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {stats.map(([label, value]) => (
+        <div className="rounded border border-border bg-background px-2 py-1" key={label}>
+          <div className="text-[10px] uppercase text-muted-foreground">{label}</div>
+          <div className="font-medium text-foreground">{value}</div>
+        </div>
+      ))}
+      <div className="col-span-2 rounded border border-border bg-background px-2 py-1">
+        <span className="text-accent">+{summary.additions}</span>
+        <span className="mx-2 text-muted-foreground">/</span>
+        <span className="text-red-400">-{summary.deletions}</span>
+      </div>
+    </div>
+  );
+}
+
+function Conversation({ text, turn }: { text: V2Copy; turn: SessionTurn | null }) {
+  if (!turn) return null;
+  return (
+    <div className="space-y-1">
+      <p className="line-clamp-3 text-muted-foreground"><span className="text-foreground">{text.review.scope.user}:</span> {turn.userMessageSummary}</p>
+      <p className="line-clamp-3 text-muted-foreground"><span className="text-foreground">{text.review.scope.agent}:</span> {turn.assistantMessageSummary}</p>
+    </div>
+  );
+}
+
+function CommandList({ text, turn }: { text: V2Copy; turn: SessionTurn | null }) {
+  if (!turn) return null;
+  return (
+    <div className="space-y-1">
+      <div className="font-medium text-foreground">{text.review.scope.commands}</div>
+      {turn.commands.slice(0, 4).map((command) => (
+        <div className="truncate rounded bg-background px-2 py-1 font-mono text-[11px] text-muted-foreground" key={`${turn.id}-${command.command}`}>
+          {command.status}{command.exitCode === undefined ? "" : `:${command.exitCode}`} {command.command}
+        </div>
+      ))}
+      {turn.commands.length > 4 ? <div className="text-[11px] text-muted-foreground">+{turn.commands.length - 4} more commands</div> : null}
+      {!turn.commands.length ? <div className="text-[11px] text-muted-foreground">{text.review.scope.noCommands}</div> : null}
+    </div>
+  );
+}
+
+function RiskList({ reasons, text }: { reasons: RiskAssessment["reasons"]; text: V2Copy }) {
+  return (
+    <div className="space-y-1">
+      <div className="font-medium text-foreground">{text.review.scope.risk}</div>
+      {reasons.slice(0, 3).map((reason) => <p className="text-muted-foreground" key={`${reason.type}-${reason.message}`}>- {reason.message}</p>)}
+      {!reasons.length ? <p className="text-muted-foreground">{text.review.scope.noRisk}</p> : null}
+    </div>
+  );
+}
+
+function CommitScope({ included, excluded, text }: { included: number; excluded: number; text: V2Copy }) {
+  return (
+    <div className="rounded border border-border bg-background px-2 py-1 text-muted-foreground">
+      {text.review.scope.commitScope}: <span className="text-foreground">{included}</span> {text.review.scope.included} / <span className="text-foreground">{excluded}</span> {text.review.scope.excluded}
+    </div>
+  );
+}
+
+function TurnDetails({ files, text, turn }: { files: ReviewFile[]; text: V2Copy; turn: SessionTurn | null }) {
+  return (
+    <div className="space-y-3 border-t border-border pt-3">
+      <DetailConversation text={text} turn={turn} />
+      <DetailAnalysis text={text} turn={turn} />
+      <DetailTranscript text={text} turn={turn} />
+      <DetailCommands text={text} turn={turn} />
+      <DetailFiles files={files} text={text} turn={turn} />
+    </div>
+  );
+}
+
+function DetailConversation({ text, turn }: { text: V2Copy; turn: SessionTurn | null }) {
+  if (!turn) {
+    return <p className="text-muted-foreground">{text.review.scope.detailsSession}</p>;
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="font-medium text-foreground">{text.review.scope.conversation}</div>
+      <p className="text-muted-foreground"><span className="text-foreground">{text.review.scope.user}:</span> {turn.userMessageSummary}</p>
+      <p className="text-muted-foreground"><span className="text-foreground">{text.review.scope.agent}:</span> {turn.assistantMessageSummary}</p>
+      {turn.endedAt ? <p className="text-[11px] text-muted-foreground">Ended: {turn.endedAt}</p> : null}
+    </div>
+  );
+}
+
+function DetailAnalysis({ text, turn }: { text: V2Copy; turn: SessionTurn | null }) {
+  const analysis = turn?.analysisSnapshot;
+  if (!analysis) return null;
+  return (
+    <div className="space-y-1 rounded border border-border bg-background px-2 py-1">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium text-foreground">{text.review.scope.turnAnalysis}</span>
+        <span className="text-[11px] text-muted-foreground">{analysis.source}</span>
+      </div>
+      <p className="text-muted-foreground">Risk {analysis.riskScore}/100</p>
+      <p className="font-mono text-[11px] text-foreground">{analysis.commitMessage}</p>
+      <p className="text-[11px] text-muted-foreground">
+        {analysis.includedFiles.length} included / {analysis.excludedFiles.length} excluded
+      </p>
+      {analysis.riskReasons.slice(0, 3).map((reason) => <p className="text-[11px] text-muted-foreground" key={reason}>- {reason}</p>)}
+      {analysis.warnings.map((warning) => <p className="text-[11px] text-amber-400" key={warning}>{warning}</p>)}
+    </div>
+  );
+}
+
+function DetailTranscript({ text, turn }: { text: V2Copy; turn: SessionTurn | null }) {
+  if (!turn?.transcript.length) return null;
+  return (
+    <div className="space-y-1">
+      <div className="font-medium text-foreground">{text.review.scope.transcript}</div>
+      {turn.transcript.map((entry, index) => (
+        <div className="rounded border border-border bg-background px-2 py-1" key={`${turn.id}-transcript-${index}`}>
+          <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
+            <span className="font-medium text-foreground">{entry.role}</span>
+            {entry.redacted ? <span className="text-amber-400">redacted</span> : null}
+          </div>
+          <p className="whitespace-pre-wrap text-[11px] leading-4 text-muted-foreground">{entry.excerpt}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DetailCommands({ text, turn }: { text: V2Copy; turn: SessionTurn | null }) {
+  if (!turn) return null;
+  return (
+    <div className="space-y-1">
+      <div className="font-medium text-foreground">{text.review.scope.commandHistory}</div>
+      {turn.commands.map((command) => (
+        <div className="space-y-1 border-b border-border py-1 last:border-b-0" key={`${turn.id}-detail-${command.command}`}>
+          <div className="break-all font-mono text-[11px] text-foreground">{command.command}</div>
+          <div className="text-[11px] text-muted-foreground">
+            {command.status}{command.exitCode === undefined ? "" : ` / exit ${command.exitCode}`}
+          </div>
+          {command.outputSummary ? <div className="text-[11px] text-muted-foreground">{command.outputSummary}</div> : null}
+        </div>
+      ))}
+      {!turn.commands.length ? <div className="text-[11px] text-muted-foreground">{text.review.scope.noCommandMeta}</div> : null}
+    </div>
+  );
+}
+
+function DetailFiles({ files, text, turn }: { files: ReviewFile[]; text: V2Copy; turn: SessionTurn | null }) {
+  return (
+    <div className="space-y-1">
+      <div className="font-medium text-foreground">{text.review.scope.scopedFiles}</div>
+      {files.map((file) => (
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-border py-1 last:border-b-0" key={`${turn?.id ?? "session"}-${file.path}`}>
+          <div className="min-w-0">
+            <div className="truncate font-mono text-[11px] text-foreground">{file.path}</div>
+            <div className="truncate text-[11px] text-muted-foreground">{reasonForFile(turn, file.path) ?? file.reason ?? file.status}</div>
+          </div>
+          <div className="text-right text-[11px]">
+            <div className="text-muted-foreground">{file.status}</div>
+            <div><span className="text-accent">+{file.additions}</span> <span className="text-red-400">-{file.deletions}</span></div>
+          </div>
+        </div>
+      ))}
+      {!files.length ? <div className="text-[11px] text-muted-foreground">{text.review.scope.noFiles}</div> : null}
+    </div>
+  );
+}
+
+function reasonForFile(turn: SessionTurn | null, path: string) {
+  return turn?.changedFiles.find((file) => file.path === path)?.reason;
+}

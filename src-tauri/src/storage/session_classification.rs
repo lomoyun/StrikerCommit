@@ -1,7 +1,11 @@
 use crate::models::{FileChangeStatus, RepositoryStatus};
 
 pub fn review_status_for(status: &RepositoryStatus) -> &'static str {
-    if status.is_dirty { "reviewing" } else { "ready_to_commit" }
+    if status.is_dirty {
+        "reviewing"
+    } else {
+        "ready_to_commit"
+    }
 }
 
 pub fn status_to_str(status: &FileChangeStatus) -> &'static str {

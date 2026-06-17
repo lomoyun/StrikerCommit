@@ -1,0 +1,143 @@
+import { Camera, GitBranch, Search, SlidersHorizontal } from "lucide-react";
+import { useMemo, useState } from "react";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { StatusBadge } from "../../components/ui/StatusBadge";
+import { Button } from "../../components/ui/Button";
+import { cn } from "../../lib/formatting/cn";
+import type { V2Copy } from "../../lib/i18n/v2Copy";
+import { activityTone, shortCommit } from "./workspaceSelectors";
+import type { ActivityCard, V2Data } from "./v2Model";
+
+interface WorkspaceSessionListProps {
+  activityError?: string | null;
+  data: V2Data;
+  text: V2Copy;
+  onCaptureActivity: () => void;
+  onImportCodexActivity: () => void;
+  onNewActivity: () => void;
+  onSelectActivity: (activityId: string) => void;
+}
+
+export function WorkspaceSessionList({
+  activityError,
+  data,
+  text,
+  onCaptureActivity,
+  onImportCodexActivity,
+  onNewActivity,
+  onSelectActivity,
+}: WorkspaceSessionListProps) {
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const sessions = useMemo(() => {
+    const normalized = query.trim().toLowerCase();
+    return data.activities.filter((activity) => {
+      const matchText = !normalized
+        || activity.title.toLowerCase().includes(normalized)
+        || activity.branch.toLowerCase().includes(normalized)
+        || activity.source.toLowerCase().includes(normalized);
+      const matchStatus = statusFilter === "all" || activity.status.toLowerCase() === statusFilter;
+      return matchText && matchStatus;
+    });
+  }, [data.activities, query, statusFilter]);
+
+  return (
+    <aside className="grid min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] border-r border-border bg-panel">
+      <div className="border-b border-border p-3">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{text.workspace.sessions.title}</h2>
+          <Button onClick={onCaptureActivity} size="sm" title={text.workspace.sessions.capture} variant="outline">
+            <Camera className="h-3.5 w-3.5" />
+            Snap
+          </Button>
+        </div>
+        <div className="flex h-8 items-center gap-2 rounded-md border border-border bg-background px-2 text-xs text-muted-foreground">
+          <Search className="h-3.5 w-3.5" />
+          <input className="min-w-0 flex-1 bg-transparent outline-none" onChange={(event) => setQuery(event.target.value)} placeholder={text.workspace.sessions.search} value={query} />
+        </div>
+      </div>
+      <div className="flex items-center gap-2 border-b border-border p-2">
+        <select
+          className="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-xs outline-none"
+          onChange={(event) => setStatusFilter(event.target.value)}
+          value={statusFilter}
+        >
+          <option value="all">{text.workspace.files.all}</option>
+          <option value="reviewing">Reviewing</option>
+          <option value="committed">Committed</option>
+          <option value="cleanup needed">Cleanup Needed</option>
+          <option value="draft">Draft</option>
+        </select>
+        <Button onClick={onImportCodexActivity} size="sm" variant="ghost">{text.workspace.sessions.codex}</Button>
+        <Button onClick={onNewActivity} size="sm" variant="ghost">{text.workspace.sessions.manual}</Button>
+        <Button size="sm" title={text.workspace.sessions.sort} variant="ghost">
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+      <div className="workspace-scrollbar min-h-0 overflow-auto p-2">
+        {activityError ? <div className="mb-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">{activityError}</div> : null}
+        {!sessions.length ? (
+          <EmptyState description={text.workspace.sessions.empty} title={text.workspace.overview.noSessions} />
+        ) : (
+          <div className="space-y-2">
+            {sessions.map((activity, index) => (
+              <SessionListItem
+                activity={activity}
+                active={activity.id === data.selectedActivityId || (!data.selectedActivityId && index === 0)}
+                key={activity.id}
+                text={text}
+                onSelect={() => onSelectActivity(activity.id)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+function SessionListItem({
+  active,
+  activity,
+  text,
+  onSelect,
+}: {
+  active: boolean;
+  activity: ActivityCard;
+  text: V2Copy;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      className={cn(
+        "w-full rounded-lg border bg-background p-3 text-left transition-colors",
+        active ? "border-accent bg-accent/5 shadow-[inset_3px_0_0_hsl(var(--accent))]" : "border-border hover:bg-muted/70",
+      )}
+      onClick={onSelect}
+      type="button"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="shrink-0 text-xs text-muted-foreground">{activity.time}</span>
+            <span className="truncate text-sm font-semibold">{activity.title}</span>
+          </div>
+          <div className="mt-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <GitBranch className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate font-mono text-foreground">{activity.branch}</span>
+          </div>
+        </div>
+        <StatusBadge tone={activityTone(activity.status)}>{activity.status}</StatusBadge>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span className="truncate">
+          {activity.fileCount} {text.workspace.sessions.files} · {activity.turnCount} {text.workspace.sessions.turns} · {shortCommit(activity.headCommit)}
+        </span>
+        <span className="shrink-0">
+          <span className="text-success">+{activity.additions}</span> <span className="text-danger">-{activity.deletions}</span>
+        </span>
+      </div>
+      <p className="mt-2 line-clamp-1 text-xs text-muted-foreground">{activity.source}</p>
+    </button>
+  );
+}

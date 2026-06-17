@@ -20,7 +20,7 @@ export function CommitRail({
   const cleanupBlocked = data.reviewSession.status === "cleanup_needed";
 
   return (
-    <aside className="min-w-0 overflow-auto border-l border-border bg-panel p-4 text-xs">
+    <div className="min-w-0 p-4 text-xs">
       <h2 className="mb-4 text-sm font-semibold">{text.commitRail.title}</h2>
       <Field label={text.commitRail.type} value={plan.type} />
       <Field label={text.commitRail.scope} value={plan.scope ?? "session"} />
@@ -66,7 +66,7 @@ export function CommitRail({
           {text.commitRail.edit}
         </Button>
       </div>
-    </aside>
+    </div>
   );
 }
 

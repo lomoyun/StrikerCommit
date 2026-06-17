@@ -26,7 +26,10 @@ fn generate_commit_suggestion_with_provider(
     Ok(suggest_for_status(&status, provider))
 }
 
-fn suggest_for_status(status: &RepositoryStatus, provider: &impl CommitProvider) -> CommitSuggestion {
+fn suggest_for_status(
+    status: &RepositoryStatus,
+    provider: &impl CommitProvider,
+) -> CommitSuggestion {
     match provider.suggest(status) {
         Ok(result) => result,
         Err(error) => {
@@ -48,7 +51,10 @@ mod tests {
     }
 
     impl CommitProvider for MockProvider {
-        fn suggest(&self, _status: &RepositoryStatus) -> Result<CommitSuggestion, CommitProviderError> {
+        fn suggest(
+            &self,
+            _status: &RepositoryStatus,
+        ) -> Result<CommitSuggestion, CommitProviderError> {
             self.result.clone()
         }
     }
@@ -80,7 +86,10 @@ mod tests {
         let result = suggest_for_status(&sample_status(), &provider);
 
         assert!(result.message.contains("workspace changes"));
-        assert!(result.warnings.iter().any(|warning| warning.contains("mock failure")));
+        assert!(result
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("mock failure")));
     }
 
     fn sample_status() -> RepositoryStatus {

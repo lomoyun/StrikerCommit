@@ -1,14 +1,18 @@
-import { useState } from "react";
-import type { ReactNode } from "react";
+import { ChevronDown, ChevronRight, Copy, FlaskConical, Sparkles } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/Button";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { StatusBadge } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
+import { scopedCleanup, scopedCommitCounts, scopedRisk } from "./turnScopeModel";
+import { riskTone } from "./workspaceSelectors";
 import type { V2Data } from "./v2Model";
-
-type InsightTab = "summary" | "cleanup" | "risk" | "commit";
 
 interface InsightRailProps {
   data: V2Data;
+  scopeLabel?: string;
+  scopePaths?: string[] | null;
   text: V2Copy;
   onAnalyzeCleanup: () => void;
   onGenerateSummary: () => void;
@@ -16,120 +20,163 @@ interface InsightRailProps {
   onSuggestCommit: () => void;
 }
 
-const tabs: InsightTab[] = ["summary", "cleanup", "risk", "commit"];
-
 export function InsightRail(props: InsightRailProps) {
-  const [activeTab, setActiveTab] = useState<InsightTab>("summary");
+  const [promptOpen, setPromptOpen] = useState(false);
+  const risk = scopedRisk(props.data.reviewSession.riskAssessment, props.scopePaths);
+  const cleanup = scopedCleanup(props.data.cleanup, props.scopePaths);
+  const plan = props.data.reviewSession.commitPlan;
+  const scopedPlan = scopedCommitCounts(plan, props.scopePaths);
+  const summary = props.data.reviewSession.summary;
+  const impact = props.data.reviewSession.riskAssessment.impactedAreas.length
+    ? props.data.reviewSession.riskAssessment.impactedAreas
+    : summary?.possibleImpact ?? [];
 
   return (
-    <aside className="min-w-0 overflow-auto border-l border-border bg-panel p-4 text-xs">
-      <h2 className="mb-3 text-sm font-semibold">{props.text.insight.title}</h2>
-      <div className="mb-4 flex border-b border-border">
-        {tabs.map((tab) => (
-          <button
-            className={cn("h-8 border-b px-2 text-muted-foreground", activeTab === tab ? "border-accent text-foreground" : "border-transparent")}
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            type="button"
-          >
-            {props.text.insight[tab]}
-          </button>
-        ))}
-      </div>
-      {activeTab === "summary" ? <SummaryTab {...props} /> : null}
-      {activeTab === "cleanup" ? <CleanupTab {...props} /> : null}
-      {activeTab === "risk" ? <RiskTab {...props} /> : null}
-      {activeTab === "commit" ? <CommitTab {...props} /> : null}
-    </aside>
-  );
-}
-
-function SummaryTab({ data, text, onGenerateSummary }: InsightRailProps) {
-  const summary = data.reviewSession.summary;
-  return (
-    <div className="space-y-5">
-      <Section title={text.insight.aiSummary}>
-        {(summary?.mainChanges ?? [text.empty.noSummary]).map((item) => <p className="leading-5" key={item}>{item}</p>)}
-      </Section>
-      <Section title={text.insight.keyChanges}>
-        {(summary?.mainChanges ?? []).map((item) => <p key={item}>- {item}</p>)}
-        {!summary?.mainChanges.length ? <p>{text.empty.noSummary}</p> : null}
-      </Section>
-      <Section title={text.insight.impact}>
-        <div className="flex flex-wrap gap-1.5">
-          {(data.reviewSession.riskAssessment.impactedAreas.length ? data.reviewSession.riskAssessment.impactedAreas : summary?.possibleImpact ?? ["Task Detail API"]).map((item) => (
-            <span className="rounded-full bg-accent/15 px-2 py-1 text-[11px] text-accent" key={item}>{item}</span>
-          ))}
+    <div className="workspace-scrollbar h-full overflow-auto p-4 text-xs">
+      <div className="mb-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">{props.text.insight.title}</h2>
+          <StatusBadge tone={riskTone(props.data.reviewSession.riskAssessment.level)}>{props.data.riskLabel}</StatusBadge>
         </div>
-      </Section>
-      <Section title={text.insight.tests}>
-        {data.reviewSession.riskAssessment.suggestedVerification.map((item) => <p key={item}>{item}</p>)}
-      </Section>
-      <Button onClick={onGenerateSummary} size="sm" variant="outline">{text.actions.analyze}</Button>
-    </div>
-  );
-}
-
-function CleanupTab({ data, text, onAnalyzeCleanup }: InsightRailProps) {
-  return (
-    <div className="space-y-3">
-      {data.cleanup.map((item) => (
-        <div className="rounded-md border border-border bg-background p-3" key={item.path}>
-          <div className="font-mono text-foreground">{item.path}</div>
-          <div className="mt-1 text-muted-foreground">{item.action}: {item.reason}</div>
-          <div className="mt-2 rounded bg-muted px-2 py-1 text-[11px] text-muted-foreground">
-            {decisionForPath(data, item.path, text)}
+        <div className="mt-3 rounded-lg border border-border bg-background p-2">
+          <div className="mb-2 text-[11px] font-medium uppercase text-muted-foreground">Scope</div>
+          <div className="flex flex-wrap gap-1.5">
+            {["Current Turn", "Current Session", "Working Tree", "Current File"].map((scope) => (
+              <span
+                className={cn(
+                  "rounded-md border px-2 py-1 text-[11px]",
+                  props.scopeLabel?.toLowerCase().includes(scope.toLowerCase().replace("current ", ""))
+                    ? "border-accent bg-accent/10 text-accent"
+                    : "border-border bg-subtle text-muted-foreground",
+                )}
+                key={scope}
+              >
+                {scope}
+              </span>
+            ))}
           </div>
+          {props.scopeLabel ? <p className="mt-2 text-muted-foreground">{props.scopeLabel}</p> : null}
         </div>
-      ))}
-      {!data.cleanup.length ? <p className="text-muted-foreground">{text.empty.noCleanup}</p> : null}
-      <Button onClick={onAnalyzeCleanup} size="sm" variant="outline">{text.actions.analyze}</Button>
-    </div>
-  );
-}
+      </div>
 
-function decisionForPath(data: V2Data, path: string, text: V2Copy) {
-  const decision = data.reviewSession.reviewFiles.find((file) => file.path === path)?.decision ?? "pending";
-  return text.review.decisions[decision];
-}
+      <div className="space-y-3">
+        <InsightSection defaultOpen icon={<Sparkles className="h-4 w-4" />} title={props.text.insight.aiSummary}>
+          {(summary?.mainChanges.length ? summary.mainChanges : [props.text.empty.noSummary]).map((item) => <p className="leading-5 text-muted-foreground" key={item}>{item}</p>)}
+          <Button className="mt-3" onClick={props.onGenerateSummary} size="sm" variant="outline">{props.text.actions.analyze}</Button>
+        </InsightSection>
 
-function RiskTab({ data, text }: InsightRailProps) {
-  const risk = data.reviewSession.riskAssessment;
-  return (
-    <div className="space-y-4 text-muted-foreground">
-      <Section title={text.insight.risk}>
-        <p className="font-medium text-amber-400">{data.riskLabel} ({risk.score}/100)</p>
-      </Section>
-      <Section title={text.insight.impact}>
-        {risk.reasons.map((item) => <p key={`${item.type}-${item.message}`}>- {item.message}</p>)}
-        {!risk.reasons.length ? <p>- {text.insight.lowRisk}</p> : null}
-      </Section>
-    </div>
-  );
-}
+        <InsightSection defaultOpen title={props.text.insight.keyChanges}>
+          {(summary?.mainChanges ?? []).map((item) => <p className="leading-5 text-muted-foreground" key={item}>- {item}</p>)}
+          {!summary?.mainChanges.length ? <p className="text-muted-foreground">{props.text.empty.noSummary}</p> : null}
+        </InsightSection>
 
-function CommitTab({ data, text, onPreview, onSuggestCommit }: InsightRailProps) {
-  const plan = data.reviewSession.commitPlan;
-  return (
-    <div className="space-y-4 text-muted-foreground">
-      <Section title={text.insight.commit}>
-        <p className="font-mono text-foreground">{plan.message ?? text.empty.noCommit}</p>
-        <p>{text.insight.score}: {Math.round(plan.confidence * 100)} / 100</p>
-        <p>{plan.recommendedFiles.length} {text.commitRail.included} / {plan.excludedFiles.length} {text.commitRail.excluded}</p>
-      </Section>
-      <div className="flex gap-2">
-        <Button onClick={onSuggestCommit} size="sm" variant="outline">{text.actions.suggest}</Button>
-        <Button onClick={() => onPreview(text.danger.commit)} size="sm">{text.actions.preview}</Button>
+        <InsightSection defaultOpen title={props.text.insight.impact}>
+          <div className="flex flex-wrap gap-1.5">
+            {(impact.length ? impact : ["Workspace"]).map((item) => (
+              <span className="rounded-md border border-border bg-subtle px-2 py-1 text-[11px] text-muted-foreground" key={item}>{item}</span>
+            ))}
+          </div>
+        </InsightSection>
+
+        <InsightSection defaultOpen title={props.text.insight.risk}>
+          <div className="mb-2 flex items-center justify-between rounded-md border border-border bg-background px-2 py-1">
+            <span>{risk.score}/100</span>
+            <StatusBadge tone={riskTone(props.data.reviewSession.riskAssessment.level)}>{props.data.reviewSession.riskAssessment.level}</StatusBadge>
+          </div>
+          {risk.reasons.map((item) => <p className="leading-5 text-muted-foreground" key={`${item.type}-${item.message}`}>- {item.message}</p>)}
+          {!risk.reasons.length ? <p className="text-muted-foreground">{props.text.insight.lowRisk}</p> : null}
+        </InsightSection>
+
+        <InsightSection defaultOpen icon={<FlaskConical className="h-4 w-4" />} title={props.text.insight.tests}>
+          {props.data.reviewSession.riskAssessment.suggestedVerification.map((item) => <p className="leading-5 text-muted-foreground" key={item}>- {item}</p>)}
+          {!props.data.reviewSession.riskAssessment.suggestedVerification.length ? <EmptyState title={props.text.workspace.state.noTests} /> : null}
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Button onClick={props.onAnalyzeCleanup} size="sm" variant="outline">{props.text.actions.analyze}</Button>
+            <Button onClick={() => props.onPreview(props.text.review.previewOnly)} size="sm" variant="ghost">{props.text.actions.preview}</Button>
+          </div>
+        </InsightSection>
+
+        <InsightSection defaultOpen title={props.text.insight.commit}>
+          <div className="rounded-md border border-border bg-background p-2 font-mono text-xs text-foreground">
+            {plan.message || props.text.empty.noCommit}
+          </div>
+          <p className="mt-2 text-muted-foreground">
+            {scopedPlan.included} {props.text.commitRail.included} / {scopedPlan.excluded} {props.text.commitRail.excluded}
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Button onClick={props.onSuggestCommit} size="sm" variant="outline">{props.text.actions.suggest}</Button>
+            <Button onClick={() => copyText(plan.message, props.onPreview)} size="sm" variant="ghost">
+              <Copy className="h-3.5 w-3.5" />
+              {props.text.review.copy}
+            </Button>
+          </div>
+        </InsightSection>
+
+        <InsightSection open={promptOpen} title={props.text.review.prompt} onToggle={() => setPromptOpen(!promptOpen)}>
+          <p className="whitespace-pre-wrap leading-5 text-muted-foreground">{props.data.review.prompt}</p>
+          <div className="mt-3 rounded-md border border-border bg-background p-2 font-mono text-[11px] text-muted-foreground">
+            {props.data.review.commands.map((command) => <div key={command}>{command}</div>)}
+          </div>
+        </InsightSection>
+
+        {cleanup.length ? (
+          <InsightSection title={props.text.insight.cleanup}>
+            {cleanup.slice(0, 4).map((item) => (
+              <div className="rounded-md border border-border bg-background p-2" key={item.path}>
+                <div className="truncate font-mono text-foreground">{item.path}</div>
+                <div className="mt-1 text-muted-foreground">{item.action}: {item.reason}</div>
+              </div>
+            ))}
+          </InsightSection>
+        ) : null}
       </div>
     </div>
   );
 }
 
-function Section({ children, title }: { children: ReactNode; title: string }) {
+function InsightSection({
+  children,
+  defaultOpen = false,
+  icon,
+  onToggle,
+  open,
+  title,
+}: {
+  children: ReactNode;
+  defaultOpen?: boolean;
+  icon?: ReactNode;
+  onToggle?: () => void;
+  open?: boolean;
+  title: string;
+}) {
+  const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  const isOpen = open ?? internalOpen;
+  const toggle = onToggle ?? (() => setInternalOpen((current) => !current));
+
   return (
-    <section className="space-y-2 border-b border-border pb-4 last:border-b-0">
-      <h3 className="font-semibold text-foreground">{title}</h3>
-      <div className="space-y-1 text-muted-foreground">{children}</div>
+    <section className="rounded-lg border border-border bg-background">
+      <button className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left" onClick={toggle} type="button">
+        <span className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold">
+          {icon}
+          <span className="truncate">{title}</span>
+        </span>
+        {isOpen ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+      </button>
+      {isOpen ? <div className="space-y-2 border-t border-border px-3 py-3">{children}</div> : null}
     </section>
   );
+}
+
+async function copyText(value: string, onPreview: (message: string) => void) {
+  if (!value) {
+    onPreview("Nothing to copy");
+    return;
+  }
+
+  try {
+    await window.navigator.clipboard.writeText(value);
+    onPreview("Copied");
+  } catch {
+    onPreview("Clipboard is unavailable in this runtime");
+  }
 }

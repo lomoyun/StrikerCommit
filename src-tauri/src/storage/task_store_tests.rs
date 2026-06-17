@@ -7,7 +7,10 @@ use crate::storage::task_store::{
 };
 
 fn test_database_path(name: &str) -> std::path::PathBuf {
-    std::env::temp_dir().join(format!("striker-commit-{name}-{}.sqlite", unique_id("test")))
+    std::env::temp_dir().join(format!(
+        "striker-commit-{name}-{}.sqlite",
+        unique_id("test")
+    ))
 }
 
 #[test]
@@ -19,10 +22,12 @@ fn migrations_are_idempotent() {
 
     let connection = Connection::open(&path).expect("test database should open");
     let version_count: u32 = connection
-        .query_row("SELECT COUNT(*) FROM schema_migrations", [], |row| row.get(0))
+        .query_row("SELECT COUNT(*) FROM schema_migrations", [], |row| {
+            row.get(0)
+        })
         .expect("schema_migrations should exist");
 
-    assert_eq!(2, version_count);
+    assert_eq!(5, version_count);
 }
 
 #[test]

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCleanup } from "../features/cleanup/useCleanup";
 import { useCommitSuggestion } from "../features/commit/useCommitSuggestion";
 import { useSummary } from "../features/summary/useSummary";
@@ -13,17 +13,20 @@ import { openProjectDirectory } from "../lib/tauri/dialog";
 import { type Language } from "../lib/i18n/copy";
 import { v2Copy } from "../lib/i18n/v2Copy";
 import type { AppHealth } from "../types/contracts";
+import { useProjectDrop } from "../features/workspace/useProjectDrop";
 
 export function App() {
   const [health, setHealth] = useState<AppHealth | null>(null);
-  const [language, setLanguage] = useState<Language>("en");
-  const [theme, setTheme] = useState<ThemeMode>("dark");
+  const [language, setLanguageState] = useState<Language>(() => readLanguagePreference());
+  const [theme, setThemeState] = useState<ThemeMode>(() => readThemePreference());
   const workspace = useRepositoryWorkspace();
   const tasks = useTasks();
   const summary = useSummary();
   const cleanup = useCleanup();
   const commit = useCommitSuggestion();
   const reviewSessions = useReviewSessions(workspace.repositoryPath);
+  const initialRepositoryLoadStarted = useRef(false);
+  const [projectDropMessage, setProjectDropMessage] = useState<string | null>(null);
 
   useEffect(() => {
     void getAppHealth().then(setHealth).catch(() => {
@@ -35,10 +38,32 @@ export function App() {
     });
   }, []);
 
+  function setLanguage(languageValue: Language) {
+    window.localStorage.setItem("adw.language", languageValue);
+    setLanguageState(languageValue);
+  }
+
+  function setTheme(themeValue: ThemeMode) {
+    window.localStorage.setItem("adw.theme", themeValue);
+    setThemeState(themeValue);
+  }
+
+  useEffect(() => {
+    if (initialRepositoryLoadStarted.current) {
+      return;
+    }
+
+    initialRepositoryLoadStarted.current = true;
+    void workspace.refreshRepository();
+    void tasks.refresh();
+    void reviewSessions.refresh();
+  }, [reviewSessions, tasks, workspace]);
+
   const liveData = useMemo(() => buildLiveV2Data({
     cleanup: cleanup.data,
     commit: commit.data,
     repositoryPath: workspace.repositoryPath,
+    gitVisualization: workspace.gitVisualization,
     repositoryStatus: workspace.repositoryStatus,
     reviewSessions: reviewSessions.sessions,
     selectedReviewSession: reviewSessions.selectedSession,
@@ -51,6 +76,7 @@ export function App() {
     summary.data,
     tasks.selectedTask,
     workspace.repositoryPath,
+    workspace.gitVisualization,
     workspace.repositoryStatus,
     workspace.selectedDiff,
     reviewSessions.sessions,
@@ -59,8 +85,7 @@ export function App() {
   const isBrowserPreview = health?.runtime === "browser-preview";
   const data = isBrowserPreview || !liveData ? demoV2Data : liveData;
 
-  async function openProject() {
-    const path = await openProjectDirectory();
+  async function openProjectPath(path: string | null) {
     if (!path) {
       return;
     }
@@ -70,9 +95,25 @@ export function App() {
     void reviewSessions.refresh(path);
   }
 
+  const projectDropActive = useProjectDrop(async (paths) => {
+    const [path] = paths;
+    setProjectDropMessage(null);
+    await openProjectPath(path ?? null);
+  });
+
+  async function openProject() {
+    const path = await openProjectDirectory();
+    await openProjectPath(path);
+  }
+
   async function startActivity() {
     const title = workspace.repositoryStatus?.isDirty ? "Manual Review" : "Manual Activity";
     await reviewSessions.startManual(workspace.repositoryPath, title);
+    await workspace.refreshRepository();
+  }
+
+  async function importCodexActivity() {
+    await reviewSessions.importLatestCodex(workspace.repositoryPath);
     await workspace.refreshRepository();
   }
 
@@ -89,7 +130,11 @@ export function App() {
 
   return (
     <V2Workbench
+      activityError={reviewSessions.error?.message}
       data={data}
+      gitBranchLogError={workspace.gitBranchLogError}
+      gitBranchLogs={workspace.gitBranchLogs}
+      gitBranchLogStatus={workspace.gitBranchLogStatus}
       language={language}
       text={v2Copy[language]}
       theme={theme}
@@ -97,18 +142,42 @@ export function App() {
       onCaptureActivity={() => void captureActivity()}
       onGenerateSummary={() => void summary.refresh(workspace.repositoryPath)}
       onLanguageChange={setLanguage}
+      onImportCodexActivity={() => void importCodexActivity()}
       onNewActivity={() => void startActivity()}
       onOpenProject={() => void openProject()}
       onPathChange={workspace.setRepositoryPath}
+      onProjectDrop={(paths) => {
+        const [path] = paths;
+        setProjectDropMessage(null);
+        void openProjectPath(path ?? null);
+      }}
+      onProjectDropMessageDismiss={() => setProjectDropMessage(null)}
+      onProjectDropUnsupported={() => setProjectDropMessage(language === "zh" ? "请在桌面应用中拖入项目文件夹，或使用“打开项目”选择目录。" : "Use the desktop app or Open Project to choose a folder. Browser drops do not expose folder paths.")}
       onRefresh={() => {
         void workspace.refreshRepository();
         void tasks.refresh();
         void reviewSessions.refresh();
       }}
+      onLoadGitBranchLog={(branchName) => void workspace.loadGitBranchLog(branchName)}
+      onLoadTurn={(sessionId, turnId) => {
+        if (!isBrowserPreview) void reviewSessions.loadTurn(sessionId, turnId);
+      }}
       onSelectFile={(change) => void workspace.selectFile(change)}
       onSelectActivity={(activityId) => void reviewSessions.load(activityId)}
       onSuggestCommit={() => void commit.refresh(workspace.repositoryPath)}
       onThemeChange={setTheme}
+      projectDropActive={projectDropActive}
+      projectDropMessage={projectDropMessage}
     />
   );
+}
+
+function readLanguagePreference(): Language {
+  const value = window.localStorage.getItem("adw.language");
+  return value === "en" || value === "zh" ? value : "zh";
+}
+
+function readThemePreference(): ThemeMode {
+  const value = window.localStorage.getItem("adw.theme");
+  return value === "dark" || value === "light" ? value : "light";
 }

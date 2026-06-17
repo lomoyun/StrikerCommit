@@ -10,7 +10,20 @@ const activityItems = [
   { id: "code", icon: Braces },
 ] as const;
 
-export function ActivityBar({ text, onFilesOpen }: { text: V2Copy; onFilesOpen: () => void }) {
+export type WorkbenchView = "review" | "git";
+type ActivityItemId = (typeof activityItems)[number]["id"];
+
+export function ActivityBar({
+  activeView,
+  text,
+  onFilesOpen,
+  onViewChange,
+}: {
+  activeView: WorkbenchView;
+  text: V2Copy;
+  onFilesOpen: () => void;
+  onViewChange: (view: WorkbenchView) => void;
+}) {
   return (
     <nav className="flex min-w-0 flex-col items-center justify-between border-r border-border bg-panel py-2">
       <div className="flex flex-col gap-1">
@@ -21,10 +34,10 @@ export function ActivityBar({ text, onFilesOpen }: { text: V2Copy; onFilesOpen: 
               aria-label={text.activityBar[item.id]}
               className={cn(
                 "flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground",
-                index === 0 && "bg-muted text-foreground",
+                isActive(item.id, activeView, index) && "bg-muted text-foreground",
               )}
               key={item.id}
-              onClick={item.id === "files" ? onFilesOpen : undefined}
+              onClick={() => handleClick(item.id, onFilesOpen, onViewChange)}
               title={text.activityBar[item.id]}
               type="button"
             >
@@ -43,4 +56,18 @@ export function ActivityBar({ text, onFilesOpen }: { text: V2Copy; onFilesOpen: 
       </button>
     </nav>
   );
+}
+
+function handleClick(id: ActivityItemId, onFilesOpen: () => void, onViewChange: (view: WorkbenchView) => void) {
+  if (id === "files") {
+    onFilesOpen();
+  } else if (id === "git") {
+    onViewChange("git");
+  } else {
+    onViewChange("review");
+  }
+}
+
+function isActive(id: ActivityItemId, activeView: WorkbenchView, index: number) {
+  return (activeView === "git" && id === "git") || (activeView === "review" && index === 0);
 }

@@ -1,10 +1,15 @@
-import { FolderOpen, GitBranch, Moon, RefreshCw, Search, Settings, Sidebar, Sun } from "lucide-react";
+import { AlertTriangle, Code2, FileText, FolderOpen, GitBranch, GitCommit, Moon, MoreHorizontal, RefreshCw, Search, Settings, Sidebar, Sun, Users } from "lucide-react";
+import type { ReactNode } from "react";
+import { useState } from "react";
 import { Button } from "../../components/ui/Button";
+import { StatusBadge } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
 import { languageLabels } from "../../lib/i18n/copy";
-import type { V2WorkbenchProps } from "./V2Workbench";
+import type { V2WorkbenchProps, WorkspaceView } from "./V2Workbench";
+import { projectName, riskTone, shortCommit } from "./workspaceSelectors";
 
 export function TopBar({
+  activeView,
   data,
   language,
   theme,
@@ -15,42 +20,58 @@ export function TopBar({
   onPathChange,
   onRefresh,
   onThemeChange,
-}: V2WorkbenchProps & { onDrawerOpen: () => void }) {
-  const reviewSession = data.reviewSession;
-  const baseCommit = shortCommit(reviewSession.agentSession.baseCommit);
-  const headCommit = shortCommit(reviewSession.currentSnapshot.headCommit);
+  onViewChange,
+}: V2WorkbenchProps & { activeView: WorkspaceView; onDrawerOpen: () => void; onViewChange: (view: WorkspaceView) => void }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const activeSessions = data.activities.filter((activity) => activity.status === "Reviewing").length;
 
   return (
-    <header className="flex h-14 items-center justify-between border-b border-border bg-panel px-3">
+    <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-3 border-b border-border bg-panel px-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
       <div className="flex min-w-0 items-center gap-3">
-        <div className="rounded-md bg-accent px-2 py-1 text-xs font-semibold text-accent-foreground">{text.top.product}</div>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <span>{text.top.subtitle}</span>
-            <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
-              {data.mode === "demo" ? text.top.demo : text.top.live}
-            </span>
-          </div>
-          <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1">
-              <GitBranch className="h-3.5 w-3.5" />
-              {data.branch}
-            </span>
-            <span className="truncate">{data.review.title}</span>
-            <span>
-              {data.repositoryStatus.changes.length} {text.top.files}
-            </span>
-            <span>{data.riskLabel}</span>
-            <span>
-              {text.top.base} {baseCommit} - {text.top.head} {headCommit}
-            </span>
-            <span>{reviewSession.currentSnapshot.isDirty ? text.top.dirty : text.top.clean}</span>
-          </div>
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+          <Code2 className="h-5 w-5" />
         </div>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="truncate text-base font-semibold">{text.top.subtitle}</h1>
+            <StatusBadge className="h-5 px-1.5 text-[11px]" dot={false} tone={data.mode === "demo" ? "warning" : "success"}>
+              {data.mode === "demo" ? text.top.demo : text.top.live}
+            </StatusBadge>
+          </div>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">{projectName(data.repositoryPath)}</p>
+        </div>
+        <nav className="hidden rounded-lg border border-border bg-background p-0.5 lg:inline-flex">
+          {(["overview", "session", "changes"] as WorkspaceView[]).map((view) => (
+            <button
+              className={cn("h-8 rounded-md px-3 text-xs font-medium", activeView === view ? "bg-accent/10 text-accent" : "text-muted-foreground hover:bg-muted hover:text-foreground")}
+              key={view}
+              onClick={() => onViewChange(view)}
+              type="button"
+            >
+              {text.workspace.nav[view]}
+            </button>
+          ))}
+        </nav>
       </div>
+
+      <div className="hidden min-w-0 flex-1 grid-cols-5 gap-2 xl:grid">
+        <HeaderMetricCard icon={<GitBranch className="h-4 w-4" />} label={text.workspace.metrics.branch} tone="success" value={data.branch} />
+        <HeaderMetricCard icon={<GitCommit className="h-4 w-4" />} label={text.workspace.metrics.latestCommit} value={shortCommit(data.repositoryStatus.head)} />
+        <HeaderMetricCard icon={<Users className="h-4 w-4" />} label={text.workspace.metrics.activeSessions} tone={activeSessions ? "primary" : "default"} value={activeSessions} />
+        <HeaderMetricCard icon={<FileText className="h-4 w-4" />} label={text.workspace.metrics.changedFiles} tone={data.repositoryStatus.changes.length ? "warning" : "success"} value={data.repositoryStatus.changes.length} />
+        <HeaderMetricCard
+          icon={<AlertTriangle className="h-4 w-4" />}
+          label={text.workspace.metrics.risk}
+          tone={riskTone(data.reviewSession.riskAssessment.level) === "danger" ? "danger" : riskTone(data.reviewSession.riskAssessment.level) === "warning" ? "warning" : "success"}
+          value={data.riskLabel.replace("Risk: ", "")}
+        />
+      </div>
+
       <Toolbar
         language={language}
+        menuOpen={menuOpen}
         path={data.repositoryPath}
+        setMenuOpen={setMenuOpen}
         theme={theme}
         text={text}
         onDrawerOpen={onDrawerOpen}
@@ -64,13 +85,41 @@ export function TopBar({
   );
 }
 
-function shortCommit(value: string) {
-  return value.slice(0, 7);
+function HeaderMetricCard({
+  icon,
+  label,
+  tone = "default",
+  value,
+}: {
+  icon: ReactNode;
+  label: string;
+  tone?: "default" | "success" | "warning" | "danger" | "primary";
+  value: ReactNode;
+}) {
+  const toneClass = {
+    default: "text-foreground",
+    danger: "text-danger",
+    primary: "text-accent",
+    success: "text-success",
+    warning: "text-warning",
+  }[tone];
+
+  return (
+    <div className="min-w-0 rounded-lg border border-border bg-background px-3 py-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span className={cn("shrink-0", toneClass)}>{icon}</span>
+        <span className="truncate">{label}</span>
+      </div>
+      <div className={cn("mt-1 truncate font-mono text-sm font-semibold", toneClass)}>{value}</div>
+    </div>
+  );
 }
 
 function Toolbar({
   language,
+  menuOpen,
   path,
+  setMenuOpen,
   theme,
   text,
   onDrawerOpen,
@@ -83,23 +132,28 @@ function Toolbar({
   V2WorkbenchProps,
   "language" | "theme" | "text" | "onLanguageChange" | "onOpenProject" | "onPathChange" | "onRefresh" | "onThemeChange"
 > & {
+  menuOpen: boolean;
   path: string;
+  setMenuOpen: (open: boolean) => void;
   onDrawerOpen: () => void;
 }) {
+  const [searchValue, setSearchValue] = useState("");
+
   return (
-    <div className="flex min-w-0 flex-1 items-center justify-end gap-2 pl-4">
-      <div className="hidden h-8 w-48 items-center gap-2 rounded-md border border-border bg-background px-2 text-xs text-muted-foreground xl:flex">
+    <div className="relative flex min-w-0 items-center justify-end gap-2">
+      <label className="hidden h-8 w-48 items-center gap-2 rounded-md border border-border bg-background px-2 text-xs text-muted-foreground xl:flex">
         <Search className="h-3.5 w-3.5" />
-        {text.top.search}
-      </div>
-      <input
-        className="h-8 min-w-0 max-w-[360px] flex-1 rounded-md border border-border bg-background px-2 font-mono text-xs outline-none focus:ring-2 focus:ring-accent"
-        onChange={(event) => onPathChange(event.target.value)}
-        value={path}
-      />
+        <input
+          aria-label={text.top.search}
+          className="min-w-0 flex-1 bg-transparent outline-none"
+          onChange={(event) => setSearchValue(event.target.value)}
+          placeholder={text.top.search}
+          value={searchValue}
+        />
+      </label>
       <Button onClick={onOpenProject} size="sm" variant="outline">
         <FolderOpen className="h-3.5 w-3.5" />
-        {text.top.openProject}
+        <span className="hidden 2xl:inline">{text.top.openProject}</span>
       </Button>
       <Button onClick={onRefresh} size="sm" variant="ghost" title={text.top.refresh}>
         <RefreshCw className="h-3.5 w-3.5" />
@@ -110,10 +164,13 @@ function Toolbar({
       <Button onClick={() => onThemeChange(theme === "dark" ? "light" : "dark")} size="sm" variant="ghost" title={text.top.theme}>
         {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
       </Button>
-      <Button size="sm" variant="ghost" title={text.top.settings}>
+      <Button onClick={() => setMenuOpen(!menuOpen)} size="sm" variant="ghost" title={text.top.settings}>
         <Settings className="h-3.5 w-3.5" />
       </Button>
-      <div className="inline-flex rounded-md border border-border bg-background p-0.5">
+      <Button onClick={() => setMenuOpen(!menuOpen)} size="sm" variant="ghost" title="More">
+        <MoreHorizontal className="h-3.5 w-3.5" />
+      </Button>
+      <div className="hidden rounded-md border border-border bg-background p-0.5 lg:inline-flex">
         {(["en", "zh"] as const).map((item) => (
           <button
             className={cn("h-6 rounded px-2 text-[11px]", language === item ? "bg-muted text-foreground" : "text-muted-foreground")}
@@ -125,6 +182,39 @@ function Toolbar({
           </button>
         ))}
       </div>
+      {menuOpen ? (
+        <div className="absolute right-0 top-11 z-20 w-80 rounded-lg border border-border bg-panel p-3 text-xs shadow-[0_4px_12px_rgba(16,24,40,0.12)]">
+          <div className="mb-3">
+            <div className="mb-1 font-semibold text-foreground">{text.top.openProject}</div>
+            <input
+              className="w-full rounded-md border border-border bg-background p-2 font-mono text-muted-foreground outline-none focus:ring-2 focus:ring-accent"
+              onChange={(event) => onPathChange(event.target.value)}
+              title={path}
+              value={path}
+            />
+          </div>
+          <div className="mb-3 grid grid-cols-2 gap-2">
+            <button className="rounded-md border border-border bg-background px-2 py-2 text-left hover:bg-muted" onClick={() => onThemeChange(theme === "dark" ? "light" : "dark")} type="button">
+              {text.top.theme}: {theme}
+            </button>
+            <button className="rounded-md border border-border bg-background px-2 py-2 text-left hover:bg-muted" onClick={onRefresh} type="button">
+              {text.top.refresh}
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {(["en", "zh"] as const).map((item) => (
+              <button
+                className={cn("rounded-md border px-2 py-2", language === item ? "border-accent bg-accent/10 text-accent" : "border-border bg-background text-muted-foreground")}
+                key={item}
+                onClick={() => onLanguageChange(item)}
+                type="button"
+              >
+                {languageLabels[item]}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

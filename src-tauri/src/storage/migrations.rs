@@ -4,6 +4,7 @@ use std::path::Path;
 use rusqlite::Connection;
 
 use crate::error::AppError;
+use crate::storage::session_loading_migration::ensure_review_session_loading_indexes;
 
 #[cfg(test)]
 pub fn initialize_database(database_path: &Path) -> Result<(), AppError> {
@@ -103,7 +104,53 @@ fn migrate(connection: &Connection) -> Result<(), AppError> {
             INSERT OR IGNORE INTO schema_migrations (version) VALUES (2);
             ",
         )
-        .map_err(to_storage_error)
+        .map_err(to_storage_error)?;
+
+    ensure_review_session_turns(connection)?;
+    connection
+        .execute(
+            "INSERT OR IGNORE INTO schema_migrations (version) VALUES (3)",
+            [],
+        )
+        .map_err(to_storage_error)?;
+    ensure_review_session_loading_indexes(connection)?;
+    connection
+        .execute(
+            "INSERT OR IGNORE INTO schema_migrations (version) VALUES (4)",
+            [],
+        )
+        .map_err(to_storage_error)?;
+    connection
+        .execute(
+            "INSERT OR IGNORE INTO schema_migrations (version) VALUES (5)",
+            [],
+        )
+        .map_err(to_storage_error)?;
+
+    Ok(())
+}
+
+fn ensure_review_session_turns(connection: &Connection) -> Result<(), AppError> {
+    let has_column = connection
+        .prepare("PRAGMA table_info(review_sessions)")
+        .map_err(to_storage_error)?
+        .query_map([], |row| row.get::<_, String>(1))
+        .map_err(to_storage_error)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(to_storage_error)?
+        .iter()
+        .any(|name| name == "turns_json");
+
+    if !has_column {
+        connection
+            .execute(
+                "ALTER TABLE review_sessions ADD COLUMN turns_json TEXT NOT NULL DEFAULT '[]'",
+                [],
+            )
+            .map_err(to_storage_error)?;
+    }
+
+    Ok(())
 }
 
 fn to_storage_error(error: impl std::error::Error) -> AppError {

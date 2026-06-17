@@ -23,15 +23,15 @@ Frontend owns presentation, interaction state, and user confirmation flows. It m
 | [Type Safety](./type-safety.md) | TypeScript and IPC model rules |
 | [Quality Guidelines](./quality-guidelines.md) | Frontend verification, UX, and forbidden patterns |
 
-## MVP Screen Contract
+## Workbench Screen Contract
 
-The first usable screen is the ADW workbench:
+The first usable screen is the ADW workbench. It is split into three top-level views:
 
-- top status bar,
-- left Timeline / Branch / Commit area,
-- center Changes / Diff Viewer,
-- right Project Map / AI Insight,
-- bottom tabs for Terminal, Summary, Cleanup, Commit, Risk.
+- Overview: Git status, Session/Turn flow, file impact, and relationship overview.
+- Session: Session list, current Session header, vertical Turn timeline, scoped file list, Diff Viewer, and AI Insight.
+- Changes: grouped Git files, Diff Viewer, risk/test context, and commit suggestion panel.
+
+Every view keeps the shared top status bar and bottom terminal/status area. Use top navigation for `Overview | Session | Changes`; do not introduce a marketing page before the functional workspace.
 
 Do not build a landing page as the primary experience.
 
