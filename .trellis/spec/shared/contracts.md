@@ -198,6 +198,12 @@ ReviewSessionSummary
   turn_count
   updated_at
 
+ReviewSessionLoadTier
+  fast | shell | deep
+
+ReviewSessionInsightScopeKind
+  session | turn | file | workingTree
+
 TurnCommand
   command
   status: success | failed | unknown
@@ -230,6 +236,17 @@ SessionTurn
   changed_files[]
   transcript[]
   analysis_snapshot?
+  status: planned | edited | tested | failed | completed
+
+SessionTurnShell
+  id
+  session_id
+  index
+  user_message_summary
+  assistant_message_summary
+  started_at
+  ended_at?
+  changed_files[]
   status: planned | edited | tested | failed | completed
 
 TurnTranscriptEntry
@@ -271,6 +288,58 @@ ReviewSessionDetails
   current_snapshot
   review_files[]
   turns[]
+
+ReviewSessionShell
+  id
+  status
+  created_at
+  updated_at
+  agent_session_id
+  title
+  agent_name
+  agent_source
+  repository_path
+  branch_at_start
+  base_commit
+  agent_status
+  started_at
+  ended_at?
+  before_snapshot
+  current_snapshot
+  review_files[]
+  turns[]: SessionTurnShell
+
+ReviewSessionTurnDetail
+  session_id
+  turn
+
+ReviewSessionFileDiff
+  session_id
+  turn_id?
+  path
+  diff
+
+ReviewSessionInsightScope
+  kind: session | turn | file | workingTree
+  session_id?
+  turn_id?
+  file_path?
+
+ReviewSessionInsight
+  scope
+  summary
+  key_changes[]
+  impact_areas[]
+  risk_level: low | medium | high | critical
+  risks[]
+  suggested_verification[]
+  commit_message?
+  prompt?
+  warnings[]
+
+ReviewSessionShellResult
+  load_tier: shell
+  shell
 
 GitSnapshotRecord
   id
@@ -361,6 +430,16 @@ Dashboard-managed sessions are created explicitly by the user, not implicitly by
 - `TurnAnalysisSnapshot` is a deterministic local-rules preview for the turn scope. It is not a commit execution request and must not trigger cleanup or git commit side effects.
 - Raw transcript content is not persisted in this MVP contract. Codex imports may store bounded, redacted `TurnTranscriptEntry` excerpts for review, with `redacted = true` when sensitive-looking content is removed.
 - `risk_assessment_json` and `commit_plan_json` are reserved JSON metadata and must include schema detail before richer persisted plans are introduced.
+
+### 3.1 Progressive Loading Tiers
+
+Session loading is split into explicit tiers:
+
+- `fast`: `ReviewSessionSummary` only. Used by Overview, Session list, top metrics, and relationship overview.
+- `shell`: `ReviewSessionShell`. Used by Session header, Turn timeline, and file list. It includes snapshots, review file decisions, and `SessionTurnShell[]`, but excludes full transcript, long prompt text, and full diff snapshots.
+- `deep`: `ReviewSessionTurnDetail`, `ReviewSessionFileDiff`, and `ReviewSessionInsight`. Loaded only for the selected Turn, selected file, expanded Prompt, or active insight scope.
+
+During migration, `get_review_session` remains a compatibility detail endpoint. New UI work should prefer shell/deep-specific contracts once commands are available. If shell-specific commands are unavailable, the frontend may fall back to `get_review_session`, but must treat it as a degraded compatibility path and keep panel loading states scoped.
 
 ### 4. Validation & Error Matrix
 

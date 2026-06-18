@@ -59,6 +59,7 @@ export function App() {
     void reviewSessions.refresh();
   }, [reviewSessions, tasks, workspace]);
 
+  const selectedReviewSession = reviewSessions.selectedSession?.id === reviewSessions.selectedSessionId ? reviewSessions.selectedSession : null;
   const liveData = useMemo(() => buildLiveV2Data({
     cleanup: cleanup.data,
     commit: commit.data,
@@ -66,7 +67,8 @@ export function App() {
     gitVisualization: workspace.gitVisualization,
     repositoryStatus: workspace.repositoryStatus,
     reviewSessions: reviewSessions.sessions,
-    selectedReviewSession: reviewSessions.selectedSession,
+    selectedReviewSession,
+    selectedReviewSessionId: reviewSessions.selectedSessionId,
     selectedDiff: workspace.selectedDiff,
     selectedTask: tasks.selectedTask,
     summary: summary.data,
@@ -80,7 +82,8 @@ export function App() {
     workspace.repositoryStatus,
     workspace.selectedDiff,
     reviewSessions.sessions,
-    reviewSessions.selectedSession,
+    reviewSessions.selectedSessionId,
+    selectedReviewSession,
   ]);
   const isBrowserPreview = health?.runtime === "browser-preview";
   const data = isBrowserPreview || !liveData ? demoV2Data : liveData;
@@ -118,7 +121,7 @@ export function App() {
   }
 
   async function captureActivity() {
-    const sessionId = reviewSessions.selectedSession?.id ?? reviewSessions.sessions[0]?.id;
+    const sessionId = reviewSessions.selectedSessionId ?? reviewSessions.selectedSession?.id ?? reviewSessions.sessions[0]?.id;
     if (!sessionId) {
       await startActivity();
       return;
@@ -130,7 +133,10 @@ export function App() {
 
   return (
     <V2Workbench
-      activityError={reviewSessions.error?.message}
+      activityDetailError={reviewSessions.detailError?.message}
+      activityDetailStatus={reviewSessions.detailStatus}
+      activityError={reviewSessions.listError?.message}
+      activityStatus={reviewSessions.listStatus}
       data={data}
       gitBranchLogError={workspace.gitBranchLogError}
       gitBranchLogs={workspace.gitBranchLogs}
@@ -162,12 +168,35 @@ export function App() {
       onLoadTurn={(sessionId, turnId) => {
         if (!isBrowserPreview) void reviewSessions.loadTurn(sessionId, turnId);
       }}
+      onLoadSessionFileDiff={(sessionId, filePath, turnId) => {
+        if (!isBrowserPreview) void reviewSessions.loadFileDiff(sessionId, filePath, turnId);
+      }}
+      onLoadInsight={(scope) => {
+        if (!isBrowserPreview) void reviewSessions.loadInsight(scope);
+      }}
+      onPreloadSessionResources={(request) => {
+        if (!isBrowserPreview) reviewSessions.preloadSessionResources(request);
+      }}
+      onEnsureActivityLoaded={() => {
+        if (!isBrowserPreview) void reviewSessions.ensureSelectedSessionLoaded();
+      }}
+      onLoadActivity={(activityId) => {
+        if (!isBrowserPreview) void reviewSessions.load(activityId);
+      }}
       onSelectFile={(change) => void workspace.selectFile(change)}
-      onSelectActivity={(activityId) => void reviewSessions.load(activityId)}
+      onSelectActivity={(activityId) => reviewSessions.selectSession(activityId)}
       onSuggestCommit={() => void commit.refresh(workspace.repositoryPath)}
       onThemeChange={setTheme}
       projectDropActive={projectDropActive}
       projectDropMessage={projectDropMessage}
+      insightByScopeKey={reviewSessions.insightByScopeKey}
+      insightErrorByScopeKey={reviewSessions.insightErrorByScopeKey}
+      insightStatusByScopeKey={reviewSessions.insightStatusByScopeKey}
+      sessionFileDiffByKey={reviewSessions.fileDiffByKey}
+      sessionFileDiffErrorByKey={reviewSessions.fileDiffErrorByKey}
+      sessionFileDiffStatusByKey={reviewSessions.fileDiffStatusByKey}
+      turnErrorById={reviewSessions.turnErrorById}
+      turnStatusById={reviewSessions.turnStatusById}
     />
   );
 }

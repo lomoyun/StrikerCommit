@@ -5,7 +5,8 @@ use rusqlite::{params, Connection};
 use crate::error::AppError;
 use crate::models::{
     CodexSessionSummary, CreateManualReviewSessionInput, ManualReviewSessionResult,
-    RepositoryStatus, ReviewSessionDetails, SessionTurn,
+    RepositoryStatus, ReviewSessionDetails, ReviewSessionLoadTier, ReviewSessionShell,
+    ReviewSessionShellResult, SessionTurn, SessionTurnShell,
 };
 use crate::storage::migrations::open_database;
 use crate::storage::session_classification::review_status_for;
@@ -203,6 +204,44 @@ pub fn get_review_session(
     database_path: &Path,
     review_session_id: String,
 ) -> Result<ManualReviewSessionResult, AppError> {
+    let detail = load_review_session_detail(database_path, review_session_id)?;
+
+    Ok(ManualReviewSessionResult { detail })
+}
+
+pub fn get_review_session_shell(
+    database_path: &Path,
+    review_session_id: String,
+) -> Result<ReviewSessionShellResult, AppError> {
+    let detail = load_review_session_detail(database_path, review_session_id)?;
+
+    Ok(ReviewSessionShellResult {
+        load_tier: ReviewSessionLoadTier::Shell,
+        shell: shell_from_detail(detail),
+    })
+}
+
+pub fn get_review_session_repository_path(
+    database_path: &Path,
+    review_session_id: &str,
+) -> Result<String, AppError> {
+    let connection = open_database(database_path)?;
+    connection
+        .query_row(
+            "SELECT a.repository_path
+             FROM review_sessions r
+             JOIN agent_sessions a ON a.id = r.agent_session_id
+             WHERE r.id = ?1",
+            params![review_session_id],
+            |row| row.get(0),
+        )
+        .map_err(to_storage_error)
+}
+
+fn load_review_session_detail(
+    database_path: &Path,
+    review_session_id: String,
+) -> Result<ReviewSessionDetails, AppError> {
     let connection = open_database(database_path)?;
     let detail = connection
         .query_row(
@@ -225,13 +264,48 @@ pub fn get_review_session(
     let decisions = list_decisions(&connection, &detail.id)?;
     let turns = list_light_turns(&connection, &detail.id)?;
 
-    Ok(ManualReviewSessionResult {
-        detail: ReviewSessionDetails {
-            review_files: decisions,
-            turns,
-            ..detail
-        },
+    Ok(ReviewSessionDetails {
+        review_files: decisions,
+        turns,
+        ..detail
     })
+}
+
+fn shell_from_detail(detail: ReviewSessionDetails) -> ReviewSessionShell {
+    ReviewSessionShell {
+        id: detail.id,
+        status: detail.status,
+        created_at: detail.created_at,
+        updated_at: detail.updated_at,
+        agent_session_id: detail.agent_session_id,
+        title: detail.title,
+        agent_name: detail.agent_name,
+        agent_source: detail.agent_source,
+        repository_path: detail.repository_path,
+        branch_at_start: detail.branch_at_start,
+        base_commit: detail.base_commit,
+        agent_status: detail.agent_status,
+        started_at: detail.started_at,
+        ended_at: detail.ended_at,
+        before_snapshot: detail.before_snapshot,
+        current_snapshot: detail.current_snapshot,
+        review_files: detail.review_files,
+        turns: detail.turns.into_iter().map(shell_turn_from).collect(),
+    }
+}
+
+fn shell_turn_from(turn: SessionTurn) -> SessionTurnShell {
+    SessionTurnShell {
+        id: turn.id,
+        session_id: turn.session_id,
+        index: turn.index,
+        user_message_summary: turn.user_message_summary,
+        assistant_message_summary: turn.assistant_message_summary,
+        started_at: turn.started_at,
+        ended_at: turn.ended_at,
+        changed_files: turn.changed_files,
+        status: turn.status,
+    }
 }
 
 fn insert_snapshot(

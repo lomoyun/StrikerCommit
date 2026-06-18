@@ -88,6 +88,7 @@ export function buildLiveV2Data(input: {
   selectedTask: Task | null;
   reviewSessions?: ReviewSessionSummary[];
   selectedReviewSession?: ReviewSessionDetails | null;
+  selectedReviewSessionId?: string | null;
   summary: SummaryResult | null;
   cleanup: CleanupSuggestion[];
   commit: CommitSuggestion | null;
@@ -123,7 +124,7 @@ export function buildLiveV2Data(input: {
     repositoryStatus: displayStatus,
     gitVisualization: input.gitVisualization ?? null,
     activities: buildActivities(displayStatus, title, input.reviewSessions),
-    selectedActivityId: input.selectedReviewSession?.id ?? input.reviewSessions?.[0]?.id ?? null,
+    selectedActivityId: input.selectedReviewSessionId ?? input.selectedReviewSession?.id ?? input.reviewSessions?.[0]?.id ?? null,
     activitySession,
     review: {
       title: activitySession?.title ?? title,

@@ -1,148 +1,561 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { importLatestCodexSession } from "../../lib/tauri/codexSessions";
-import { getReviewSession, getReviewSessionTurn, listReviewSessions, refreshReviewSession, startManualReviewSession } from "../../lib/tauri/sessions";
-import type { AppError, AsyncStatus, ReviewSessionDetails, ReviewSessionSummary } from "../../types/contracts";
+import {
+  getReviewSessionShell,
+  getReviewSessionFileDiff,
+  getReviewSessionInsight,
+  getReviewSessionTurnDetail,
+  listReviewSessions,
+  refreshReviewSession,
+  startManualReviewSession,
+} from "../../lib/tauri/sessions";
+import type {
+  AppError,
+  AsyncStatus,
+  ReviewSessionDetails,
+  ReviewSessionFileDiff,
+  ReviewSessionInsight,
+  ReviewSessionInsightScope,
+  ReviewSessionShell,
+  ReviewSessionSummary,
+  SessionTurn,
+  SessionTurnShell,
+} from "../../types/contracts";
+import { reviewSessionFileDiffKey, reviewSessionInsightScopeKey, reviewSessionTurnKey } from "./progressiveLoadingModel";
 
 const selectedSessionPreferenceKey = "adw.selectedReviewSessionId";
+const preloadDisabledPreferenceKey = "adw.session.preloadDisabled";
+const maxConcurrentPreloads = 2;
+
+export interface SessionPreloadRequest {
+  activeFilePaths: string[];
+  nextTurnId?: string;
+  reviewSessionId: string;
+  selectedFilePath?: string | null;
+  selectedTurnId?: string;
+}
+
+interface PreloadJob {
+  key: string;
+  run: () => Promise<void>;
+}
 
 interface ReviewSessionsState {
   sessions: ReviewSessionSummary[];
   selectedSession: ReviewSessionDetails | null;
-  status: AsyncStatus;
-  error: AppError | null;
+  selectedSessionShell: ReviewSessionShell | null;
+  selectedSessionId: string | null;
+  listStatus: AsyncStatus;
+  listError: AppError | null;
+  shellStatusById: Record<string, AsyncStatus>;
+  shellErrorById: Record<string, AppError | null>;
+  detailStatus: AsyncStatus;
+  detailError: AppError | null;
+  turnStatusById: Record<string, AsyncStatus>;
+  turnErrorById: Record<string, AppError | null>;
+  fileDiffByKey: Record<string, ReviewSessionFileDiff>;
+  fileDiffStatusByKey: Record<string, AsyncStatus>;
+  fileDiffErrorByKey: Record<string, AppError | null>;
+  insightByScopeKey: Record<string, ReviewSessionInsight>;
+  insightStatusByScopeKey: Record<string, AsyncStatus>;
+  insightErrorByScopeKey: Record<string, AppError | null>;
   refresh: (repositoryPath?: string) => Promise<void>;
+  selectSession: (reviewSessionId: string) => void;
+  ensureSelectedSessionLoaded: () => Promise<void>;
+  ensureSelectedSessionShell: () => Promise<void>;
   startManual: (repositoryPath: string, title: string) => Promise<void>;
   importLatestCodex: (repositoryPath: string) => Promise<void>;
   captureCurrent: (reviewSessionId: string) => Promise<void>;
   load: (reviewSessionId: string) => Promise<void>;
   loadTurn: (reviewSessionId: string, turnId: string) => Promise<void>;
+  loadFileDiff: (reviewSessionId: string, filePath: string, turnId?: string) => Promise<void>;
+  loadInsight: (scope: ReviewSessionInsightScope) => Promise<void>;
+  preloadSessionResources: (request: SessionPreloadRequest) => void;
 }
 
 export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
   const [sessions, setSessions] = useState<ReviewSessionSummary[]>([]);
-  const [selectedSession, setSelectedSession] = useState<ReviewSessionDetails | null>(null);
-  const [status, setStatus] = useState<AsyncStatus>("idle");
-  const [error, setError] = useState<AppError | null>(null);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(() => readSelectedSessionPreference());
+  const [sessionShellById, setSessionShellById] = useState<Record<string, ReviewSessionShell>>({});
+  const [sessionDetailsById, setSessionDetailsById] = useState<Record<string, ReviewSessionDetails>>({});
+  const [listStatus, setListStatus] = useState<AsyncStatus>("idle");
+  const [listError, setListError] = useState<AppError | null>(null);
+  const [shellStatusById, setShellStatusById] = useState<Record<string, AsyncStatus>>({});
+  const [shellErrorById, setShellErrorById] = useState<Record<string, AppError | null>>({});
+  const [turnStatusById, setTurnStatusById] = useState<Record<string, AsyncStatus>>({});
+  const [turnErrorById, setTurnErrorById] = useState<Record<string, AppError | null>>({});
+  const [fileDiffByKey, setFileDiffByKey] = useState<Record<string, ReviewSessionFileDiff>>({});
+  const [fileDiffStatusByKey, setFileDiffStatusByKey] = useState<Record<string, AsyncStatus>>({});
+  const [fileDiffErrorByKey, setFileDiffErrorByKey] = useState<Record<string, AppError | null>>({});
+  const [insightByScopeKey, setInsightByScopeKey] = useState<Record<string, ReviewSessionInsight>>({});
+  const [insightStatusByScopeKey, setInsightStatusByScopeKey] = useState<Record<string, AsyncStatus>>({});
+  const [insightErrorByScopeKey, setInsightErrorByScopeKey] = useState<Record<string, AppError | null>>({});
   const listRequest = useRef(0);
-  const detailRequest = useRef(0);
-  const turnRequest = useRef(0);
+  const shellRequests = useRef<Record<string, number>>({});
+  const turnRequests = useRef<Record<string, number>>({});
+  const fileDiffRequests = useRef<Record<string, number>>({});
+  const insightRequests = useRef<Record<string, number>>({});
+  const turnStatusRef = useRef<Record<string, AsyncStatus>>({});
+  const fileDiffStatusRef = useRef<Record<string, AsyncStatus>>({});
+  const insightStatusRef = useRef<Record<string, AsyncStatus>>({});
+  const preloadQueue = useRef<PreloadJob[]>([]);
+  const queuedPreloadKeys = useRef<Set<string>>(new Set());
+  const activePreloadCount = useRef(0);
+  const preloadTimer = useRef<number | null>(null);
+
+  const selectedSessionShell = selectedSessionId ? sessionShellById[selectedSessionId] ?? null : null;
+  const selectedSession = useMemo(() => {
+    if (!selectedSessionId) return null;
+    return sessionDetailsById[selectedSessionId] ?? shellToDetails(sessionShellById[selectedSessionId]) ?? null;
+  }, [selectedSessionId, sessionDetailsById, sessionShellById]);
+  const detailStatus = selectedSessionId ? shellStatusById[selectedSessionId] ?? "idle" : "idle";
+  const detailError = selectedSessionId ? shellErrorById[selectedSessionId] ?? null : null;
 
   const refresh = useCallback(async (pathOverride?: string) => {
     const path = pathOverride ?? repositoryPath;
-    if (!path.trim()) return;
+    if (!path.trim()) {
+      setListStatus("idle");
+      return;
+    }
 
     const requestId = ++listRequest.current;
-    setStatus("loading");
-    setError(null);
+    setListStatus("loading");
+    setListError(null);
     try {
       const result = await listReviewSessions(path);
       if (requestId !== listRequest.current) return;
       setSessions(result);
-      setStatus("success");
+      setSessionShellById((current) => filterSessionRecord(current, result));
+      setSessionDetailsById((current) => filterSessionRecord(current, result));
+      setSelectedSessionId((currentId) => {
+        const persistedId = readSelectedSessionPreference();
+        const nextId = pickSelectedSessionId(result, currentId ?? persistedId);
+        if (nextId) {
+          persistSelectedSession(nextId);
+        } else {
+          clearSelectedSessionPreference();
+        }
+        return nextId;
+      });
+      setListStatus("success");
     } catch (cause) {
       if (requestId !== listRequest.current) return;
-      setError(toAppError(cause));
-      setStatus("error");
+      setListError(toAppError(cause));
+      setListStatus("error");
     }
   }, [repositoryPath]);
 
+  const selectSession = useCallback((reviewSessionId: string) => {
+    setSelectedSessionId(reviewSessionId);
+    persistSelectedSession(reviewSessionId);
+  }, []);
+
+  const loadShell = useCallback(async (reviewSessionId: string) => {
+    const requestId = nextRequestId(shellRequests.current, reviewSessionId);
+    setSelectedSessionId(reviewSessionId);
+    persistSelectedSession(reviewSessionId);
+    setShellStatusById((current) => ({ ...current, [reviewSessionId]: "loading" }));
+    setShellErrorById((current) => ({ ...current, [reviewSessionId]: null }));
+    try {
+      const result = await getReviewSessionShell(reviewSessionId);
+      if (!isLatestRequest(shellRequests.current, reviewSessionId, requestId)) return;
+      setSessionShellById((current) => ({ ...current, [reviewSessionId]: result.shell }));
+      setShellStatusById((current) => ({ ...current, [reviewSessionId]: "success" }));
+    } catch (cause) {
+      if (!isLatestRequest(shellRequests.current, reviewSessionId, requestId)) return;
+      setShellErrorById((current) => ({ ...current, [reviewSessionId]: toAppError(cause) }));
+      setShellStatusById((current) => ({ ...current, [reviewSessionId]: "error" }));
+    }
+  }, []);
+
+  const ensureSelectedSessionShell = useCallback(async () => {
+    if (!selectedSessionId || sessionShellById[selectedSessionId]) {
+      return;
+    }
+    await loadShell(selectedSessionId);
+  }, [loadShell, selectedSessionId, sessionShellById]);
+
+  const load = loadShell;
+  const ensureSelectedSessionLoaded = ensureSelectedSessionShell;
+
   const startManual = useCallback(async (path: string, title: string) => {
-    setStatus("loading");
-    setError(null);
     try {
       const result = await startManualReviewSession({ repositoryPath: path, title });
-      setSelectedSession(result.detail);
+      setSessionDetailsById((current) => ({ ...current, [result.detail.id]: result.detail }));
+      setSessionShellById((current) => ({ ...current, [result.detail.id]: shellFromDetails(result.detail) }));
+      setSelectedSessionId(result.detail.id);
       persistSelectedSession(result.detail.id);
+      setShellStatusById((current) => ({ ...current, [result.detail.id]: "success" }));
       await refresh(path);
     } catch (cause) {
-      setError(toAppError(cause));
-      setStatus("error");
+      const id = selectedSessionId ?? "pending";
+      setShellErrorById((current) => ({ ...current, [id]: toAppError(cause) }));
+      setShellStatusById((current) => ({ ...current, [id]: "error" }));
     }
-  }, [refresh]);
+  }, [refresh, selectedSessionId]);
 
   const importLatestCodex = useCallback(async (path: string) => {
-    setStatus("loading");
-    setError(null);
     try {
       const result = await importLatestCodexSession(path);
-      setSelectedSession(result.detail);
+      setSessionDetailsById((current) => ({ ...current, [result.detail.id]: result.detail }));
+      setSessionShellById((current) => ({ ...current, [result.detail.id]: shellFromDetails(result.detail) }));
+      setSelectedSessionId(result.detail.id);
       persistSelectedSession(result.detail.id);
+      setShellStatusById((current) => ({ ...current, [result.detail.id]: "success" }));
       await refresh(result.detail.repositoryPath);
     } catch (cause) {
-      setError(toAppError(cause));
-      setStatus("error");
+      const id = selectedSessionId ?? "pending";
+      setShellErrorById((current) => ({ ...current, [id]: toAppError(cause) }));
+      setShellStatusById((current) => ({ ...current, [id]: "error" }));
     }
-  }, [refresh]);
+  }, [refresh, selectedSessionId]);
 
   const captureCurrent = useCallback(async (reviewSessionId: string) => {
-    setStatus("loading");
-    setError(null);
+    setShellStatusById((current) => ({ ...current, [reviewSessionId]: "loading" }));
+    setShellErrorById((current) => ({ ...current, [reviewSessionId]: null }));
     try {
       const result = await refreshReviewSession({ reviewSessionId });
-      setSelectedSession(result.detail);
+      setSessionDetailsById((current) => ({ ...current, [result.detail.id]: result.detail }));
+      setSessionShellById((current) => ({ ...current, [result.detail.id]: shellFromDetails(result.detail) }));
+      setSelectedSessionId(result.detail.id);
       persistSelectedSession(result.detail.id);
+      setShellStatusById((current) => ({ ...current, [result.detail.id]: "success" }));
       await refresh(result.detail.repositoryPath);
     } catch (cause) {
-      setError(toAppError(cause));
-      setStatus("error");
+      setShellErrorById((current) => ({ ...current, [reviewSessionId]: toAppError(cause) }));
+      setShellStatusById((current) => ({ ...current, [reviewSessionId]: "error" }));
     }
   }, [refresh]);
 
-  const load = useCallback(async (reviewSessionId: string) => {
-    const requestId = ++detailRequest.current;
-    setStatus("loading");
-    setError(null);
+  const loadTurn = useCallback(async (reviewSessionId: string, turnId: string) => {
+    if (turnStatusRef.current[turnId] === "loading" || turnStatusRef.current[turnId] === "success") {
+      return;
+    }
+    const requestKey = reviewSessionTurnKey(reviewSessionId, turnId);
+    const requestId = nextRequestId(turnRequests.current, requestKey);
+    setTurnStatusById((current) => {
+      const next = { ...current, [turnId]: "loading" as AsyncStatus };
+      turnStatusRef.current = next;
+      return next;
+    });
+    setTurnErrorById((current) => ({ ...current, [turnId]: null }));
     try {
-      const result = await getReviewSession(reviewSessionId);
-      if (requestId !== detailRequest.current) return;
-      setSelectedSession(result.detail);
-      persistSelectedSession(result.detail.id);
-      setStatus("success");
+      const result = await getReviewSessionTurnDetail(reviewSessionId, turnId);
+      if (!isLatestRequest(turnRequests.current, requestKey, requestId)) return;
+      setSessionDetailsById((current) => updateTurnDetail(current, sessionShellById, reviewSessionId, result.turn));
+      setTurnStatusById((current) => {
+        const next = { ...current, [turnId]: "success" as AsyncStatus };
+        turnStatusRef.current = next;
+        return next;
+      });
     } catch (cause) {
-      if (requestId !== detailRequest.current) return;
-      setError(toAppError(cause));
-      setStatus("error");
+      if (!isLatestRequest(turnRequests.current, requestKey, requestId)) return;
+      setTurnErrorById((current) => ({ ...current, [turnId]: toAppError(cause) }));
+      setTurnStatusById((current) => {
+        const next = { ...current, [turnId]: "error" as AsyncStatus };
+        turnStatusRef.current = next;
+        return next;
+      });
+    }
+  }, [sessionShellById]);
+
+  const loadFileDiff = useCallback(async (reviewSessionId: string, filePath: string, turnId?: string) => {
+    const key = reviewSessionFileDiffKey(reviewSessionId, filePath, turnId);
+    if (fileDiffStatusRef.current[key] === "loading" || fileDiffStatusRef.current[key] === "success") {
+      return;
+    }
+    const requestId = nextRequestId(fileDiffRequests.current, key);
+    setFileDiffStatusByKey((current) => {
+      const next = { ...current, [key]: "loading" as AsyncStatus };
+      fileDiffStatusRef.current = next;
+      return next;
+    });
+    setFileDiffErrorByKey((current) => ({ ...current, [key]: null }));
+    try {
+      const result = await getReviewSessionFileDiff(reviewSessionId, filePath, turnId);
+      if (!isLatestRequest(fileDiffRequests.current, key, requestId)) return;
+      setFileDiffByKey((current) => ({ ...current, [key]: result }));
+      setFileDiffStatusByKey((current) => {
+        const next = { ...current, [key]: "success" as AsyncStatus };
+        fileDiffStatusRef.current = next;
+        return next;
+      });
+    } catch (cause) {
+      if (!isLatestRequest(fileDiffRequests.current, key, requestId)) return;
+      setFileDiffErrorByKey((current) => ({ ...current, [key]: toAppError(cause) }));
+      setFileDiffStatusByKey((current) => {
+        const next = { ...current, [key]: "error" as AsyncStatus };
+        fileDiffStatusRef.current = next;
+        return next;
+      });
     }
   }, []);
 
-  const loadTurn = useCallback(async (reviewSessionId: string, turnId: string) => {
-    const requestId = ++turnRequest.current;
-    setError(null);
+  const loadInsight = useCallback(async (scope: ReviewSessionInsightScope) => {
+    const key = reviewSessionInsightScopeKey(scope);
+    if (insightStatusRef.current[key] === "loading" || insightStatusRef.current[key] === "success") {
+      return;
+    }
+    const requestId = nextRequestId(insightRequests.current, key);
+    setInsightStatusByScopeKey((current) => {
+      const next = { ...current, [key]: "loading" as AsyncStatus };
+      insightStatusRef.current = next;
+      return next;
+    });
+    setInsightErrorByScopeKey((current) => ({ ...current, [key]: null }));
     try {
-      const turn = await getReviewSessionTurn(reviewSessionId, turnId);
-      if (requestId !== turnRequest.current) return;
-      setSelectedSession((current) => {
-        if (!current || current.id !== reviewSessionId) return current;
-        return {
-          ...current,
-          turns: current.turns.map((item) => item.id === turn.id ? turn : item),
-        };
+      const result = await getReviewSessionInsight(scope);
+      if (!isLatestRequest(insightRequests.current, key, requestId)) return;
+      setInsightByScopeKey((current) => ({ ...current, [key]: result }));
+      setInsightStatusByScopeKey((current) => {
+        const next = { ...current, [key]: "success" as AsyncStatus };
+        insightStatusRef.current = next;
+        return next;
       });
     } catch (cause) {
-      if (requestId !== turnRequest.current) return;
-      setError(toAppError(cause));
+      if (!isLatestRequest(insightRequests.current, key, requestId)) return;
+      setInsightErrorByScopeKey((current) => ({ ...current, [key]: toAppError(cause) }));
+      setInsightStatusByScopeKey((current) => {
+        const next = { ...current, [key]: "error" as AsyncStatus };
+        insightStatusRef.current = next;
+        return next;
+      });
     }
   }, []);
+
+  function preloadSessionResources(request: SessionPreloadRequest) {
+    if (isPreloadDisabled()) return;
+    const scopedTurnId = request.selectedTurnId && request.selectedTurnId !== "all" ? request.selectedTurnId : undefined;
+    if (scopedTurnId) {
+      enqueuePreload({
+        key: `turn:${reviewSessionTurnKey(request.reviewSessionId, scopedTurnId)}`,
+        run: () => loadTurn(request.reviewSessionId, scopedTurnId),
+      });
+    }
+    if (request.selectedFilePath) {
+      enqueuePreload({
+        key: `file:${reviewSessionFileDiffKey(request.reviewSessionId, request.selectedFilePath, scopedTurnId)}`,
+        run: () => loadFileDiff(request.reviewSessionId, request.selectedFilePath as string, scopedTurnId),
+      });
+    }
+    if (request.nextTurnId && request.nextTurnId !== scopedTurnId) {
+      enqueuePreload({
+        key: `turn:${reviewSessionTurnKey(request.reviewSessionId, request.nextTurnId)}`,
+        run: () => loadTurn(request.reviewSessionId, request.nextTurnId as string),
+      });
+    }
+    for (const filePath of request.activeFilePaths.slice(0, 3)) {
+      if (filePath === request.selectedFilePath) continue;
+      enqueuePreload({
+        key: `file:${reviewSessionFileDiffKey(request.reviewSessionId, filePath, scopedTurnId)}`,
+        run: () => loadFileDiff(request.reviewSessionId, filePath, scopedTurnId),
+      });
+    }
+  }
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  useEffect(() => {
-    if (selectedSession || !sessions.length) {
+  return {
+    sessions,
+    selectedSession,
+    selectedSessionShell,
+    selectedSessionId,
+    listStatus,
+    listError,
+    shellStatusById,
+    shellErrorById,
+    detailStatus,
+    detailError,
+    turnStatusById,
+    turnErrorById,
+    fileDiffByKey,
+    fileDiffStatusByKey,
+    fileDiffErrorByKey,
+    insightByScopeKey,
+    insightStatusByScopeKey,
+    insightErrorByScopeKey,
+    refresh,
+    selectSession,
+    ensureSelectedSessionLoaded,
+    ensureSelectedSessionShell,
+    startManual,
+    importLatestCodex,
+    captureCurrent,
+    load,
+    loadTurn,
+    loadFileDiff,
+    loadInsight,
+    preloadSessionResources,
+  };
+
+  function enqueuePreload(job: PreloadJob) {
+    if (queuedPreloadKeys.current.has(job.key)) return;
+    queuedPreloadKeys.current.add(job.key);
+    preloadQueue.current.push(job);
+    schedulePreloadPump();
+  }
+
+  function schedulePreloadPump() {
+    if (preloadTimer.current !== null) return;
+    preloadTimer.current = window.setTimeout(() => {
+      preloadTimer.current = null;
+      runPreloadQueue();
+    }, 80);
+  }
+
+  function runPreloadQueue() {
+    if (isPreloadDisabled()) {
+      preloadQueue.current = [];
+      queuedPreloadKeys.current.clear();
       return;
     }
-    const persistedId = window.localStorage.getItem(selectedSessionPreferenceKey);
-    if (persistedId && sessions.some((session) => session.id === persistedId)) {
-      void load(persistedId);
+    while (activePreloadCount.current < maxConcurrentPreloads && preloadQueue.current.length) {
+      const job = preloadQueue.current.shift();
+      if (!job) return;
+      activePreloadCount.current += 1;
+      void job.run().finally(() => {
+        activePreloadCount.current -= 1;
+        queuedPreloadKeys.current.delete(job.key);
+        if (preloadQueue.current.length) {
+          schedulePreloadPump();
+        }
+      });
     }
-  }, [load, selectedSession, sessions]);
+  }
+}
 
-  return { sessions, selectedSession, status, error, refresh, startManual, importLatestCodex, captureCurrent, load, loadTurn };
+function readSelectedSessionPreference() {
+  return window.localStorage.getItem(selectedSessionPreferenceKey);
 }
 
 function persistSelectedSession(id: string) {
   window.localStorage.setItem(selectedSessionPreferenceKey, id);
+}
+
+function clearSelectedSessionPreference() {
+  window.localStorage.removeItem(selectedSessionPreferenceKey);
+}
+
+function pickSelectedSessionId(sessions: ReviewSessionSummary[], preferredId: string | null) {
+  if (preferredId && sessions.some((session) => session.id === preferredId)) {
+    return preferredId;
+  }
+  return sessions[0]?.id ?? null;
+}
+
+function filterSessionRecord<T>(record: Record<string, T>, sessions: ReviewSessionSummary[]) {
+  const validIds = new Set(sessions.map((session) => session.id));
+  return Object.fromEntries(Object.entries(record).filter(([id]) => validIds.has(id)));
+}
+
+function shellFromDetails(details: ReviewSessionDetails): ReviewSessionShell {
+  return {
+    id: details.id,
+    status: details.status,
+    createdAt: details.createdAt,
+    updatedAt: details.updatedAt,
+    agentSessionId: details.agentSessionId,
+    title: details.title,
+    agentName: details.agentName,
+    agentSource: details.agentSource,
+    repositoryPath: details.repositoryPath,
+    branchAtStart: details.branchAtStart,
+    baseCommit: details.baseCommit,
+    agentStatus: details.agentStatus,
+    startedAt: details.startedAt,
+    endedAt: details.endedAt,
+    beforeSnapshot: details.beforeSnapshot,
+    currentSnapshot: details.currentSnapshot,
+    reviewFiles: details.reviewFiles,
+    turns: details.turns.map(shellTurnFrom),
+  };
+}
+
+function shellTurnFrom(turn: SessionTurn): SessionTurnShell {
+  return {
+    id: turn.id,
+    sessionId: turn.sessionId,
+    index: turn.index,
+    userMessageSummary: turn.userMessageSummary,
+    assistantMessageSummary: turn.assistantMessageSummary,
+    startedAt: turn.startedAt,
+    endedAt: turn.endedAt,
+    changedFiles: turn.changedFiles,
+    status: turn.status,
+  };
+}
+
+function shellToDetails(shell?: ReviewSessionShell): ReviewSessionDetails | null {
+  if (!shell) return null;
+  return {
+    id: shell.id,
+    status: shell.status,
+    createdAt: shell.createdAt,
+    updatedAt: shell.updatedAt,
+    agentSessionId: shell.agentSessionId,
+    title: shell.title,
+    agentName: shell.agentName,
+    agentSource: shell.agentSource,
+    repositoryPath: shell.repositoryPath,
+    branchAtStart: shell.branchAtStart,
+    baseCommit: shell.baseCommit,
+    agentStatus: shell.agentStatus,
+    startedAt: shell.startedAt,
+    endedAt: shell.endedAt,
+    beforeSnapshot: shell.beforeSnapshot,
+    currentSnapshot: shell.currentSnapshot,
+    reviewFiles: shell.reviewFiles,
+    turns: shell.turns.map(turnFromShell),
+  };
+}
+
+function turnFromShell(turn: SessionTurnShell): SessionTurn {
+  return {
+    id: turn.id,
+    sessionId: turn.sessionId,
+    index: turn.index,
+    userMessageSummary: turn.userMessageSummary,
+    assistantMessageSummary: turn.assistantMessageSummary,
+    startedAt: turn.startedAt,
+    endedAt: turn.endedAt,
+    changedFiles: turn.changedFiles,
+    status: turn.status,
+    commands: [],
+    transcript: [],
+  };
+}
+
+function updateTurnDetail(
+  detailsById: Record<string, ReviewSessionDetails>,
+  shellsById: Record<string, ReviewSessionShell>,
+  reviewSessionId: string,
+  turn: SessionTurn,
+) {
+  const current = detailsById[reviewSessionId] ?? shellToDetails(shellsById[reviewSessionId]);
+  if (!current) return detailsById;
+
+  return {
+    ...detailsById,
+    [reviewSessionId]: {
+      ...current,
+      turns: current.turns.map((item) => item.id === turn.id ? turn : item),
+    },
+  };
+}
+
+function nextRequestId(requests: Record<string, number>, key: string) {
+  requests[key] = (requests[key] ?? 0) + 1;
+  return requests[key];
+}
+
+function isLatestRequest(requests: Record<string, number>, key: string, requestId: number) {
+  return requests[key] === requestId;
+}
+
+function isPreloadDisabled() {
+  return window.localStorage.getItem(preloadDisabledPreferenceKey) === "true";
 }
 
 function toAppError(cause: unknown): AppError {

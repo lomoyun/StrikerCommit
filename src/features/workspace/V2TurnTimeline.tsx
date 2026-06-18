@@ -4,7 +4,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
-import type { SessionTurn } from "../../types/contracts";
+import type { AppError, AsyncStatus, SessionTurn } from "../../types/contracts";
 import type { ReviewFile } from "../../types/reviewSession";
 import { fileStats, formatEpochTime, turnTone } from "./workspaceSelectors";
 
@@ -13,11 +13,15 @@ type TurnFilter = "all" | "changed" | "failed" | "risk";
 export function TurnTimeline({
   selectedTurnId,
   text,
+  turnErrorById,
+  turnStatusById,
   turns,
   onSelectTurn,
 }: {
   selectedTurnId: string;
   text: V2Copy;
+  turnErrorById?: Record<string, AppError | null>;
+  turnStatusById?: Record<string, AsyncStatus>;
   turns: SessionTurn[];
   onSelectTurn: (turnId: string) => void;
 }) {
@@ -85,7 +89,15 @@ export function TurnTimeline({
           <div className="relative space-y-2 pl-3">
             <div className="absolute bottom-4 left-[21px] top-4 w-px bg-border" />
             {visibleTurns.map((turn) => (
-              <TurnTimelineItem active={selectedTurnId === turn.id} key={turn.id} text={text} turn={turn} onSelect={() => onSelectTurn(turn.id)} />
+              <TurnTimelineItem
+                active={selectedTurnId === turn.id}
+                error={turnErrorById?.[turn.id]?.message}
+                key={turn.id}
+                loadStatus={turnStatusById?.[turn.id]}
+                text={text}
+                turn={turn}
+                onSelect={() => onSelectTurn(turn.id)}
+              />
             ))}
           </div>
         )}
@@ -96,11 +108,15 @@ export function TurnTimeline({
 
 function TurnTimelineItem({
   active,
+  error,
+  loadStatus,
   text,
   turn,
   onSelect,
 }: {
   active: boolean;
+  error?: string | null;
+  loadStatus?: AsyncStatus;
   text: V2Copy;
   turn: SessionTurn;
   onSelect: () => void;
@@ -127,8 +143,13 @@ function TurnTimelineItem({
           </div>
           <p className="mt-1 line-clamp-2 text-sm font-medium">{turn.userMessageSummary || turn.assistantMessageSummary}</p>
         </div>
-        <StatusBadge tone={turnTone(turn.status)}>{turn.status}</StatusBadge>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <StatusBadge tone={turnTone(turn.status)}>{turn.status}</StatusBadge>
+          {loadStatus === "loading" ? <StatusBadge tone="primary">loading</StatusBadge> : null}
+          {loadStatus === "error" ? <StatusBadge tone="danger">error</StatusBadge> : null}
+        </div>
       </div>
+      {error ? <p className="mt-2 line-clamp-2 text-xs text-danger">{error}</p> : null}
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1"><FileCode2 className="h-3.5 w-3.5" /> {turn.changedFiles.length} {text.workspace.timeline.files}</span>
         <span className="inline-flex items-center justify-end gap-1"><Clock3 className="h-3.5 w-3.5" /> {formatEpochTime(turn.startedAt)}</span>

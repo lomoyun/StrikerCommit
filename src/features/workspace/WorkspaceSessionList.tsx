@@ -5,11 +5,13 @@ import { StatusBadge } from "../../components/ui/StatusBadge";
 import { Button } from "../../components/ui/Button";
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
+import type { AsyncStatus } from "../../types/contracts";
 import { activityTone, shortCommit } from "./workspaceSelectors";
 import type { ActivityCard, V2Data } from "./v2Model";
 
 interface WorkspaceSessionListProps {
   activityError?: string | null;
+  activityStatus?: AsyncStatus;
   data: V2Data;
   text: V2Copy;
   onCaptureActivity: () => void;
@@ -20,6 +22,7 @@ interface WorkspaceSessionListProps {
 
 export function WorkspaceSessionList({
   activityError,
+  activityStatus,
   data,
   text,
   onCaptureActivity,
@@ -75,6 +78,11 @@ export function WorkspaceSessionList({
         </Button>
       </div>
       <div className="workspace-scrollbar min-h-0 overflow-auto p-2">
+        {activityStatus === "loading" ? (
+          <div className="mb-2 rounded-md border border-accent/30 bg-accent/10 px-3 py-2 text-xs text-accent">
+            {text.workspace.state.loading} Session...
+          </div>
+        ) : null}
         {activityError ? <div className="mb-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">{activityError}</div> : null}
         {!sessions.length ? (
           <EmptyState description={text.workspace.sessions.empty} title={text.workspace.overview.noSessions} />

@@ -29,3 +29,29 @@ export async function invokeCommand<T>(command: string, args?: Record<string, un
 
   return tauri.invoke<T>(command, args);
 }
+
+export async function invokeCommandWithTimeout<T>(
+  command: string,
+  args: Record<string, unknown> | undefined,
+  timeoutMs: number,
+): Promise<T> {
+  let timeoutId: number | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timeoutId = window.setTimeout(() => {
+      reject({
+        code: "CommandTimeout",
+        details: `${command} did not return within ${timeoutMs}ms`,
+        message: "Session loading timed out. The background command may still be running.",
+        recoverable: true,
+      });
+    }, timeoutMs);
+  });
+
+  try {
+    return await Promise.race([invokeCommand<T>(command, args), timeout]);
+  } finally {
+    if (timeoutId !== undefined) {
+      window.clearTimeout(timeoutId);
+    }
+  }
+}

@@ -1,8 +1,8 @@
 import type { FileDiff, SessionTurn } from "../../types/contracts";
 import type { ReviewFile } from "../../types/reviewSession";
 
-export function diffForScope(selectedDiff: FileDiff | null, files: ReviewFile[], turn?: SessionTurn | null) {
-  const selectedPath = selectedDiff?.path ?? files[0]?.path;
+export function diffForScope(selectedDiff: FileDiff | null, files: ReviewFile[], turn?: SessionTurn | null, selectedFilePath?: string | null) {
+  const selectedPath = selectedFilePath ?? selectedDiff?.path ?? files[0]?.path;
   const snapshot = selectedPath ? snapshotDiffForPath(turn, selectedPath) : null;
   if (snapshot) return snapshot;
   if (!selectedDiff) return null;

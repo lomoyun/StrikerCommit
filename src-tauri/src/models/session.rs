@@ -57,6 +57,23 @@ pub struct ReviewSessionSummary {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub enum ReviewSessionLoadTier {
+    Fast,
+    Shell,
+    Deep,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ReviewSessionInsightScopeKind {
+    Session,
+    Turn,
+    File,
+    WorkingTree,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TurnCommand {
     pub command: String,
     pub status: String,
@@ -129,6 +146,20 @@ pub struct SessionTurn {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct SessionTurnShell {
+    pub id: String,
+    pub session_id: String,
+    pub index: u32,
+    pub user_message_summary: String,
+    pub assistant_message_summary: String,
+    pub started_at: String,
+    pub ended_at: Option<String>,
+    pub changed_files: Vec<TurnFileChange>,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ReviewSessionDetails {
     pub id: String,
     pub status: String,
@@ -149,6 +180,76 @@ pub struct ReviewSessionDetails {
     pub current_snapshot: GitSnapshotRecord,
     pub review_files: Vec<ReviewFileDecisionRecord>,
     pub turns: Vec<SessionTurn>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSessionShell {
+    pub id: String,
+    pub status: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub agent_session_id: String,
+    pub title: String,
+    pub agent_name: String,
+    pub agent_source: String,
+    pub repository_path: String,
+    pub branch_at_start: String,
+    pub base_commit: String,
+    pub agent_status: String,
+    pub started_at: String,
+    pub ended_at: Option<String>,
+    pub before_snapshot: GitSnapshotRecord,
+    pub current_snapshot: GitSnapshotRecord,
+    pub review_files: Vec<ReviewFileDecisionRecord>,
+    pub turns: Vec<SessionTurnShell>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSessionTurnDetail {
+    pub session_id: String,
+    pub turn: SessionTurn,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSessionFileDiff {
+    pub session_id: String,
+    pub turn_id: Option<String>,
+    pub path: String,
+    pub diff: FileDiff,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSessionInsightScope {
+    pub kind: ReviewSessionInsightScopeKind,
+    pub session_id: Option<String>,
+    pub turn_id: Option<String>,
+    pub file_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSessionInsight {
+    pub scope: ReviewSessionInsightScope,
+    pub summary: String,
+    pub key_changes: Vec<String>,
+    pub impact_areas: Vec<String>,
+    pub risk_level: String,
+    pub risks: Vec<String>,
+    pub suggested_verification: Vec<String>,
+    pub commit_message: Option<String>,
+    pub prompt: Option<String>,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSessionShellResult {
+    pub load_tier: ReviewSessionLoadTier,
+    pub shell: ReviewSessionShell,
 }
 
 #[derive(Debug, Clone, Serialize)]

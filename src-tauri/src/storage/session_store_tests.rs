@@ -1,12 +1,13 @@
 use rusqlite::Connection;
 
 use crate::models::{
-    CreateManualReviewSessionInput, FileChange, FileChangeStatus, RepositoryStatus, SessionTurn,
+    CreateManualReviewSessionInput, FileChange, FileChangeStatus, RepositoryStatus,
+    ReviewSessionLoadTier, SessionTurn,
 };
 use crate::storage::migrations::initialize_database;
 use crate::storage::session_store::{
-    get_review_session, refresh_review_session, start_codex_review_session,
-    start_manual_review_session,
+    get_review_session, get_review_session_shell, refresh_review_session,
+    start_codex_review_session, start_manual_review_session,
 };
 use crate::storage::session_summary_store::list_review_sessions;
 use crate::storage::session_turn_store::{get_review_session_turn, list_review_session_turns};
@@ -109,6 +110,39 @@ fn manual_review_session_round_trip() {
     let detail = get_review_session(&path, created.detail.id).expect("session should load");
     assert_eq!("manual", detail.detail.agent_source);
     assert_eq!(2, detail.detail.current_snapshot.changed_files.len());
+}
+
+#[test]
+fn review_session_shell_uses_lightweight_turns() {
+    let path = test_database_path("shell");
+    let status = repository_status(vec![change(
+        "src/app/App.tsx",
+        FileChangeStatus::Modified,
+        4,
+        1,
+    )]);
+    let created = start_codex_review_session(
+        &path,
+        codex_summary(&status.path),
+        vec![codex_turn("codex-session:turn:1")],
+        status,
+    )
+    .expect("fixture session should import");
+
+    let result = get_review_session_shell(&path, created.detail.id).expect("shell should load");
+    let shell = result.shell;
+
+    assert!(matches!(result.load_tier, ReviewSessionLoadTier::Shell));
+    assert_eq!("Codex duplicate", shell.title);
+    assert!(shell
+        .turns
+        .iter()
+        .any(|turn| turn.id == "codex-session:turn:1"));
+    assert!(shell.turns.iter().all(|turn| turn
+        .changed_files
+        .iter()
+        .all(|file| file.diff_snapshot.is_none())));
+    assert!(get_review_session_shell(&path, "missing-session".to_string()).is_err());
 }
 
 #[test]

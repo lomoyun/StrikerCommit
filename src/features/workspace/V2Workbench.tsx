@@ -1,9 +1,18 @@
-import { useEffect, useMemo, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { ResizableColumns } from "../../components/layout/ResizableColumns";
 import type { Language } from "../../lib/i18n/copy";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
-import type { AsyncStatus, AppError, FileChange, GitCommitNode } from "../../types/contracts";
+import type {
+  AsyncStatus,
+  AppError,
+  FileChange,
+  GitCommitNode,
+  ReviewSessionFileDiff,
+  ReviewSessionInsight,
+  ReviewSessionInsightScope,
+} from "../../types/contracts";
 import type { ReviewDecision } from "../../types/reviewSession";
+import type { SessionPreloadRequest } from "./useReviewSessions";
 import { FilesDrawer, Notice, TerminalPanel } from "./V2AuxiliaryPanels";
 import { ReviewWorkspace } from "./V2ReviewWorkspace";
 import { SideRail } from "./V2SideRail";
@@ -11,6 +20,7 @@ import { TopBar } from "./V2TopBar";
 import { WorkspaceChanges } from "./WorkspaceChanges";
 import { WorkspaceOverview } from "./WorkspaceOverview";
 import { WorkspaceSessionList } from "./WorkspaceSessionList";
+import { reviewSessionInsightScopeKey } from "./progressiveLoadingModel";
 import { usefulDroppedPaths } from "./projectDropModel";
 import type { ReviewDiffMode, ThemeMode, V2Data } from "./v2Model";
 import { selectedTurn } from "./workspaceSelectors";
@@ -18,7 +28,10 @@ import { selectedTurn } from "./workspaceSelectors";
 export type WorkspaceView = "overview" | "session" | "changes";
 
 export interface V2WorkbenchProps {
+  activityDetailError?: string | null;
+  activityDetailStatus?: AsyncStatus;
   activityError?: string | null;
+  activityStatus?: AsyncStatus;
   data: V2Data;
   language: Language;
   theme: ThemeMode;
@@ -34,6 +47,8 @@ export interface V2WorkbenchProps {
   onProjectDrop: (paths: string[]) => void;
   onProjectDropMessageDismiss: () => void;
   onProjectDropUnsupported: () => void;
+  onEnsureActivityLoaded: () => void;
+  onLoadActivity: (activityId: string) => void;
   onSelectActivity: (activityId: string) => void;
   onThemeChange: (theme: ThemeMode) => void;
   onPathChange: (path: string) => void;
@@ -41,12 +56,23 @@ export interface V2WorkbenchProps {
   onSelectFile: (change: FileChange) => void;
   onLoadGitBranchLog?: (branchName: string) => void;
   onLoadTurn?: (reviewSessionId: string, turnId: string) => void;
+  onLoadSessionFileDiff?: (reviewSessionId: string, filePath: string, turnId?: string) => void;
+  onLoadInsight?: (scope: ReviewSessionInsightScope) => void;
+  onPreloadSessionResources?: (request: SessionPreloadRequest) => void;
   onReviewDecisionChange?: (path: string, decision: ReviewDecision) => void;
   onGenerateSummary: () => void;
   onAnalyzeCleanup: () => void;
   onSuggestCommit: () => void;
   projectDropActive?: boolean;
   projectDropMessage?: string | null;
+  turnErrorById?: Record<string, AppError | null>;
+  turnStatusById?: Record<string, AsyncStatus>;
+  sessionFileDiffByKey?: Record<string, ReviewSessionFileDiff>;
+  sessionFileDiffErrorByKey?: Record<string, AppError | null>;
+  sessionFileDiffStatusByKey?: Record<string, AsyncStatus>;
+  insightByScopeKey?: Record<string, ReviewSessionInsight>;
+  insightErrorByScopeKey?: Record<string, AppError | null>;
+  insightStatusByScopeKey?: Record<string, AsyncStatus>;
 }
 
 export function V2Workbench(props: V2WorkbenchProps) {
@@ -59,9 +85,13 @@ export function V2Workbench(props: V2WorkbenchProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [reviewScopeLabel, setReviewScopeLabel] = useState("Session scope");
   const [reviewScopePaths, setReviewScopePaths] = useState<string[] | null>(null);
+  const [activeInsightScope, setActiveInsightScope] = useState<ReviewSessionInsightScope | null>(null);
   const [decisions, setDecisions] = useState<Record<string, ReviewDecision>>({});
+  const ensuredActivityId = useRef<string | null>(null);
   const data = useMemo(() => applyDecisions(props.data, decisions), [decisions, props.data]);
   const currentTurn = selectedTurn(data, selectedTurnId);
+  const onEnsureActivityLoaded = props.onEnsureActivityLoaded;
+  const onLoadInsight = props.onLoadInsight;
 
   useEffect(() => {
     window.localStorage.setItem("adw.workspaceView", activeView);
@@ -80,6 +110,26 @@ export function V2Workbench(props: V2WorkbenchProps) {
     setReviewScopePaths(currentTurn ? currentTurn.changedFiles.map((file) => file.path) : null);
   }, [currentTurn]);
 
+  useEffect(() => {
+    if (activeView !== "session" || !data.selectedActivityId) return;
+    const scope: ReviewSessionInsightScope = currentTurn
+      ? { kind: "turn", sessionId: data.reviewSession.id, turnId: currentTurn.id }
+      : { kind: "session", sessionId: data.reviewSession.id };
+    setActiveInsightScope(scope);
+    onLoadInsight?.(scope);
+  }, [activeView, currentTurn, data.reviewSession.id, data.selectedActivityId, onLoadInsight]);
+
+  useEffect(() => {
+    if (activeView !== "session" || !data.selectedActivityId) {
+      return;
+    }
+    if (ensuredActivityId.current === data.selectedActivityId) {
+      return;
+    }
+    ensuredActivityId.current = data.selectedActivityId;
+    onEnsureActivityLoaded();
+  }, [activeView, data.selectedActivityId, onEnsureActivityLoaded]);
+
   function changeDecision(path: string, decision: ReviewDecision) {
     setDecisions((current) => ({ ...current, [path]: decision }));
     if (decision === "stage_candidate") setNotice(props.text.danger.stage);
@@ -89,6 +139,38 @@ export function V2Workbench(props: V2WorkbenchProps) {
 
   function selectFile(change: FileChange) {
     props.onSelectFile(change);
+    if (activeView === "session") {
+      const scope: ReviewSessionInsightScope = {
+        kind: "file",
+        sessionId: data.reviewSession.id,
+        turnId: selectedTurnId === "all" ? undefined : selectedTurnId,
+        filePath: change.path,
+      };
+      setActiveInsightScope(scope);
+      onLoadInsight?.(scope);
+    }
+  }
+
+  function selectTurnInSession(turnId: string) {
+    setSelectedTurnId(turnId);
+    const turn = data.reviewSession.turns.find((item) => item.id === turnId);
+    const scope: ReviewSessionInsightScope = turn
+      ? { kind: "turn", sessionId: data.reviewSession.id, turnId: turn.id }
+      : { kind: "session", sessionId: data.reviewSession.id };
+    setActiveInsightScope(scope);
+    onLoadInsight?.(scope);
+  }
+
+  function selectActivityInSession(activityId: string) {
+    props.onSelectActivity(activityId);
+    ensuredActivityId.current = activityId;
+    props.onLoadActivity(activityId);
+  }
+
+  function retrySelectedActivity() {
+    if (!data.selectedActivityId) return;
+    ensuredActivityId.current = data.selectedActivityId;
+    props.onLoadActivity(data.selectedActivityId);
   }
 
   function handleBrowserDrag(event: DragEvent) {
@@ -137,7 +219,7 @@ export function V2Workbench(props: V2WorkbenchProps) {
             onNavigate={setActiveView}
             onSelectActivity={props.onSelectActivity}
             onSelectFile={selectFile}
-            onSelectTurn={setSelectedTurnId}
+            onSelectTurn={selectTurnInSession}
           />
         ) : null}
 
@@ -156,10 +238,11 @@ export function V2Workbench(props: V2WorkbenchProps) {
                     data={data}
                     text={props.text}
                     activityError={props.activityError}
+                    activityStatus={props.activityStatus}
                     onCaptureActivity={props.onCaptureActivity}
                     onImportCodexActivity={props.onImportCodexActivity}
                     onNewActivity={props.onNewActivity}
-                    onSelectActivity={props.onSelectActivity}
+                    onSelectActivity={selectActivityInSession}
                   />
                 ),
               },
@@ -171,19 +254,29 @@ export function V2Workbench(props: V2WorkbenchProps) {
                 children: (
                   <ReviewWorkspace
                     data={data}
+                    detailError={props.activityDetailError}
+                    detailStatus={props.activityDetailStatus}
                     diffMode={diffMode}
                     selectedTurnId={selectedTurnId}
                     text={props.text}
+                    turnErrorById={props.turnErrorById}
+                    turnStatusById={props.turnStatusById}
                     onDecisionChange={changeDecision}
                     onDiffModeChange={setDiffMode}
+                    onLoadFileDiff={props.onLoadSessionFileDiff}
                     onLoadTurn={props.onLoadTurn}
+                    onPreloadResources={props.onPreloadSessionResources}
                     onPreview={setNotice}
+                    onRetryLoad={retrySelectedActivity}
+                    sessionFileDiffByKey={props.sessionFileDiffByKey}
+                    sessionFileDiffErrorByKey={props.sessionFileDiffErrorByKey}
+                    sessionFileDiffStatusByKey={props.sessionFileDiffStatusByKey}
                     onScopeChange={(label, paths) => {
                       setReviewScopeLabel(label);
                       setReviewScopePaths(paths);
                     }}
                     onSelectFile={selectFile}
-                    onSelectTurn={setSelectedTurnId}
+                    onSelectTurn={selectTurnInSession}
                   />
                 ),
               },
@@ -196,6 +289,9 @@ export function V2Workbench(props: V2WorkbenchProps) {
                 children: (
                   <SideRail
                     data={data}
+                    insight={activeInsightScope ? props.insightByScopeKey?.[reviewSessionInsightScopeKey(activeInsightScope)] : undefined}
+                    insightError={activeInsightScope ? props.insightErrorByScopeKey?.[reviewSessionInsightScopeKey(activeInsightScope)]?.message : null}
+                    insightStatus={activeInsightScope ? props.insightStatusByScopeKey?.[reviewSessionInsightScopeKey(activeInsightScope)] : undefined}
                     scopeLabel={reviewScopeLabel}
                     scopePaths={reviewScopePaths}
                     text={props.text}

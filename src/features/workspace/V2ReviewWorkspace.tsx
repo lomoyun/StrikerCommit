@@ -1,26 +1,43 @@
-import { useEffect, useMemo } from "react";
-import { CheckSquare, Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { CheckSquare, Plus, RefreshCw } from "lucide-react";
 import { ResizableColumns } from "../../components/layout/ResizableColumns";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
-import type { FileChange, SessionTurn } from "../../types/contracts";
+import type { AppError, AsyncStatus, FileChange, FileDiff, ReviewSessionFileDiff, SessionTurn } from "../../types/contracts";
 import type { ReviewDecision, ReviewFile, ReviewFileGroup } from "../../types/reviewSession";
 import { ScopedDiffPane } from "./V2ScopedDiffPane";
 import { TurnScopePanel } from "./V2TurnScopePanel";
 import { filesForScope, reasonForTurnFile, TurnTimeline } from "./V2TurnTimeline";
+import { nextPreloadTurnId, reviewSessionFileDiffKey } from "./progressiveLoadingModel";
 import { fileStats, formatDuration, formatEpochTime, riskTone, sessionTone, shortCommit } from "./workspaceSelectors";
 import type { ReviewDiffMode, V2Data } from "./v2Model";
+import type { SessionPreloadRequest } from "./useReviewSessions";
+
+const selectedSessionFilePreferenceKey = "adw.session.selectedFilePath";
 
 interface ReviewWorkspaceProps {
   data: V2Data;
+  detailError?: string | null;
+  detailStatus?: AsyncStatus;
   diffMode: ReviewDiffMode;
   selectedTurnId: string;
+  sessionDiff?: FileDiff | null;
+  sessionDiffError?: string | null;
+  sessionDiffStatus?: AsyncStatus;
+  sessionFileDiffByKey?: Record<string, ReviewSessionFileDiff>;
+  sessionFileDiffErrorByKey?: Record<string, AppError | null>;
+  sessionFileDiffStatusByKey?: Record<string, AsyncStatus>;
   text: V2Copy;
+  turnErrorById?: Record<string, AppError | null>;
+  turnStatusById?: Record<string, AsyncStatus>;
   onDecisionChange: (path: string, decision: ReviewDecision) => void;
   onDiffModeChange: (mode: ReviewDiffMode) => void;
   onLoadTurn?: (reviewSessionId: string, turnId: string) => void;
+  onLoadFileDiff?: (reviewSessionId: string, filePath: string, turnId?: string) => void;
+  onPreloadResources?: (request: SessionPreloadRequest) => void;
   onPreview: (message: string) => void;
+  onRetryLoad?: () => void;
   onScopeChange?: (label: string, paths: string[] | null) => void;
   onSelectFile: (change: FileChange) => void;
   onSelectTurn: (turnId: string) => void;
@@ -33,11 +50,38 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
     [props.data.reviewSession.reviewFiles, props.data.reviewSession.turns, props.selectedTurnId],
   );
   const selectedTurn = props.data.reviewSession.turns.find((turn) => turn.id === props.selectedTurnId) ?? null;
+  const [selectedFilePath, setSelectedFilePath] = useState<string | null>(() => window.localStorage.getItem(selectedSessionFilePreferenceKey));
+  const activeFilePath = reviewFiles.some((file) => file.path === selectedFilePath) ? selectedFilePath : reviewFiles[0]?.path ?? null;
+  const activeDiffKey = activeFilePath ? reviewSessionFileDiffKey(props.data.reviewSession.id, activeFilePath, props.selectedTurnId === "all" ? undefined : props.selectedTurnId) : null;
+  const activeSessionDiff = activeDiffKey ? props.sessionFileDiffByKey?.[activeDiffKey]?.diff ?? props.sessionDiff : props.sessionDiff;
+  const activeSessionDiffStatus = activeDiffKey ? props.sessionFileDiffStatusByKey?.[activeDiffKey] ?? props.sessionDiffStatus : props.sessionDiffStatus;
+  const activeSessionDiffError = activeDiffKey ? props.sessionFileDiffErrorByKey?.[activeDiffKey]?.message ?? props.sessionDiffError : props.sessionDiffError;
+  const reviewSessionId = props.data.reviewSession.id;
+  const scopedTurnId = props.selectedTurnId === "all" ? undefined : props.selectedTurnId;
+  const nextTurnId = useMemo(
+    () => nextPreloadTurnId(props.data.reviewSession.turns, props.selectedTurnId),
+    [props.data.reviewSession.turns, props.selectedTurnId],
+  );
+  const onLoadFileDiff = props.onLoadFileDiff;
+  const onLoadTurn = props.onLoadTurn;
+  const onPreloadResources = props.onPreloadResources;
+  const selectedTurnStatus = selectedTurn ? props.turnStatusById?.[selectedTurn.id] : undefined;
+  const selectedTurnError = selectedTurn ? props.turnErrorById?.[selectedTurn.id]?.message : null;
   function selectTurn(turnId: string) {
     props.onSelectTurn(turnId);
     if (turnId !== "all") {
       props.onLoadTurn?.(props.data.reviewSession.id, turnId);
     }
+  }
+
+  function selectReviewFile(change: FileChange) {
+    setSelectedFilePath(change.path);
+    props.onSelectFile(change);
+    props.onLoadFileDiff?.(
+      reviewSessionId,
+      change.path,
+      scopedTurnId,
+    );
   }
 
   useEffect(() => {
@@ -46,6 +90,33 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
       selectedTurn ? selectedTurn.changedFiles.map((file) => file.path) : null,
     );
   }, [onScopeChange, selectedTurn]);
+
+  useEffect(() => {
+    if (!activeFilePath) return;
+    window.localStorage.setItem(selectedSessionFilePreferenceKey, activeFilePath);
+    onLoadFileDiff?.(
+      reviewSessionId,
+      activeFilePath,
+      scopedTurnId,
+    );
+  }, [activeFilePath, onLoadFileDiff, reviewSessionId, scopedTurnId]);
+
+  useEffect(() => {
+    if (!scopedTurnId) return;
+    onLoadTurn?.(reviewSessionId, scopedTurnId);
+  }, [onLoadTurn, reviewSessionId, scopedTurnId]);
+
+  useEffect(() => {
+    if (!activeFilePath) return;
+    onPreloadResources?.({
+      activeFilePaths: reviewFiles.map((file) => file.path),
+      nextTurnId,
+      reviewSessionId,
+      selectedFilePath: activeFilePath,
+      selectedTurnId: props.selectedTurnId,
+    });
+  }, [activeFilePath, nextTurnId, onPreloadResources, props.selectedTurnId, reviewFiles, reviewSessionId]);
+
   const stats = reviewFiles.reduce((sum, file) => ({
     additions: sum.additions + file.additions,
     deletions: sum.deletions + file.deletions,
@@ -53,7 +124,10 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
 
   return (
     <section className="grid h-full min-w-0 grid-rows-[auto_minmax(0,1fr)] bg-background">
-      <ReviewHeader data={props.data} text={props.text} />
+      <div>
+        <ReviewHeader data={props.data} text={props.text} />
+        <DetailLoadNotice error={props.detailError} status={props.detailStatus} onRetry={props.onRetryLoad} />
+      </div>
       <ResizableColumns
         panels={[
           {
@@ -66,6 +140,8 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
               <TurnTimeline
                 selectedTurnId={props.selectedTurnId}
                 text={props.text}
+                turnErrorById={props.turnErrorById}
+                turnStatusById={props.turnStatusById}
                 turns={props.data.reviewSession.turns}
                 onSelectTurn={selectTurn}
               />
@@ -84,9 +160,11 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
                 files={reviewFiles}
                 riskAssessment={props.data.reviewSession.riskAssessment}
                 selectedTurn={selectedTurn}
+                selectedTurnError={selectedTurnError}
+                selectedTurnStatus={selectedTurnStatus}
                 text={props.text}
                 onDecisionChange={props.onDecisionChange}
-                onSelectFile={props.onSelectFile}
+                onSelectFile={selectReviewFile}
               />
             ),
           },
@@ -103,9 +181,13 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
                   diffMode={props.diffMode}
                   files={reviewFiles}
                   selectedTurn={selectedTurn}
+                  selectedFilePath={activeFilePath}
+                  sessionDiff={activeSessionDiff}
+                  sessionDiffError={activeSessionDiffError}
+                  sessionDiffStatus={activeSessionDiffStatus}
                   text={props.text}
                   onPreview={props.onPreview}
-                  onSelectFile={props.onSelectFile}
+                  onSelectFile={selectReviewFile}
                 />
               </div>
             ),
@@ -114,6 +196,35 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
         storageKey="adw.session.reviewColumns"
       />
     </section>
+  );
+}
+
+function DetailLoadNotice({ error, status, onRetry }: { error?: string | null; status?: AsyncStatus; onRetry?: () => void }) {
+  if (status !== "loading" && !error) return null;
+  const tone = error ? "border-danger/30 bg-danger/10 text-danger" : "border-accent/30 bg-accent/10 text-accent";
+  return (
+    <div className={cn("border-b px-4 py-2 text-xs", tone)}>
+      <div className="flex items-center justify-between gap-3">
+        <span>{error ?? "Loading selected Session shell..."}</span>
+        {error && onRetry ? (
+          <button className="inline-flex h-7 items-center gap-1 rounded-md border border-current/30 px-2 text-xs" onClick={onRetry} type="button">
+            <RefreshCw className="h-3.5 w-3.5" />
+            Retry
+          </button>
+        ) : null}
+      </div>
+      {status === "loading" ? <ShellLoadingSkeleton /> : null}
+    </div>
+  );
+}
+
+function ShellLoadingSkeleton() {
+  return (
+    <div className="mt-2 grid grid-cols-3 gap-2">
+      <span className="h-1.5 animate-pulse rounded bg-current/20" />
+      <span className="h-1.5 animate-pulse rounded bg-current/20" />
+      <span className="h-1.5 animate-pulse rounded bg-current/20" />
+    </div>
   );
 }
 
@@ -188,6 +299,8 @@ function FileGroups({
   files,
   riskAssessment,
   selectedTurn,
+  selectedTurnError,
+  selectedTurnStatus,
   text,
   onDecisionChange,
   onSelectFile,
@@ -197,6 +310,8 @@ function FileGroups({
   files: ReviewFile[];
   riskAssessment: V2Data["reviewSession"]["riskAssessment"];
   selectedTurn: SessionTurn | null;
+  selectedTurnError?: string | null;
+  selectedTurnStatus?: AsyncStatus;
   text: V2Copy;
   onDecisionChange: (path: string, decision: ReviewDecision) => void;
   onSelectFile: (change: FileChange) => void;
@@ -211,6 +326,8 @@ function FileGroups({
         riskAssessment={riskAssessment}
         text={text}
         turn={selectedTurn}
+        turnError={selectedTurnError}
+        turnStatus={selectedTurnStatus}
       />
       {!files.length ? (
         <p className="mb-4 rounded border border-border bg-background px-3 py-2 text-xs text-muted-foreground">

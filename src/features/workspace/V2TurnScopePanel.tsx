@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
-import type { CleanupSuggestion, SessionTurn } from "../../types/contracts";
+import type { AsyncStatus, CleanupSuggestion, SessionTurn } from "../../types/contracts";
 import type { CommitPlan, ReviewFile, RiskAssessment } from "../../types/reviewSession";
 import { buildTurnScopeSummary } from "./turnScopeModel";
 import { turnStatusClass } from "./V2TurnTimeline";
@@ -12,6 +12,8 @@ interface TurnScopePanelProps {
   riskAssessment: RiskAssessment;
   text: V2Copy;
   turn: SessionTurn | null;
+  turnError?: string | null;
+  turnStatus?: AsyncStatus;
 }
 
 export function TurnScopePanel(props: TurnScopePanelProps) {
@@ -37,6 +39,7 @@ export function TurnScopePanel(props: TurnScopePanelProps) {
       <ScopeStats summary={summary} text={props.text} />
       {props.turn ? (
         <>
+          <TurnLoadState error={props.turnError} status={props.turnStatus} />
           <Conversation text={props.text} turn={props.turn} />
           <CommandList text={props.text} turn={props.turn} />
           <RiskList reasons={summary.riskReasons} text={props.text} />
@@ -54,6 +57,24 @@ export function TurnScopePanel(props: TurnScopePanelProps) {
         {expanded ? props.text.review.scope.hideDetails : props.text.review.scope.showDetails}
       </button>
       {expanded ? <TurnDetails files={props.files} text={props.text} turn={props.turn} /> : null}
+    </div>
+  );
+}
+
+function TurnLoadState({ error, status }: { error?: string | null; status?: AsyncStatus }) {
+  if (status !== "loading" && !error) return null;
+  if (error) {
+    return (
+      <div className="rounded border border-danger/30 bg-danger/10 px-2 py-1 text-[11px] text-danger">
+        {error}
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-1 rounded border border-accent/30 bg-accent/10 px-2 py-2">
+      <div className="text-[11px] text-accent">Loading Turn detail...</div>
+      <div className="h-1.5 animate-pulse rounded bg-accent/20" />
+      <div className="h-1.5 w-2/3 animate-pulse rounded bg-accent/20" />
     </div>
   );
 }

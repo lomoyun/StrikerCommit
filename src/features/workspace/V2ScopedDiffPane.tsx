@@ -4,7 +4,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
-import type { FileChange, SessionTurn } from "../../types/contracts";
+import type { AsyncStatus, FileChange, FileDiff, SessionTurn } from "../../types/contracts";
 import type { ReviewFile } from "../../types/reviewSession";
 import { buildSideBySideRows, lineBg, lineColor } from "./diffPresentation";
 import { diffForScope, diffSnapshotSource, diffSnapshotWarning } from "./scopedDiffModel";
@@ -15,16 +15,20 @@ interface ScopedDiffPaneProps {
   data: V2Data;
   diffMode: ReviewDiffMode;
   files: ReviewFile[];
+  selectedFilePath?: string | null;
   selectedTurn: SessionTurn | null;
+  sessionDiff?: FileDiff | null;
+  sessionDiffError?: string | null;
+  sessionDiffStatus?: AsyncStatus;
   text: V2Copy;
   onPreview: (message: string) => void;
   onSelectFile: (change: FileChange) => void;
 }
 
 export function ScopedDiffPane(props: ScopedDiffPaneProps) {
-  const selectedDiff = diffForScope(props.data.selectedDiff, props.files, props.selectedTurn);
+  const selectedDiff = props.sessionDiff ?? diffForScope(props.data.selectedDiff, props.files, props.selectedTurn, props.selectedFilePath);
   const lines = selectedDiff?.hunks.flatMap((hunk) => [hunk.header, ...hunk.lines]) ?? [props.text.review.noDiff];
-  const selectedFile = props.files.find((file) => file.path === selectedDiff?.path) ?? props.files[0];
+  const selectedFile = props.files.find((file) => file.path === (props.selectedFilePath ?? selectedDiff?.path)) ?? props.files[0];
   const source = diffSnapshotSource(props.selectedTurn, selectedFile?.path);
   const warning = diffSnapshotWarning(props.selectedTurn, selectedFile?.path);
   const diffText = selectedDiff?.hunks.flatMap((hunk) => [hunk.header, ...hunk.lines]).join("\n") ?? "";
@@ -39,8 +43,14 @@ export function ScopedDiffPane(props: ScopedDiffPaneProps) {
         text={props.text}
         onPreview={props.onPreview}
       />
-      <ScopedFileStrip files={props.files} selectedPath={selectedDiff?.path} onSelectFile={props.onSelectFile} />
+      <ScopedFileStrip files={props.files} selectedPath={selectedFile?.path} onSelectFile={props.onSelectFile} />
       <div className="workspace-scrollbar relative min-h-0 overflow-auto p-3 font-mono">
+        {props.sessionDiffStatus === "loading" ? <DiffLoadingState /> : null}
+        {props.sessionDiffError ? (
+          <div className="mb-2 rounded-md border border-danger/30 bg-danger/10 px-2 py-1 text-[11px] text-danger">
+            {props.sessionDiffError}
+          </div>
+        ) : null}
         {warning ? (
           <div className="mb-2 rounded-md border border-warning/30 bg-warning/10 px-2 py-1 text-[11px] text-warning">
             {warning}
@@ -53,12 +63,24 @@ export function ScopedDiffPane(props: ScopedDiffPaneProps) {
         ) : null}
         {!props.files.length ? (
           <EmptyState title={props.text.workspace.state.noDiff} />
+        ) : props.sessionDiffStatus === "loading" && !selectedDiff ? (
+          <EmptyState title="Loading diff..." />
         ) : props.diffMode === "sideBySide" ? (
           <SideBySideDiff lines={lines} text={props.text} />
         ) : (
           <UnifiedDiff lines={lines} />
         )}
       </div>
+    </div>
+  );
+}
+
+function DiffLoadingState() {
+  return (
+    <div className="mb-2 space-y-1 rounded-md border border-accent/30 bg-accent/10 px-2 py-2 text-[11px] text-accent">
+      <div>Loading selected file diff...</div>
+      <div className="h-1.5 animate-pulse rounded bg-accent/20" />
+      <div className="h-1.5 w-3/4 animate-pulse rounded bg-accent/20" />
     </div>
   );
 }

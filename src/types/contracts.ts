@@ -235,6 +235,9 @@ export interface ReviewSessionSummary {
   updatedAt: string;
 }
 
+export type ReviewSessionLoadTier = "fast" | "shell" | "deep";
+export type ReviewSessionInsightScopeKind = "session" | "turn" | "file" | "workingTree";
+
 export interface GitSnapshotRecord {
   id: string;
   repositoryPath: string;
@@ -314,6 +317,18 @@ export interface TurnAnalysisSnapshot {
   warnings: string[];
 }
 
+export interface SessionTurnShell {
+  id: string;
+  sessionId: string;
+  index: number;
+  userMessageSummary: string;
+  assistantMessageSummary: string;
+  startedAt: string;
+  endedAt?: string;
+  changedFiles: TurnFileChange[];
+  status: "planned" | "edited" | "tested" | "failed" | "completed";
+}
+
 export interface ReviewSessionDetails {
   id: string;
   status: string;
@@ -334,6 +349,64 @@ export interface ReviewSessionDetails {
   currentSnapshot: GitSnapshotRecord;
   reviewFiles: ReviewFileDecisionRecord[];
   turns: SessionTurn[];
+}
+
+export interface ReviewSessionShell {
+  id: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  agentSessionId: string;
+  title: string;
+  agentName: string;
+  agentSource: string;
+  repositoryPath: string;
+  branchAtStart: string;
+  baseCommit: string;
+  agentStatus: string;
+  startedAt: string;
+  endedAt?: string;
+  beforeSnapshot: GitSnapshotRecord;
+  currentSnapshot: GitSnapshotRecord;
+  reviewFiles: ReviewFileDecisionRecord[];
+  turns: SessionTurnShell[];
+}
+
+export interface ReviewSessionTurnDetail {
+  sessionId: string;
+  turn: SessionTurn;
+}
+
+export interface ReviewSessionFileDiff {
+  sessionId: string;
+  turnId?: string;
+  path: string;
+  diff: FileDiff;
+}
+
+export interface ReviewSessionInsightScope {
+  kind: ReviewSessionInsightScopeKind;
+  sessionId?: string;
+  turnId?: string;
+  filePath?: string;
+}
+
+export interface ReviewSessionInsight {
+  scope: ReviewSessionInsightScope;
+  summary: string;
+  keyChanges: string[];
+  impactAreas: string[];
+  riskLevel: "low" | "medium" | "high" | "critical";
+  risks: string[];
+  suggestedVerification: string[];
+  commitMessage?: string;
+  prompt?: string;
+  warnings: string[];
+}
+
+export interface ReviewSessionShellResult {
+  loadTier: ReviewSessionLoadTier;
+  shell: ReviewSessionShell;
 }
 
 export interface ManualReviewSessionResult {

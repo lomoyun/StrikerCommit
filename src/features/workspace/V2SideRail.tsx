@@ -1,9 +1,13 @@
 import type { V2Copy } from "../../lib/i18n/v2Copy";
+import type { AsyncStatus, ReviewSessionInsight } from "../../types/contracts";
 import { InsightRail } from "./V2InsightRail";
 import type { V2Data } from "./v2Model";
 
 interface SideRailProps {
   data: V2Data;
+  insight?: ReviewSessionInsight;
+  insightError?: string | null;
+  insightStatus?: AsyncStatus;
   scopeLabel: string;
   scopePaths: string[] | null;
   text: V2Copy;
@@ -18,6 +22,9 @@ export function SideRail(props: SideRailProps) {
     <aside className="min-w-0 overflow-hidden border-l border-border bg-panel">
       <InsightRail
         data={props.data}
+        insight={props.insight}
+        insightError={props.insightError}
+        insightStatus={props.insightStatus}
         scopeLabel={props.scopeLabel}
         scopePaths={props.scopePaths}
         text={props.text}
