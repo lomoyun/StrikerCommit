@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verify background preload does not harm interaction responsiveness."}
+{"file": ".trellis/spec/frontend/hook-guidelines.md", "reason": "Verify request dedupe and priority behavior."}

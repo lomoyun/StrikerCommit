@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Backend ownership and command boundary rules."}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "IPC-safe error taxonomy for missing sessions and failed deep loads."}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Performance and test expectations for backend commands."}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "Tauri IPC contract alignment."}

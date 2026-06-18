@@ -3,7 +3,7 @@
   "name": "06-12-git-visualization-mvp",
   "title": "Git Visualization MVP",
   "description": "Implement read-only Git Board visualization combining IDEA-style changelist clarity with GitButler-style virtual lanes.",
-  "status": "in_progress",
+  "status": "completed",
   "dev_type": null,
   "scope": null,
   "package": null,
@@ -11,7 +11,7 @@
   "creator": "lomoyun",
   "assignee": "lomoyun",
   "createdAt": "2026-06-12",
-  "completedAt": null,
+  "completedAt": "2026-06-18",
   "branch": null,
   "base_branch": "feat-mdm-supplement-query",
   "worktree_path": null,
@@ -25,10 +25,11 @@
     "06-17-overview-session-turn-flow",
     "06-17-overview-file-tree-mini-diff",
     "06-17-overview-relationship-overview",
-    "06-17-overview-visual-system-icons"
+    "06-17-overview-visual-system-icons",
+    "06-18-session-progressive-loading-architecture"
   ],
   "parent": null,
   "relatedFiles": [],
-  "notes": "",
+  "notes": "Completed 2026-06-18. All 8 child tasks are completed, including Overview visual alignment and Session progressive loading architecture. Final verification: npm run lint, npm run build, npm run test:review-session, npm run test:session-perf, npm run smoke:session, cargo check, cargo test session_store_tests. Smoke uses ADW_PREVIEW_PORT=1421 and Chrome CDP on 9223, then confirms ports 1420/1421/9223 are closed.",
   "meta": {}
 }

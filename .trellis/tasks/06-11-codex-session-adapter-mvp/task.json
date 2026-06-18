@@ -3,7 +3,7 @@
   "name": "codex-session-adapter-mvp",
   "title": "Codex Session Adapter MVP",
   "description": "",
-  "status": "in_progress",
+  "status": "completed",
   "dev_type": null,
   "scope": null,
   "package": null,
@@ -11,7 +11,7 @@
   "creator": "lomoyun",
   "assignee": "lomoyun",
   "createdAt": "2026-06-11",
-  "completedAt": null,
+  "completedAt": "2026-06-18",
   "branch": null,
   "base_branch": "feat-mdm-supplement-query",
   "worktree_path": null,
@@ -21,6 +21,6 @@
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "",
+  "notes": "Completed 2026-06-18. Codex session adapter is implemented with read-only .codex/sessions scanning, repository path matching by cwd/workspace_roots, Tauri commands list_codex_sessions and import_latest_codex_session, Review Activity import via existing snapshot/session storage, frontend Codex import entry, and docs/codex-session-adapter.md. Verification: cargo test codex passed 5 tests, npm run lint passed, npm run build passed. Related storage tests also cover codex source and duplicate turn ids scoped by review session.",
   "meta": {}
 }

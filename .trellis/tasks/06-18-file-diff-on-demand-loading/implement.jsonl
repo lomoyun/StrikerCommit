@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/frontend/hook-guidelines.md", "reason": "On-demand diff loading and typed wrapper rules."}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "Selected file and diff cache ownership."}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Diff Viewer loading, empty, binary, and error state requirements."}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "File diff IPC contract alignment."}

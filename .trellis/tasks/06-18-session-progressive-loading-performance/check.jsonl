@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verify UI remains usable with large Session data."}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Verify command performance and test coverage."}

@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verify refresh and rapid selection keep layout and data stable."}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "Verify persistence excludes large backend results."}

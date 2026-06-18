@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verify timeline remains responsive under Turn detail loading failures."}
+{"file": ".trellis/spec/frontend/hook-guidelines.md", "reason": "Verify outdated Turn detail responses cannot overwrite current UI."}

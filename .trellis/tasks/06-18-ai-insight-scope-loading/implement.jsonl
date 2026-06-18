@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "Scope state and cache ownership for insight data."}
+{"file": ".trellis/spec/frontend/hook-guidelines.md", "reason": "AI/degraded async state and typed wrapper rules."}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "AI Insight panel component structure."}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "AI fallback and IPC contract behavior."}

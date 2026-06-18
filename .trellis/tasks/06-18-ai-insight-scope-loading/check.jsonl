@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verify AI panel loading/error/degraded states are scoped."}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "Verify AI fallback semantics are preserved."}

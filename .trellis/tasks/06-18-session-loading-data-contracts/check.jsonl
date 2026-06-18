@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/shared/contracts.md", "reason": "Verify new shell/deep contracts remain IPC-safe."}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "Verify TypeScript shapes and async state distinctions."}

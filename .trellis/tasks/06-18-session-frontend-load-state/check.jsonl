@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verify independent loading/error states keep panels usable."}
+{"file": ".trellis/spec/frontend/hook-guidelines.md", "reason": "Verify hooks preserve stale data and ignore outdated requests."}

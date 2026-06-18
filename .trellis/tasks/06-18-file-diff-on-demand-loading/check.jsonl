@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verify Diff Viewer handles async, empty, binary, and error states."}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "Verify diff payload contract remains stable."}
