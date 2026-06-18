@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { assessRisk, buildCommitPlan, buildReviewFile, buildReviewSession } from "../.tmp/review-session-test/src/features/workspace/reviewSessionModel.js";
 import { usefulDroppedPaths } from "../.tmp/review-session-test/src/features/workspace/projectDropModel.js";
+import { nextPreloadTurnId, reviewSessionFileDiffKey, reviewSessionInsightScopeKey, reviewSessionTurnKey } from "../.tmp/review-session-test/src/features/workspace/progressiveLoadingModel.js";
 import { diffForScope, diffSnapshotWarning } from "../.tmp/review-session-test/src/features/workspace/scopedDiffModel.js";
 import { buildTurnScopeSummary, pathsForTurn, scopedCleanup, scopedCommitCounts, scopedRisk } from "../.tmp/review-session-test/src/features/workspace/turnScopeModel.js";
 import { buildLiveV2Data } from "../.tmp/review-session-test/src/features/workspace/v2Model.js";
@@ -141,6 +142,30 @@ run("keeps only useful absolute project drop paths", () => {
     "/Users/dev/project",
     "\\\\server\\share\\project",
   ]);
+});
+
+run("builds stable progressive loading cache keys", () => {
+  assert.equal(reviewSessionTurnKey("session-1", "turn-1"), "session-1:turn-1");
+  assert.equal(reviewSessionFileDiffKey("session-1", "src/app.ts"), "session-1:session:src/app.ts");
+  assert.equal(reviewSessionFileDiffKey("session-1", "src/app.ts", "turn-1"), "session-1:turn-1:src/app.ts");
+  assert.equal(
+    reviewSessionInsightScopeKey({ kind: "file", sessionId: "session-1", turnId: "turn-1", filePath: "src/app.ts" }),
+    "file:session-1:turn-1:src/app.ts",
+  );
+  assert.equal(reviewSessionInsightScopeKey({ kind: "workingTree" }), "workingTree:working-tree:all-turns:all-files");
+});
+
+run("selects the next preload turn without treating the synthetic all scope as a turn", () => {
+  const turns = [
+    sessionTurn("all", []),
+    sessionTurn("turn-1", []),
+    sessionTurn("turn-2", []),
+  ];
+
+  assert.equal(nextPreloadTurnId(turns, "all"), "turn-1");
+  assert.equal(nextPreloadTurnId(turns, "turn-1"), "turn-2");
+  assert.equal(nextPreloadTurnId(turns, "turn-2"), undefined);
+  assert.equal(nextPreloadTurnId(turns, "missing"), "turn-1");
 });
 
 function input(changes, cleanup = []) {

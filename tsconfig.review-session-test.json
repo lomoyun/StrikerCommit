@@ -12,6 +12,7 @@
   "include": [
     "src/features/workspace/reviewSessionModel.ts",
     "src/features/workspace/projectDropModel.ts",
+    "src/features/workspace/progressiveLoadingModel.ts",
     "src/features/workspace/scopedDiffModel.ts",
     "src/features/workspace/turnScopeModel.ts",
     "src/features/workspace/persistedActivityModel.ts",

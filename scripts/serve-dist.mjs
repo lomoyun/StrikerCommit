@@ -4,7 +4,7 @@ import { extname, join, normalize, resolve } from "node:path";
 
 const root = resolve(process.cwd(), "dist");
 const host = "127.0.0.1";
-const port = 1420;
+const port = readPort();
 
 const contentTypes = {
   ".css": "text/css; charset=utf-8",
@@ -47,3 +47,14 @@ const server = createServer((request, response) => {
 server.listen(port, host, () => {
   console.log(`ADW preview server running at http://${host}:${port}/`);
 });
+
+function readPort() {
+  const raw = process.env.ADW_PREVIEW_PORT ?? "1420";
+  const parsed = Number(raw);
+  if (Number.isInteger(parsed) && parsed > 0 && parsed < 65536) {
+    return parsed;
+  }
+
+  console.warn(`Invalid ADW_PREVIEW_PORT "${raw}", falling back to 1420`);
+  return 1420;
+}
