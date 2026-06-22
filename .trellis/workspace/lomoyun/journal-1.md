@@ -241,3 +241,38 @@ Implemented the manual Activity user flow with Start Activity, Capture Snapshot,
 ### Next Steps
 
 - None - task complete
+
+
+## Session 8: Session Progressive Loading V2
+
+**Date**: 2026-06-22
+**Task**: Session Progressive Loading V2
+**Branch**: `lomoyun`
+
+### Summary
+
+顺序实现 Session Progressive Loading V2：点击优先加载 Diff 和 Turn 详情，后台预加载延迟且可废弃，增加文件筛选和缓存控制，补齐 skipped snapshot、空态、错误与 retry UI，并完成 Trellis 任务归档。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `83989f6` | (see git log) |
+| `9fbef08` | (see git log) |
+| `3fcc603` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
