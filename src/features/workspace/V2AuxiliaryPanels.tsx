@@ -16,7 +16,7 @@ export function TerminalPanel({
   onToggle: () => void;
 }) {
   return (
-    <section className={cn("border-t border-border bg-panel", open ? "h-32" : "h-9")}>
+    <section className={cn("min-h-0 border-t border-border bg-panel", open ? "h-32" : "h-9")}>
       <div className="flex h-9 items-center justify-between px-3 text-xs">
         <button className="flex items-center gap-2 text-left font-medium" onClick={onToggle} type="button">
           <PanelBottom className="h-3.5 w-3.5" />
@@ -33,7 +33,7 @@ export function TerminalPanel({
         </div>
       </div>
       {open ? (
-        <div className="h-[calc(100%-2.25rem)] overflow-auto border-t border-border p-3 font-mono text-[11px] leading-4 text-muted-foreground">
+        <div className="workspace-scrollbar h-[calc(100%-2.25rem)] overflow-auto border-t border-border p-3 font-mono text-[11px] leading-4 text-muted-foreground">
           <div>(venv) ADW $ {data.review.commands[0] ?? "git status"}</div>
           <div>===================== test session starts =====================</div>
           <div>collected {Math.max(data.repositoryStatus.changes.length, 1)} items</div>
@@ -47,14 +47,14 @@ export function TerminalPanel({
 
 export function FilesDrawer({ data, text, onClose }: { data: V2Data; text: V2Copy; onClose: () => void }) {
   return (
-    <div className="fixed inset-y-0 right-0 z-20 w-96 border-l border-border bg-panel shadow-2xl">
+    <div className="fixed inset-y-0 right-0 z-20 grid w-96 grid-rows-[48px_minmax(0,1fr)] border-l border-border bg-panel shadow-2xl">
       <div className="flex h-12 items-center justify-between border-b border-border px-3">
         <h2 className="text-sm font-semibold">{text.drawer.title}</h2>
         <Button onClick={onClose} size="sm" variant="ghost">
           {text.drawer.close}
         </Button>
       </div>
-      <div className="space-y-1 overflow-auto p-3">
+      <div className="workspace-scrollbar min-h-0 space-y-1 overflow-auto p-3">
         {data.repositoryStatus.changes.map((file) => (
           <div className="rounded-md border border-border bg-background p-2 font-mono text-xs" key={file.path}>
             {file.path}

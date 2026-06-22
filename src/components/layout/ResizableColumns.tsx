@@ -17,7 +17,7 @@ interface ResizableColumnsProps {
   storageKey: string;
 }
 
-const handleWidth = 8;
+const handleWidth = 10;
 
 export function ResizableColumns({ className, panels, storageKey }: ResizableColumnsProps) {
   const containerRef = useRef(null);
@@ -104,7 +104,7 @@ function FragmentWithHandle({
       {showHandle ? (
         <button
           aria-label={`Resize ${panel.label}`}
-          className="group grid h-full w-2 cursor-col-resize place-items-center border-x border-transparent bg-background hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="group grid h-full w-2.5 cursor-col-resize place-items-center border-x border-transparent bg-background hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           onPointerDown={(event) => onStartDrag(index, event)}
           onPointerMove={onDrag}
           onPointerUp={onStopDrag}
@@ -144,6 +144,11 @@ function resizePair(widths: number[], panels: ResizableColumnPanel[], index: num
 }
 
 function fitWidths(widths: number[], panels: ResizableColumnPanel[], available: number) {
+  const minTotal = sum(panels.map((panel) => panel.minSize));
+  if (available > 0 && available < minTotal) {
+    return panels.map((panel) => Math.max(Math.floor((panel.minSize / minTotal) * available), 80));
+  }
+
   let next = widths.map((width, index) => clamp(width, panels[index].minSize, panels[index].maxSize));
   let diff = available - sum(next);
   for (let pass = 0; Math.abs(diff) > 0.5 && pass < panels.length * 2; pass += 1) {

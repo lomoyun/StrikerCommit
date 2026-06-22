@@ -20,7 +20,7 @@ interface SideRailProps {
 
 export function SideRail(props: SideRailProps) {
   return (
-    <aside className="min-w-0 overflow-hidden border-l border-border bg-panel">
+    <aside className="h-full min-h-0 min-w-0 overflow-hidden border-l border-border bg-panel">
       <InsightRail
         data={props.data}
         insight={props.insight}

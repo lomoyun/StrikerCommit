@@ -358,6 +358,7 @@ function FileImpactPanel({
 }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | FileChangeStatus>("all");
+  const [collapsedDirectories, setCollapsedDirectories] = useState<Set<string>>(() => readCollapsedDirectories());
   const visibleFiles = files.filter((file) => {
     const normalized = query.trim().toLowerCase();
     const matchesQuery = !normalized || file.path.toLowerCase().includes(normalized);
@@ -366,9 +367,18 @@ function FileImpactPanel({
   });
   const fileTree = useMemo(() => buildFileTree(visibleFiles), [visibleFiles]);
   const diffLines = data.selectedDiff?.hunks.flatMap((hunk) => [hunk.header, ...hunk.lines]).slice(0, 12) ?? [];
+  const toggleDirectory = (path: string) => {
+    setCollapsedDirectories((current) => {
+      const next = new Set(current);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      window.localStorage.setItem("adw.overview.collapsedFileDirs", JSON.stringify([...next]));
+      return next;
+    });
+  };
 
   return (
-    <aside className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_244px] rounded-xl border border-border bg-panel shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <aside className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_244px] overflow-hidden rounded-xl border border-border bg-panel shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
       <div className="border-b border-border p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div>
@@ -404,7 +414,16 @@ function FileImpactPanel({
             <FileTreeFile data={data} file={file} key={file.path} selectedPath={data.selectedDiff?.path} text={text} onSelectFile={onSelectFile} />
           ))}
           {fileTree.children.map((directory) => (
-            <FileTreeDirectory data={data} directory={directory} key={directory.path} selectedPath={data.selectedDiff?.path} text={text} onSelectFile={onSelectFile} />
+            <FileTreeDirectory
+              collapsedDirectories={collapsedDirectories}
+              data={data}
+              directory={directory}
+              key={directory.path}
+              selectedPath={data.selectedDiff?.path}
+              text={text}
+              onSelectFile={onSelectFile}
+              onToggleDirectory={toggleDirectory}
+            />
           ))}
         </div>
       </div>
@@ -427,6 +446,18 @@ function FileImpactPanel({
       </div>
     </aside>
   );
+}
+
+function readCollapsedDirectories() {
+  try {
+    const value = JSON.parse(window.localStorage.getItem("adw.overview.collapsedFileDirs") ?? "[]");
+    if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
+      return new Set<string>(value);
+    }
+  } catch {
+    // Ignore invalid local UI preference values.
+  }
+  return new Set<string>();
 }
 
 interface FileTreeDirectoryNode {
@@ -468,37 +499,60 @@ function sortDirectory(directory: FileTreeDirectoryNode) {
 }
 
 function FileTreeDirectory({
+  collapsedDirectories,
   data,
   depth = 0,
   directory,
   selectedPath,
   text,
   onSelectFile,
+  onToggleDirectory,
 }: {
+  collapsedDirectories: Set<string>;
   data: V2Data;
   depth?: number;
   directory: FileTreeDirectoryNode;
   selectedPath?: string;
   text: V2Copy;
   onSelectFile: (change: FileChange) => void;
+  onToggleDirectory: (path: string) => void;
 }) {
   const fileCount = countDirectoryFiles(directory);
+  const collapsed = collapsedDirectories.has(directory.path);
   return (
     <div>
-      <div className="flex h-7 items-center gap-2 rounded-md px-1 text-xs font-semibold text-foreground" style={{ paddingLeft: `${depth * 12 + 4}px` }}>
-        <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+      <button
+        aria-expanded={!collapsed}
+        className="flex h-7 w-full items-center gap-2 rounded-md px-1 text-left text-xs font-semibold text-foreground hover:bg-muted"
+        onClick={() => onToggleDirectory(directory.path)}
+        style={{ paddingLeft: `${depth * 12 + 4}px` }}
+        type="button"
+      >
+        <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", collapsed ? "-rotate-90" : "")} />
         <Folder className="h-4 w-4 text-accent" />
         <span className="truncate">{directory.name}</span>
         <span className="text-muted-foreground">{fileCount}</span>
-      </div>
-      <div className="space-y-1">
-        {directory.files.map((file) => (
-          <FileTreeFile data={data} depth={depth + 1} file={file} key={file.path} selectedPath={selectedPath} text={text} onSelectFile={onSelectFile} />
-        ))}
-        {directory.children.map((child) => (
-          <FileTreeDirectory data={data} depth={depth + 1} directory={child} key={child.path} selectedPath={selectedPath} text={text} onSelectFile={onSelectFile} />
-        ))}
-      </div>
+      </button>
+      {!collapsed ? (
+        <div className="space-y-1">
+          {directory.files.map((file) => (
+            <FileTreeFile data={data} depth={depth + 1} file={file} key={file.path} selectedPath={selectedPath} text={text} onSelectFile={onSelectFile} />
+          ))}
+          {directory.children.map((child) => (
+            <FileTreeDirectory
+              collapsedDirectories={collapsedDirectories}
+              data={data}
+              depth={depth + 1}
+              directory={child}
+              key={child.path}
+              selectedPath={selectedPath}
+              text={text}
+              onSelectFile={onSelectFile}
+              onToggleDirectory={onToggleDirectory}
+            />
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -626,7 +680,7 @@ function RelationshipOverview({ data, text, onNavigate }: { data: V2Data; text: 
   ];
 
   return (
-    <div className="rounded-xl border border-border bg-panel p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <div className="workspace-scrollbar h-full min-h-0 overflow-auto rounded-xl border border-border bg-panel p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
       <div className="mb-3 flex items-center gap-2">
         <ShieldAlert className="h-4 w-4 text-accent" />
         <h2 className="text-base font-semibold">{text.workspace.overview.relationship}</h2>

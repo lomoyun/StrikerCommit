@@ -43,7 +43,7 @@ export function TurnTimeline({
   }, [filter, query, turns]);
 
   return (
-    <aside className="grid min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] border-r border-border bg-panel">
+    <aside className="grid h-full min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden border-r border-border bg-panel">
       <div className="border-b border-border p-3">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{text.workspace.timeline.title}</h2>

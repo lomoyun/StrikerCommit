@@ -46,7 +46,7 @@ export function WorkspaceChanges(props: WorkspaceChangesProps) {
         onQueryChange={setQuery}
         onSelectFile={props.onSelectFile}
       />
-      <div className="grid min-h-0 grid-rows-[38px_minmax(0,1fr)] border-r border-border">
+      <div className="grid h-full min-h-0 grid-rows-[38px_minmax(0,1fr)] overflow-hidden border-r border-border">
         <ChangesToolbar diffMode={props.diffMode} fileCount={visibleFiles.length} stats={fileStats(visibleFiles)} text={props.text} onDiffModeChange={props.onDiffModeChange} />
         <ScopedDiffPane
           data={props.data}
@@ -85,7 +85,7 @@ function ChangeFileTree({
   ];
 
   return (
-    <aside className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] border-r border-border bg-panel">
+    <aside className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden border-r border-border bg-panel">
       <div className="border-b border-border p-3">
         <h2 className="mb-3 text-base font-semibold">{text.workspace.changes.title}</h2>
         <div className="flex h-8 items-center gap-2 rounded-md border border-border bg-background px-2 text-xs text-muted-foreground">
@@ -165,7 +165,7 @@ function CommitPanel({ data, text, onPreview }: { data: V2Data; text: V2Copy; on
   const plan = data.reviewSession.commitPlan;
   const stats = fileStats(data.reviewSession.reviewFiles);
   return (
-    <aside className="workspace-scrollbar min-h-0 overflow-auto bg-panel p-4 text-xs">
+    <aside className="workspace-scrollbar h-full min-h-0 overflow-auto bg-panel p-4 text-xs">
       <div className="mb-4 flex items-center gap-2">
         <GitCommitHorizontal className="h-4 w-4 text-accent" />
         <h2 className="text-base font-semibold">{text.workspace.changes.commitPanel}</h2>

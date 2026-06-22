@@ -183,7 +183,7 @@ function Toolbar({
         ))}
       </div>
       {menuOpen ? (
-        <div className="absolute right-0 top-11 z-20 w-80 rounded-lg border border-border bg-panel p-3 text-xs shadow-[0_4px_12px_rgba(16,24,40,0.12)]">
+        <div className="workspace-scrollbar absolute right-0 top-11 z-20 max-h-[calc(100vh-5rem)] w-80 overflow-auto rounded-lg border border-border bg-panel p-3 text-xs shadow-[0_4px_12px_rgba(16,24,40,0.12)]">
           <div className="mb-3">
             <div className="mb-1 font-semibold text-foreground">{text.top.openProject}</div>
             <input
