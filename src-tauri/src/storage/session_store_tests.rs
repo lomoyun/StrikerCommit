@@ -315,6 +315,8 @@ fn codex_turn(id: &str) -> SessionTurn {
         commands: Vec::new(),
         changed_files: Vec::new(),
         transcript: Vec::new(),
+        events: Vec::new(),
+        event_counts: Default::default(),
         analysis_snapshot: None,
         status: "completed".to_string(),
     }

@@ -292,6 +292,8 @@ export interface SessionTurn {
   commands: TurnCommand[];
   changedFiles: TurnFileChange[];
   transcript: TurnTranscriptEntry[];
+  events: TurnEvent[];
+  eventCounts: TurnEventCounts;
   analysisSnapshot?: TurnAnalysisSnapshot;
   status: "planned" | "edited" | "tested" | "failed" | "completed";
 }
@@ -302,6 +304,39 @@ export interface TurnTranscriptEntry {
   excerpt: string;
   redacted: boolean;
   timestamp?: string;
+}
+
+export type TurnEventKind =
+  | "userInput"
+  | "contextInjection"
+  | "systemPrompt"
+  | "developerPrompt"
+  | "agentMessage"
+  | "toolCall"
+  | "toolResult"
+  | "reasoningSummary"
+  | "rawTranscript";
+
+export interface TurnEvent {
+  kind: TurnEventKind;
+  source: string;
+  title: string;
+  summary: string;
+  excerpt: string;
+  redacted: boolean;
+  timestamp?: string;
+}
+
+export interface TurnEventCounts {
+  userInput: number;
+  contextInjection: number;
+  systemPrompt: number;
+  developerPrompt: number;
+  agentMessage: number;
+  toolCall: number;
+  toolResult: number;
+  reasoningSummary: number;
+  rawTranscript: number;
 }
 
 export interface TurnAnalysisSnapshot {
@@ -326,6 +361,7 @@ export interface SessionTurnShell {
   startedAt: string;
   endedAt?: string;
   changedFiles: TurnFileChange[];
+  eventCounts: TurnEventCounts;
   status: "planned" | "edited" | "tested" | "failed" | "completed";
 }
 

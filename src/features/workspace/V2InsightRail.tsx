@@ -5,7 +5,8 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
-import type { AsyncStatus, ReviewSessionInsight } from "../../types/contracts";
+import type { AsyncStatus, ReviewSessionInsight, SessionTurn } from "../../types/contracts";
+import { buildTurnEventGroups } from "./turnEventModel";
 import { scopedCleanup, scopedCommitCounts, scopedRisk } from "./turnScopeModel";
 import { riskTone } from "./workspaceSelectors";
 import type { V2Data } from "./v2Model";
@@ -29,6 +30,7 @@ interface InsightRailProps {
   insightStatus?: AsyncStatus;
   scopeLabel?: string;
   scopePaths?: string[] | null;
+  selectedTurn?: SessionTurn | null;
   text: V2Copy;
   onAnalyzeCleanup: () => void;
   onGenerateSummary: () => void;
@@ -53,6 +55,7 @@ export function InsightRail(props: InsightRailProps) {
   const tests = props.insight?.suggestedVerification ?? props.data.reviewSession.riskAssessment.suggestedVerification;
   const commitMessage = props.insight?.commitMessage ?? plan.message;
   const promptText = props.insight?.prompt ?? props.data.review.prompt;
+  const promptTraceGroups = buildTurnEventGroups(props.selectedTurn ?? null);
 
   useEffect(() => {
     window.localStorage.setItem(insightSectionPreferenceKey, JSON.stringify(expandedSections));
@@ -145,7 +148,25 @@ export function InsightRail(props: InsightRailProps) {
         </InsightSection>
 
         <InsightSection open={expandedSections.prompt} title={props.text.review.prompt} onToggle={() => toggleSection("prompt")}>
-          <p className="whitespace-pre-wrap leading-5 text-muted-foreground">{promptText}</p>
+          {promptTraceGroups.length ? (
+            <div className="space-y-2">
+              {promptTraceGroups.map((group) => (
+                <div className="rounded-md border border-border bg-background p-2" key={group.id}>
+                  <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-medium">
+                    <span className="text-foreground">{group.title}</span>
+                    <span className="text-muted-foreground">{group.events.length}</span>
+                  </div>
+                  {group.events.slice(0, 2).map((event, index) => (
+                    <p className="line-clamp-3 whitespace-pre-wrap leading-5 text-muted-foreground" key={`${group.id}-${index}-${event.summary}`}>
+                      {event.excerpt}
+                    </p>
+                  ))}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="whitespace-pre-wrap leading-5 text-muted-foreground">{promptText}</p>
+          )}
           <div className="mt-3 rounded-md border border-border bg-background p-2 font-mono text-[11px] text-muted-foreground">
             {props.data.review.commands.map((command) => <div key={command}>{command}</div>)}
           </div>

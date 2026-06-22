@@ -1,7 +1,7 @@
 use rusqlite::{params, Connection};
 
 use crate::error::AppError;
-use crate::models::{FileChange, SessionTurn, TurnDiffSnapshot, TurnFileChange};
+use crate::models::{FileChange, SessionTurn, TurnDiffSnapshot, TurnEventCounts, TurnFileChange};
 use crate::repository::diff::get_file_diff;
 use crate::storage::task_store::unique_id;
 use crate::turn_analysis::build_turn_analysis;
@@ -116,6 +116,7 @@ fn normalize_turn(
         turn.status = "completed".to_string();
     }
     attach_diff_snapshots(repository_path, &mut turn.changed_files, now);
+    turn.event_counts = TurnEventCounts::from_events(&turn.events);
     if turn.analysis_snapshot.is_none() {
         turn.analysis_snapshot = Some(build_turn_analysis(&turn.changed_files, now));
     }
@@ -157,6 +158,8 @@ fn synthetic_turn(
         commands: Vec::new(),
         changed_files,
         transcript: Vec::new(),
+        events: Vec::new(),
+        event_counts: TurnEventCounts::default(),
         analysis_snapshot: Some(analysis_snapshot),
         status: "completed".to_string(),
     }

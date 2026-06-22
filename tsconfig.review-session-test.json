@@ -14,6 +14,7 @@
     "src/features/workspace/projectDropModel.ts",
     "src/features/workspace/progressiveLoadingModel.ts",
     "src/features/workspace/scopedDiffModel.ts",
+    "src/features/workspace/turnEventModel.ts",
     "src/features/workspace/turnScopeModel.ts",
     "src/features/workspace/persistedActivityModel.ts",
     "src/features/workspace/v2Model.ts",

@@ -3,6 +3,7 @@ import { assessRisk, buildCommitPlan, buildReviewFile, buildReviewSession } from
 import { usefulDroppedPaths } from "../.tmp/review-session-test/src/features/workspace/projectDropModel.js";
 import { nextPreloadTurnId, reviewSessionFileDiffKey, reviewSessionInsightScopeKey, reviewSessionTurnKey } from "../.tmp/review-session-test/src/features/workspace/progressiveLoadingModel.js";
 import { diffForScope, diffSnapshotWarning } from "../.tmp/review-session-test/src/features/workspace/scopedDiffModel.js";
+import { buildTurnEventGroups, eventsForTurn } from "../.tmp/review-session-test/src/features/workspace/turnEventModel.js";
 import { buildTurnScopeSummary, pathsForTurn, scopedCleanup, scopedCommitCounts, scopedRisk } from "../.tmp/review-session-test/src/features/workspace/turnScopeModel.js";
 import { buildLiveV2Data } from "../.tmp/review-session-test/src/features/workspace/v2Model.js";
 
@@ -168,6 +169,30 @@ run("selects the next preload turn without treating the synthetic all scope as a
   assert.equal(nextPreloadTurnId(turns, "missing"), "turn-1");
 });
 
+run("groups structured turn events for prompt trace", () => {
+  const turn = sessionTurn("turn-events", []);
+  turn.events = [
+    event("contextInjection", "AGENTS.md instructions"),
+    event("userInput", "fix the loading issue"),
+    event("agentMessage", "I will inspect the loader"),
+    event("toolCall", "rg loading src"),
+  ];
+  turn.eventCounts = emptyEventCounts({ contextInjection: 1, userInput: 1, agentMessage: 1, toolCall: 1 });
+
+  const groups = buildTurnEventGroups(turn);
+
+  assert.deepEqual(groups.map((group) => group.id), ["userInput", "contextInjection", "agentMessage", "toolCall"]);
+  assert.equal(groups.find((group) => group.id === "contextInjection")?.defaultOpen, false);
+  assert.equal(groups.find((group) => group.id === "userInput")?.defaultOpen, true);
+});
+
+run("falls back to legacy transcript when structured events are unavailable", () => {
+  const turn = sessionTurn("turn-legacy", []);
+  turn.events = [];
+
+  assert.deepEqual(eventsForTurn(turn).map((item) => item.kind), ["userInput"]);
+});
+
 function input(changes, cleanup = []) {
   return {
     repositoryPath: "E:/repo",
@@ -204,6 +229,10 @@ function diff(path, line = "+change") {
   return { path, kind: "text", hunks: [{ header: "@@", lines: [line] }] };
 }
 
+function event(kind, excerpt) {
+  return { kind, source: "fixture", title: kind, summary: excerpt, excerpt, redacted: false };
+}
+
 function sessionTurn(id, changedFiles, snapshot) {
   return {
     id,
@@ -222,6 +251,8 @@ function sessionTurn(id, changedFiles, snapshot) {
       diffSnapshot: snapshot ? { source: "workingTreeAtCapture", capturedAt: "1765321200", diff: snapshot, warning: "captured at session time" } : undefined,
     })),
     transcript: [{ role: "user", summary: "clean temp", excerpt: "clean temp file", redacted: false }],
+    events: [{ kind: "userInput", source: "fixture", title: "User input", summary: "clean temp", excerpt: "clean temp file", redacted: false }],
+    eventCounts: emptyEventCounts({ userInput: 1 }),
     analysisSnapshot: {
       source: "localRules",
       generatedAt: "1765321200",
@@ -235,6 +266,21 @@ function sessionTurn(id, changedFiles, snapshot) {
       warnings: [],
     },
     status: "edited",
+  };
+}
+
+function emptyEventCounts(overrides = {}) {
+  return {
+    userInput: 0,
+    contextInjection: 0,
+    systemPrompt: 0,
+    developerPrompt: 0,
+    agentMessage: 0,
+    toolCall: 0,
+    toolResult: 0,
+    reasoningSummary: 0,
+    rawTranscript: 0,
+    ...overrides,
   };
 }
 

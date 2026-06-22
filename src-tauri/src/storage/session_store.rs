@@ -304,6 +304,7 @@ fn shell_turn_from(turn: SessionTurn) -> SessionTurnShell {
         started_at: turn.started_at,
         ended_at: turn.ended_at,
         changed_files: turn.changed_files,
+        event_counts: turn.event_counts,
         status: turn.status,
     }
 }

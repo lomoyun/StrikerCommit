@@ -75,6 +75,7 @@ fn ensure_review_session_turns_table(connection: &Connection) -> Result<(), AppE
                 commands_json TEXT NOT NULL,
                 analysis_json TEXT NOT NULL,
                 turn_json TEXT NOT NULL,
+                event_counts_json TEXT NOT NULL DEFAULT '{}',
                 PRIMARY KEY (review_session_id, id),
                 UNIQUE(review_session_id, turn_index),
                 FOREIGN KEY (review_session_id) REFERENCES review_sessions(id)
@@ -84,6 +85,22 @@ fn ensure_review_session_turns_table(connection: &Connection) -> Result<(), AppE
             ",
         )
         .map_err(to_storage_error)
+        .and_then(|_| ensure_turn_event_counts_column(connection))
+}
+
+fn ensure_turn_event_counts_column(connection: &Connection) -> Result<(), AppError> {
+    let columns = table_columns(connection, "review_session_turns")?;
+    if columns.iter().any(|name| name == "event_counts_json") {
+        return Ok(());
+    }
+
+    connection
+        .execute(
+            "ALTER TABLE review_session_turns ADD COLUMN event_counts_json TEXT NOT NULL DEFAULT '{}'",
+            [],
+        )
+        .map_err(to_storage_error)?;
+    Ok(())
 }
 
 fn backfill_review_session_loading_indexes(connection: &Connection) -> Result<(), AppError> {

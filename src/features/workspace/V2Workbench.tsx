@@ -294,6 +294,7 @@ export function V2Workbench(props: V2WorkbenchProps) {
                     insightStatus={activeInsightScope ? props.insightStatusByScopeKey?.[reviewSessionInsightScopeKey(activeInsightScope)] : undefined}
                     scopeLabel={reviewScopeLabel}
                     scopePaths={reviewScopePaths}
+                    selectedTurn={currentTurn}
                     text={props.text}
                     onAnalyzeCleanup={props.onAnalyzeCleanup}
                     onGenerateSummary={props.onGenerateSummary}

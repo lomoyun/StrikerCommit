@@ -65,6 +65,8 @@ function buildDefaultTurns(status: RepositoryStatus): SessionTurn[] {
       },
     })),
     transcript: [],
+    events: [],
+    eventCounts: emptyTurnEventCounts(),
     analysisSnapshot: {
       source: "localRules",
       generatedAt: status.scanStartedAt,
@@ -79,6 +81,20 @@ function buildDefaultTurns(status: RepositoryStatus): SessionTurn[] {
     },
     status: status.isDirty ? "edited" : "completed",
   }];
+}
+
+function emptyTurnEventCounts() {
+  return {
+    userInput: 0,
+    contextInjection: 0,
+    systemPrompt: 0,
+    developerPrompt: 0,
+    agentMessage: 0,
+    toolCall: 0,
+    toolResult: 0,
+    reasoningSummary: 0,
+    rawTranscript: 0,
+  };
 }
 
 export function buildReviewFile(file: FileChange, cleanup: CleanupSuggestion[]): ReviewFile {

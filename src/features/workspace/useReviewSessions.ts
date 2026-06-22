@@ -483,6 +483,7 @@ function shellTurnFrom(turn: SessionTurn): SessionTurnShell {
     startedAt: turn.startedAt,
     endedAt: turn.endedAt,
     changedFiles: turn.changedFiles,
+    eventCounts: turn.eventCounts,
     status: turn.status,
   };
 }
@@ -524,6 +525,8 @@ function turnFromShell(turn: SessionTurnShell): SessionTurn {
     status: turn.status,
     commands: [],
     transcript: [],
+    events: [],
+    eventCounts: turn.eventCounts,
   };
 }
 

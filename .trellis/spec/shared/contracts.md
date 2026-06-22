@@ -235,6 +235,8 @@ SessionTurn
   commands[]
   changed_files[]
   transcript[]
+  events[]
+  event_counts
   analysis_snapshot?
   status: planned | edited | tested | failed | completed
 
@@ -247,6 +249,7 @@ SessionTurnShell
   started_at
   ended_at?
   changed_files[]
+  event_counts
   status: planned | edited | tested | failed | completed
 
 TurnTranscriptEntry
@@ -255,6 +258,29 @@ TurnTranscriptEntry
   excerpt
   redacted
   timestamp?
+
+TurnEventKind
+  userInput | contextInjection | systemPrompt | developerPrompt | agentMessage | toolCall | toolResult | reasoningSummary | rawTranscript
+
+TurnEvent
+  kind
+  source
+  title
+  summary
+  excerpt
+  redacted
+  timestamp?
+
+TurnEventCounts
+  userInput
+  contextInjection
+  systemPrompt
+  developerPrompt
+  agentMessage
+  toolCall
+  toolResult
+  reasoningSummary
+  rawTranscript
 
 TurnAnalysisSnapshot
   source
@@ -436,8 +462,8 @@ Dashboard-managed sessions are created explicitly by the user, not implicitly by
 Session loading is split into explicit tiers:
 
 - `fast`: `ReviewSessionSummary` only. Used by Overview, Session list, top metrics, and relationship overview.
-- `shell`: `ReviewSessionShell`. Used by Session header, Turn timeline, and file list. It includes snapshots, review file decisions, and `SessionTurnShell[]`, but excludes full transcript, long prompt text, and full diff snapshots.
-- `deep`: `ReviewSessionTurnDetail`, `ReviewSessionFileDiff`, and `ReviewSessionInsight`. Loaded only for the selected Turn, selected file, expanded Prompt, or active insight scope.
+- `shell`: `ReviewSessionShell`. Used by Session header, Turn timeline, and file list. It includes snapshots, review file decisions, and `SessionTurnShell[]`, but excludes full transcript, full Turn events, long prompt text, and full diff snapshots. Shell turns may expose `event_counts` so the UI can show prompt/tool/context availability without loading deep text.
+- `deep`: `ReviewSessionTurnDetail`, `ReviewSessionFileDiff`, and `ReviewSessionInsight`. Loaded only for the selected Turn, selected file, expanded Prompt, or active insight scope. Deep Turn detail may include bounded, redacted `TurnEvent[]` entries for user input, context injection, prompt-like input, agent messages, tool calls/results, and可审计推理摘要. It must not expose hidden chain-of-thought.
 
 During migration, `get_review_session` remains a compatibility detail endpoint. New UI work should prefer shell/deep-specific contracts once commands are available. If shell-specific commands are unavailable, the frontend may fall back to `get_review_session`, but must treat it as a degraded compatibility path and keep panel loading states scoped.
 

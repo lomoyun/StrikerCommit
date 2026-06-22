@@ -113,6 +113,67 @@ pub struct TurnTranscriptEntry {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub enum TurnEventKind {
+    UserInput,
+    ContextInjection,
+    SystemPrompt,
+    DeveloperPrompt,
+    AgentMessage,
+    ToolCall,
+    ToolResult,
+    ReasoningSummary,
+    RawTranscript,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TurnEvent {
+    pub kind: TurnEventKind,
+    pub source: String,
+    pub title: String,
+    pub summary: String,
+    pub excerpt: String,
+    pub redacted: bool,
+    pub timestamp: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[serde(default)]
+pub struct TurnEventCounts {
+    pub user_input: u32,
+    pub context_injection: u32,
+    pub system_prompt: u32,
+    pub developer_prompt: u32,
+    pub agent_message: u32,
+    pub tool_call: u32,
+    pub tool_result: u32,
+    pub reasoning_summary: u32,
+    pub raw_transcript: u32,
+}
+
+impl TurnEventCounts {
+    pub fn from_events(events: &[TurnEvent]) -> Self {
+        let mut counts = Self::default();
+        for event in events {
+            match event.kind {
+                TurnEventKind::UserInput => counts.user_input += 1,
+                TurnEventKind::ContextInjection => counts.context_injection += 1,
+                TurnEventKind::SystemPrompt => counts.system_prompt += 1,
+                TurnEventKind::DeveloperPrompt => counts.developer_prompt += 1,
+                TurnEventKind::AgentMessage => counts.agent_message += 1,
+                TurnEventKind::ToolCall => counts.tool_call += 1,
+                TurnEventKind::ToolResult => counts.tool_result += 1,
+                TurnEventKind::ReasoningSummary => counts.reasoning_summary += 1,
+                TurnEventKind::RawTranscript => counts.raw_transcript += 1,
+            }
+        }
+        counts
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TurnAnalysisSnapshot {
     pub source: String,
     pub generated_at: String,
@@ -140,6 +201,10 @@ pub struct SessionTurn {
     pub changed_files: Vec<TurnFileChange>,
     #[serde(default)]
     pub transcript: Vec<TurnTranscriptEntry>,
+    #[serde(default)]
+    pub events: Vec<TurnEvent>,
+    #[serde(default)]
+    pub event_counts: TurnEventCounts,
     pub analysis_snapshot: Option<TurnAnalysisSnapshot>,
     pub status: String,
 }
@@ -155,6 +220,7 @@ pub struct SessionTurnShell {
     pub started_at: String,
     pub ended_at: Option<String>,
     pub changed_files: Vec<TurnFileChange>,
+    pub event_counts: TurnEventCounts,
     pub status: String,
 }
 

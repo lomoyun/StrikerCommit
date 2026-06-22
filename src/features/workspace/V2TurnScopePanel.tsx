@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { AsyncStatus, CleanupSuggestion, SessionTurn } from "../../types/contracts";
 import type { CommitPlan, ReviewFile, RiskAssessment } from "../../types/reviewSession";
+import { buildTurnEventGroups } from "./turnEventModel";
 import { buildTurnScopeSummary } from "./turnScopeModel";
 import { turnStatusClass } from "./V2TurnTimeline";
 
@@ -186,8 +187,8 @@ function TurnDetails({ files, text, turn }: { files: ReviewFile[]; text: V2Copy;
   return (
     <div className="space-y-3 border-t border-border pt-3">
       <DetailConversation text={text} turn={turn} />
+      <DetailPromptTrace turn={turn} />
       <DetailAnalysis text={text} turn={turn} />
-      <DetailTranscript text={text} turn={turn} />
       <DetailCommands text={text} turn={turn} />
       <DetailFiles files={files} text={text} turn={turn} />
     </div>
@@ -229,19 +230,29 @@ function DetailAnalysis({ text, turn }: { text: V2Copy; turn: SessionTurn | null
   );
 }
 
-function DetailTranscript({ text, turn }: { text: V2Copy; turn: SessionTurn | null }) {
-  if (!turn?.transcript.length) return null;
+function DetailPromptTrace({ turn }: { turn: SessionTurn | null }) {
+  const groups = buildTurnEventGroups(turn);
+  if (!groups.length) return null;
   return (
-    <div className="space-y-1">
-      <div className="font-medium text-foreground">{text.review.scope.transcript}</div>
-      {turn.transcript.map((entry, index) => (
-        <div className="rounded border border-border bg-background px-2 py-1" key={`${turn.id}-transcript-${index}`}>
-          <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
-            <span className="font-medium text-foreground">{entry.role}</span>
-            {entry.redacted ? <span className="text-amber-400">redacted</span> : null}
+    <div className="space-y-2">
+      <div className="font-medium text-foreground">Prompt Trace</div>
+      {groups.map((group) => (
+        <details className="rounded border border-border bg-background" key={group.id} open={group.defaultOpen}>
+          <summary className="cursor-pointer px-2 py-1 text-[11px] font-medium text-foreground">
+            {group.title} <span className="text-muted-foreground">({group.events.length})</span>
+          </summary>
+          <div className="space-y-1 border-t border-border px-2 py-2">
+            {group.events.map((event, index) => (
+              <div className="rounded bg-subtle px-2 py-1" key={`${group.id}-${index}-${event.summary}`}>
+                <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
+                  <span className="truncate text-foreground">{event.title}</span>
+                  <span className="shrink-0 text-muted-foreground">{event.redacted ? "redacted" : event.source}</span>
+                </div>
+                <p className="whitespace-pre-wrap text-[11px] leading-4 text-muted-foreground">{event.excerpt}</p>
+              </div>
+            ))}
           </div>
-          <p className="whitespace-pre-wrap text-[11px] leading-4 text-muted-foreground">{entry.excerpt}</p>
-        </div>
+        </details>
       ))}
     </div>
   );

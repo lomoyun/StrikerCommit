@@ -187,6 +187,7 @@ fn turn_insight(
     let turn =
         session_turn_store::get_review_session_turn(&database_path(app)?, session_id, turn_id)?;
     let analysis = turn.analysis_snapshot.clone();
+    let prompt = prompt_for_turn(&turn);
     Ok(ReviewSessionInsight {
         scope,
         summary: turn.assistant_message_summary,
@@ -205,9 +206,17 @@ fn turn_insight(
             .map(|item| item.suggested_verification)
             .unwrap_or_else(|| vec!["Review selected turn changes".to_string()]),
         commit_message: None,
-        prompt: Some(turn.user_message_summary),
+        prompt: Some(prompt),
         warnings: Vec::new(),
     })
+}
+
+fn prompt_for_turn(turn: &crate::models::SessionTurn) -> String {
+    turn.events
+        .iter()
+        .find(|event| matches!(event.kind, crate::models::TurnEventKind::UserInput))
+        .map(|event| event.excerpt.clone())
+        .unwrap_or_else(|| turn.user_message_summary.clone())
 }
 
 fn file_insight(

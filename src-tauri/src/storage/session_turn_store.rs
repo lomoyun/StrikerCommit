@@ -3,7 +3,7 @@ use std::path::Path;
 use rusqlite::{params, Connection};
 
 use crate::error::AppError;
-use crate::models::{SessionTurn, TurnFileChange};
+use crate::models::{SessionTurn, TurnEventCounts, TurnFileChange};
 use crate::storage::migrations::open_database;
 
 pub fn list_review_session_turns(
@@ -50,7 +50,7 @@ pub fn list_light_turns(
         .prepare(
             "SELECT id, review_session_id, turn_index, user_message_summary,
                 assistant_message_summary, started_at, ended_at, status, commands_json,
-                files_json, analysis_json
+                files_json, analysis_json, event_counts_json
          FROM review_session_turns
          WHERE review_session_id = ?1
          ORDER BY turn_index ASC",
@@ -93,6 +93,8 @@ fn insert_turn_row(
         serde_json::to_string(&light_files(&turn.changed_files)).map_err(to_storage_error)?;
     let commands_json = serde_json::to_string(&turn.commands).map_err(to_storage_error)?;
     let analysis_json = serde_json::to_string(&turn.analysis_snapshot).map_err(to_storage_error)?;
+    let event_counts_json = serde_json::to_string(&TurnEventCounts::from_events(&turn.events))
+        .map_err(to_storage_error)?;
     let turn_json = serde_json::to_string(turn).map_err(to_storage_error)?;
 
     connection
@@ -100,8 +102,8 @@ fn insert_turn_row(
             "INSERT INTO review_session_turns
          (id, review_session_id, turn_index, user_message_summary, assistant_message_summary,
           started_at, ended_at, status, command_count, file_count, additions, deletions,
-          files_json, commands_json, analysis_json, turn_json)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+          files_json, commands_json, analysis_json, turn_json, event_counts_json)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
             params![
                 &turn.id,
                 review_session_id,
@@ -124,7 +126,8 @@ fn insert_turn_row(
                 files_json,
                 commands_json,
                 analysis_json,
-                turn_json
+                turn_json,
+                event_counts_json
             ],
         )
         .map_err(to_storage_error)?;
@@ -136,6 +139,7 @@ fn map_light_turn(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionTurn> {
     let commands_json: String = row.get(8)?;
     let files_json: String = row.get(9)?;
     let analysis_json: String = row.get(10)?;
+    let event_counts_json: String = row.get(11)?;
 
     Ok(SessionTurn {
         id: row.get(0)?,
@@ -151,7 +155,10 @@ fn map_light_turn(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionTurn> {
         changed_files: serde_json::from_str(&files_json)
             .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?,
         transcript: Vec::new(),
+        events: Vec::new(),
         analysis_snapshot: serde_json::from_str(&analysis_json)
+            .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?,
+        event_counts: serde_json::from_str(&event_counts_json)
             .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?,
     })
 }

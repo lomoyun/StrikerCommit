@@ -189,6 +189,11 @@ function turn(index, files) {
       { role: "user", summary: `user ${index}`, excerpt: "long user excerpt ".repeat(100), redacted: false },
       { role: "assistant", summary: `assistant ${index}`, excerpt: "long assistant excerpt ".repeat(100), redacted: true },
     ],
+    events: [
+      { kind: "userInput", source: "fixture", title: "User input", summary: `user ${index}`, excerpt: "long user excerpt ".repeat(100), redacted: false },
+      { kind: "agentMessage", source: "fixture", title: "Agent message", summary: `assistant ${index}`, excerpt: "long assistant excerpt ".repeat(100), redacted: true },
+    ],
+    eventCounts: emptyEventCounts({ userInput: 1, agentMessage: 1 }),
     analysisSnapshot: {
       source: "localRules",
       generatedAt: String(1766030030 + index * 60),
@@ -202,5 +207,20 @@ function turn(index, files) {
       warnings: [],
     },
     status: index % 10 === 0 ? "tested" : "edited",
+  };
+}
+
+function emptyEventCounts(overrides = {}) {
+  return {
+    userInput: 0,
+    contextInjection: 0,
+    systemPrompt: 0,
+    developerPrompt: 0,
+    agentMessage: 0,
+    toolCall: 0,
+    toolResult: 0,
+    reasoningSummary: 0,
+    rawTranscript: 0,
+    ...overrides,
   };
 }

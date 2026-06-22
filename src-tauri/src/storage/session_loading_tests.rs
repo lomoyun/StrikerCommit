@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use crate::models::{
     CodexSessionSummary, FileChange, FileChangeStatus, RepositoryStatus, SessionTurn,
-    TurnFileChange,
+    TurnEventCounts, TurnFileChange,
 };
 use crate::storage::session_store::{get_review_session, start_codex_review_session};
 use crate::storage::session_summary_store::list_review_sessions;
@@ -116,6 +116,8 @@ fn synthetic_turns(turn_count: u32, files_per_turn: u32) -> Vec<SessionTurn> {
             commands: Vec::new(),
             changed_files: synthetic_turn_files(index, files_per_turn),
             transcript: Vec::new(),
+            events: Vec::new(),
+            event_counts: TurnEventCounts::default(),
             analysis_snapshot: None,
             status: "completed".to_string(),
         })

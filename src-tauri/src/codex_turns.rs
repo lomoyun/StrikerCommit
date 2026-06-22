@@ -9,8 +9,8 @@ use crate::codex_session_files::find_session_file;
 use crate::codex_sessions;
 use crate::error::AppError;
 use crate::models::{
-    CodexSessionSummary, FileChange, FileChangeStatus, SessionTurn, TurnCommand, TurnFileChange,
-    TurnTranscriptEntry,
+    CodexSessionSummary, FileChange, FileChangeStatus, SessionTurn, TurnCommand, TurnEvent,
+    TurnEventCounts, TurnEventKind, TurnFileChange, TurnTranscriptEntry,
 };
 use crate::transcript_redaction::transcript_entry;
 
@@ -27,6 +27,7 @@ struct TurnDraft {
     user_summary: String,
     assistant_summary: String,
     commands: Vec<TurnCommand>,
+    events: Vec<TurnEvent>,
     paths: Vec<String>,
     transcript: Vec<TurnTranscriptEntry>,
     started_at: String,
@@ -52,10 +53,11 @@ pub(crate) fn parse_turns(
     let file = File::open(path).map_err(to_scan_error)?;
     let mut drafts = Vec::new();
     let mut current: Option<TurnDraft> = None;
+    let mut pending_context = Vec::new();
 
     for line in BufReader::new(file).lines().take(MAX_LINES_PER_FILE) {
         let value = parse_json_line(&line.map_err(to_scan_error)?)?;
-        read_event(&mut current, &mut drafts, &value);
+        read_event(&mut current, &mut drafts, &mut pending_context, &value);
     }
     if let Some(turn) = current {
         drafts.push(turn);
@@ -68,34 +70,62 @@ pub(crate) fn parse_turns(
         .collect())
 }
 
-fn read_event(current: &mut Option<TurnDraft>, drafts: &mut Vec<TurnDraft>, value: &Value) {
+fn read_event(
+    current: &mut Option<TurnDraft>,
+    drafts: &mut Vec<TurnDraft>,
+    pending_context: &mut Vec<TurnEvent>,
+    value: &Value,
+) {
     let payload = value.get("payload").unwrap_or(value);
-    if is_message_role(value, payload, "user") {
+    let role = message_role(value, payload);
+    let timestamp = timestamp(value, payload);
+    let entry = role
+        .as_deref()
+        .map(|role| transcript_entry(role, payload, Some(timestamp.clone())));
+    let event = entry
+        .as_ref()
+        .map(|entry| event_from_entry(payload, role.as_deref(), entry));
+
+    if role.as_deref() == Some("user") && event.as_ref().is_some_and(is_context_event) {
+        if let Some(turn) = current {
+            turn.events.extend(event);
+            if let Some(entry) = entry {
+                turn.transcript.push(entry);
+            }
+        } else if let Some(event) = event {
+            pending_context.push(event);
+        }
+    } else if role.as_deref() == Some("user") {
         if let Some(turn) = current.take() {
             drafts.push(turn);
         }
-        let timestamp = timestamp(value, payload);
+        let mut events = std::mem::take(pending_context);
+        events.extend(event);
         *current = Some(TurnDraft {
             user_summary: summarize_value(payload),
-            transcript: vec![transcript_entry("user", payload, Some(timestamp.clone()))],
-            started_at: timestamp,
+            events,
+            transcript: entry.into_iter().collect(),
+            started_at: timestamp.clone(),
             status: "edited".to_string(),
             ..TurnDraft::default()
         });
-    } else if is_message_role(value, payload, "assistant") {
+    } else if role.as_deref() == Some("assistant") {
         let turn = current.get_or_insert_with(TurnDraft::default);
         if turn.assistant_summary.is_empty() {
             turn.assistant_summary = summarize_value(payload);
         }
-        turn.transcript.push(transcript_entry(
-            "assistant",
-            payload,
-            Some(timestamp(value, payload)),
-        ));
+        turn.events.extend(event);
+        if let Some(entry) = entry {
+            turn.transcript.push(entry);
+        }
     }
 
     if let Some(turn) = current {
+        let command_start = turn.commands.len();
         collect_commands(payload, &mut turn.commands);
+        for command in turn.commands.iter().skip(command_start) {
+            turn.events.push(command_event(command, &timestamp));
+        }
         collect_paths(payload, &mut turn.paths);
         if turn
             .commands
@@ -133,8 +163,87 @@ fn build_turn(
         commands: draft.commands,
         changed_files: paths_to_changes(draft.paths, current_changes),
         transcript: draft.transcript,
+        event_counts: TurnEventCounts::from_events(&draft.events),
+        events: draft.events,
         analysis_snapshot: None,
         status: fallback(draft.status, "completed"),
+    }
+}
+
+fn event_from_entry(payload: &Value, role: Option<&str>, entry: &TurnTranscriptEntry) -> TurnEvent {
+    let kind = event_kind(payload, role, &entry.excerpt);
+    TurnEvent {
+        title: event_title(&kind, &entry.excerpt),
+        kind,
+        source: "codexJsonl".to_string(),
+        summary: entry.summary.clone(),
+        excerpt: entry.excerpt.clone(),
+        redacted: entry.redacted,
+        timestamp: entry.timestamp.clone(),
+    }
+}
+
+fn event_kind(payload: &Value, role: Option<&str>, excerpt: &str) -> TurnEventKind {
+    let lower = excerpt.to_lowercase();
+    let event_type = string_field(payload, "type")
+        .unwrap_or_default()
+        .to_lowercase();
+    if event_type.contains("reasoning") || lower.contains("reasoning summary") {
+        TurnEventKind::ReasoningSummary
+    } else if lower.contains("agents.md") || lower.contains("global agent rules") {
+        TurnEventKind::ContextInjection
+    } else if event_type.contains("system") || lower.contains("system prompt") {
+        TurnEventKind::SystemPrompt
+    } else if lower.contains("developer message") || lower.contains("developer instruction") {
+        TurnEventKind::DeveloperPrompt
+    } else if role == Some("assistant") {
+        TurnEventKind::AgentMessage
+    } else if role == Some("tool") {
+        TurnEventKind::ToolResult
+    } else if role == Some("user") {
+        TurnEventKind::UserInput
+    } else {
+        TurnEventKind::RawTranscript
+    }
+}
+
+fn event_title(kind: &TurnEventKind, excerpt: &str) -> String {
+    let prefix = match kind {
+        TurnEventKind::UserInput => "User input",
+        TurnEventKind::ContextInjection => "Context injection",
+        TurnEventKind::SystemPrompt => "System prompt",
+        TurnEventKind::DeveloperPrompt => "Developer prompt",
+        TurnEventKind::AgentMessage => "Agent message",
+        TurnEventKind::ToolCall => "Tool call",
+        TurnEventKind::ToolResult => "Tool result",
+        TurnEventKind::ReasoningSummary => "Reasoning summary",
+        TurnEventKind::RawTranscript => "Transcript",
+    };
+    format!("{prefix}: {}", summarize(excerpt))
+}
+
+fn is_context_event(event: &TurnEvent) -> bool {
+    matches!(
+        event.kind,
+        TurnEventKind::ContextInjection
+            | TurnEventKind::SystemPrompt
+            | TurnEventKind::DeveloperPrompt
+    )
+}
+
+fn command_event(command: &TurnCommand, timestamp: &str) -> TurnEvent {
+    TurnEvent {
+        kind: TurnEventKind::ToolCall,
+        source: "codexJsonl".to_string(),
+        title: "Tool call".to_string(),
+        summary: summarize(&command.command),
+        excerpt: command.command.clone(),
+        redacted: false,
+        timestamp: if timestamp.is_empty() {
+            None
+        } else {
+            Some(timestamp.to_string())
+        },
     }
 }
 
@@ -162,10 +271,6 @@ fn paths_to_changes(paths: Vec<String>, current_changes: &[FileChange]) -> Vec<T
             }
         })
         .collect()
-}
-
-fn is_message_role(value: &Value, payload: &Value, expected: &str) -> bool {
-    message_role(value, payload).is_some_and(|role| role == expected)
 }
 
 fn message_role(value: &Value, payload: &Value) -> Option<String> {
