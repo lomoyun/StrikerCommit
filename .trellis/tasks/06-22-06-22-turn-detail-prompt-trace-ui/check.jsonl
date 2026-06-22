@@ -1,0 +1,4 @@
+{"path": "src-tauri/src/codex_turns_tests.rs", "reason": "Parser and redaction-oriented event tests"}
+{"path": "tests/reviewSessionModel.test.mjs", "reason": "Frontend event grouping tests"}
+{"path": "tests/sessionProgressivePerf.mjs", "reason": "Progressive loading performance coverage"}
+{"path": "scripts/session-ui-smoke.mjs", "reason": "Session UI smoke coverage"}

@@ -1,0 +1,5 @@
+{"path": ".trellis/spec/shared/contracts.md", "reason": "Shared IPC contract for TurnEvent and loading tiers"}
+{"path": "src-tauri/src/codex_turns.rs", "reason": "Codex JSONL event parser implementation"}
+{"path": "src-tauri/src/storage/session_turn_store.rs", "reason": "Shell/deep event storage boundary"}
+{"path": "src/features/workspace/V2TurnScopePanel.tsx", "reason": "Turn detail Prompt Trace UI"}
+{"path": "src/features/workspace/V2InsightRail.tsx", "reason": "AI Insight Prompt Trace UI"}
