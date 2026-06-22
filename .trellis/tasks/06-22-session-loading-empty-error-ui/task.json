@@ -1,0 +1,31 @@
+{
+  "id": "session-loading-empty-error-ui",
+  "name": "session-loading-empty-error-ui",
+  "title": "Complete Session Loading Empty Error UI",
+  "description": "Add clear loading, empty, skipped, degraded, and retry states across Turn, file, Diff, and Insight panels.",
+  "status": "completed",
+  "dev_type": "frontend",
+  "scope": "workspace-session-ui-states",
+  "package": null,
+  "priority": "P1",
+  "creator": "lomoyun",
+  "assignee": "lomoyun",
+  "createdAt": "2026-06-22",
+  "completedAt": "2026-06-22",
+  "branch": null,
+  "base_branch": "master",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "06-22-session-progressive-loading-v2",
+  "relatedFiles": [
+    "src/features/workspace/V2ReviewWorkspace.tsx",
+    "src/features/workspace/V2ScopedDiffPane.tsx",
+    "src/features/workspace/V2InsightRail.tsx",
+    "src/features/workspace/V2TurnTimeline.tsx"
+  ],
+  "notes": "Completed 2026-06-22. Added a Click to load Diff empty state with Load Diff action when selected file diff is not yet loaded, retained local diff loading/error states, and added scoped Retry actions for file diff and Turn detail failures. Panels remain scrollable/stable through existing min-h-0 and overflow fixes. Verification: npm run test:review-session, npm run build, npm run lint, git diff --check.",
+  "meta": {}
+}

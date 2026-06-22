@@ -1,0 +1,30 @@
+{
+  "id": "diff-snapshot-warning-ui",
+  "name": "diff-snapshot-warning-ui",
+  "title": "Clarify Diff Snapshot Skipped UI",
+  "description": "Present skipped Turn diff snapshots as a storage optimization while keeping on-demand file diff loading clear.",
+  "status": "completed",
+  "dev_type": "frontend",
+  "scope": "workspace-session-diff-ui",
+  "package": null,
+  "priority": "P1",
+  "creator": "lomoyun",
+  "assignee": "lomoyun",
+  "createdAt": "2026-06-22",
+  "completedAt": "2026-06-22",
+  "branch": null,
+  "base_branch": "master",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "06-22-session-progressive-loading-v2",
+  "relatedFiles": [
+    "src/features/workspace/scopedDiffModel.ts",
+    "src/features/workspace/V2ScopedDiffPane.tsx",
+    "src-tauri/src/storage/session_turns.rs"
+  ],
+  "notes": "Completed 2026-06-22. Kept backend snapshot guard unchanged. Updated visible skipped snapshot messaging to the actionable copy 'Turn snapshot was skipped. Click to load this file diff.' and hid the skippedTooManyFiles source from the Diff header. Existing live on-demand diff still suppresses the skipped warning. Verification: npm run test:review-session, npm run build, npm run lint, git diff --check.",
+  "meta": {}
+}

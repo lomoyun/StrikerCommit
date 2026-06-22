@@ -1,0 +1,30 @@
+{
+  "id": "session-preload-priority-cancel",
+  "name": "session-preload-priority-cancel",
+  "title": "Add Preload Priority And Cancellation Guards",
+  "description": "Delay and bound background Session preload while preventing stale Turn or file preload work from affecting current UI.",
+  "status": "completed",
+  "dev_type": "frontend",
+  "scope": "workspace-session-preload",
+  "package": null,
+  "priority": "P1",
+  "creator": "lomoyun",
+  "assignee": "lomoyun",
+  "createdAt": "2026-06-22",
+  "completedAt": "2026-06-22",
+  "branch": null,
+  "base_branch": "master",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "06-22-session-progressive-loading-v2",
+  "relatedFiles": [
+    "src/features/workspace/useReviewSessions.ts",
+    "src/features/workspace/progressiveLoadingModel.ts",
+    "tests/reviewSessionModel.test.mjs"
+  ],
+  "notes": "Completed 2026-06-22. Added preload context keys, generation stale guards, and queued preload clearing on Session/Turn/file context changes. Increased background preload delay to 500ms, kept max concurrency bounded at 2, skipped stale queued jobs, and removed selectedFilePath from background preload enqueue so foreground file clicks keep priority. Verification: npm run test:review-session, npm run build, npm run lint, git diff --check.",
+  "meta": {}
+}

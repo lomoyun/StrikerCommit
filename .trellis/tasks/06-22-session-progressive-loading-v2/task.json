@@ -1,0 +1,40 @@
+{
+  "id": "session-progressive-loading-v2",
+  "name": "session-progressive-loading-v2",
+  "title": "Session Progressive Loading V2",
+  "description": "Refine Session loading into fast shell, click-first diff loading, delayed background preload, cancellation guards, and clear loading states.",
+  "status": "completed",
+  "dev_type": "frontend",
+  "scope": "workspace-session",
+  "package": null,
+  "priority": "P1",
+  "creator": "lomoyun",
+  "assignee": "lomoyun",
+  "createdAt": "2026-06-22",
+  "completedAt": "2026-06-22",
+  "branch": null,
+  "base_branch": "master",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "06-22-session-load-state-model-v2",
+    "06-22-file-diff-click-first-loading",
+    "06-22-turn-detail-deep-loading-v2",
+    "06-22-session-preload-priority-cancel",
+    "06-22-preload-eligibility-cache-control",
+    "06-22-diff-snapshot-warning-ui",
+    "06-22-session-loading-empty-error-ui",
+    "06-22-session-progressive-loading-v2-tests"
+  ],
+  "parent": "06-18-session-progressive-loading-architecture",
+  "relatedFiles": [
+    "src/features/workspace/useReviewSessions.ts",
+    "src/features/workspace/progressiveLoadingModel.ts",
+    "src/features/workspace/V2ReviewWorkspace.tsx",
+    "src/features/workspace/V2ScopedDiffPane.tsx"
+  ],
+  "notes": "Completed 2026-06-22. Implemented Session Progressive Loading V2 across all 8 child tasks. Current behavior: Session renders shell metadata first; file diff foreground requests happen on explicit selection or retry; selected Turn foreground detail loading happens on explicit Turn selection or retry; background preload is delayed to 500ms, generation-guarded, bounded at 2 concurrent jobs, and skips the current foreground file; preload file candidates skip selected, binary, large, untracked, debug/temp, generated, log, and build-output files; file diff cache is bounded and cleared on repository switch; skipped snapshot warnings use actionable UI copy and hide after live diff loads; Diff and Turn detail panels expose local load/retry states. Verification: npm run test:review-session, npm run test:session-perf, npm run smoke:session, npm run build, npm run lint, git diff --check. Smoke screenshot output was restored and port 1420 was closed.",
+  "meta": {}
+}

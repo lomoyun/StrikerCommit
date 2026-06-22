@@ -1,0 +1,29 @@
+{
+  "id": "preload-eligibility-cache-control",
+  "name": "preload-eligibility-cache-control",
+  "title": "Add Preload Eligibility And Cache Control",
+  "description": "Avoid preloading low-value or expensive file diffs and prevent diff cache growth across long review sessions.",
+  "status": "completed",
+  "dev_type": "frontend",
+  "scope": "workspace-session-cache",
+  "package": null,
+  "priority": "P2",
+  "creator": "lomoyun",
+  "assignee": "lomoyun",
+  "createdAt": "2026-06-22",
+  "completedAt": "2026-06-22",
+  "branch": null,
+  "base_branch": "master",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "06-22-session-progressive-loading-v2",
+  "relatedFiles": [
+    "src/features/workspace/progressiveLoadingModel.ts",
+    "src/features/workspace/useReviewSessions.ts"
+  ],
+  "notes": "Completed 2026-06-22. Added preload file eligibility helpers that skip selected, binary, large, untracked, debug/temp, generated, log, and build-output files while preferring task/core small diffs. Updated Session preload request to pass file candidates instead of path-only lists. Added diff cache pruning with a 50-entry limit and repository-path cache clearing. Verification: npm run test:review-session, npm run build, npm run lint, git diff --check.",
+  "meta": {}
+}

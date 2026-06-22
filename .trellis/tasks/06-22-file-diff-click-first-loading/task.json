@@ -1,0 +1,30 @@
+{
+  "id": "file-diff-click-first-loading",
+  "name": "file-diff-click-first-loading",
+  "title": "Make File Diff Loading Click First",
+  "description": "Ensure the selected file diff loads from explicit selection priority and does not trigger broad eager loading on Session entry.",
+  "status": "completed",
+  "dev_type": "frontend",
+  "scope": "workspace-session-diff",
+  "package": null,
+  "priority": "P1",
+  "creator": "lomoyun",
+  "assignee": "lomoyun",
+  "createdAt": "2026-06-22",
+  "completedAt": "2026-06-22",
+  "branch": null,
+  "base_branch": "master",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "06-22-session-progressive-loading-v2",
+  "relatedFiles": [
+    "src/features/workspace/V2ReviewWorkspace.tsx",
+    "src/features/workspace/V2ScopedDiffPane.tsx",
+    "src/features/workspace/useReviewSessions.ts"
+  ],
+  "notes": "Completed 2026-06-22. Removed the activeFilePath effect that automatically issued a foreground file diff request when entering Session or changing scoped file path. File selection still calls loadFileDiff immediately, and failed Diff Viewer loads now expose a local Retry action. Extracted canRequestProgressiveResource so loading/success requests are deduped while error/idle states can be requested or retried. Verification: npm run test:review-session, npm run build, npm run lint, git diff --check.",
+  "meta": {}
+}

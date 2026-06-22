@@ -1,0 +1,30 @@
+{
+  "id": "turn-detail-deep-loading-v2",
+  "name": "turn-detail-deep-loading-v2",
+  "title": "Refine Turn Detail Deep Loading",
+  "description": "Keep Turn shells lightweight and load transcript, events, prompt trace, commands, and analysis only when a Turn is selected.",
+  "status": "completed",
+  "dev_type": "frontend",
+  "scope": "workspace-session-turns",
+  "package": null,
+  "priority": "P1",
+  "creator": "lomoyun",
+  "assignee": "lomoyun",
+  "createdAt": "2026-06-22",
+  "completedAt": "2026-06-22",
+  "branch": null,
+  "base_branch": "master",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "06-22-session-progressive-loading-v2",
+  "relatedFiles": [
+    "src/features/workspace/useReviewSessions.ts",
+    "src/features/workspace/V2TurnTimeline.tsx",
+    "src/features/workspace/V2InsightRail.tsx"
+  ],
+  "notes": "Completed 2026-06-22. Removed the selected Turn auto-load effect from V2ReviewWorkspace so foreground Turn detail loading happens through explicit Turn selection. Added mergeTurnDetail pure helper and used it in useReviewSessions updateTurnDetail to replace only the loaded Turn detail while preserving unrelated Turn shells. Verification: npm run test:review-session, npm run build, npm run lint, git diff --check.",
+  "meta": {}
+}

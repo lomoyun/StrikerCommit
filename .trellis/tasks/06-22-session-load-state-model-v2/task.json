@@ -1,0 +1,30 @@
+{
+  "id": "session-load-state-model-v2",
+  "name": "session-load-state-model-v2",
+  "title": "Define Session Load State Model V2",
+  "description": "Unify foreground, background, skipped, error, and retry state semantics for progressive Session loading.",
+  "status": "completed",
+  "dev_type": "frontend",
+  "scope": "workspace-session-state",
+  "package": null,
+  "priority": "P1",
+  "creator": "lomoyun",
+  "assignee": "lomoyun",
+  "createdAt": "2026-06-22",
+  "completedAt": "2026-06-22",
+  "branch": null,
+  "base_branch": "master",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "06-22-session-progressive-loading-v2",
+  "relatedFiles": [
+    "src/features/workspace/useReviewSessions.ts",
+    "src/features/workspace/progressiveLoadingModel.ts",
+    "src/types/contracts.ts"
+  ],
+  "notes": "Completed 2026-06-22. Added a frontend-only progressive load state model in progressiveLoadingModel.ts with idle/loading/backgroundLoading/success/error/skipped states, retryability, and source metadata. Added snapshot lookup and skipped snapshot helpers, wired V2ScopedDiffPane skipped warning display through the derived load state, and added pure tests for foreground loading, background loading, cache success, errors, and skipped snapshots. Verification: npm run test:review-session, npm run build, npm run lint, git diff --check.",
+  "meta": {}
+}
