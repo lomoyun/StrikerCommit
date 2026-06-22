@@ -7,7 +7,8 @@ import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { AsyncStatus, FileChange, FileDiff, SessionTurn } from "../../types/contracts";
 import type { ReviewFile } from "../../types/reviewSession";
 import { buildSideBySideRows, lineBg, lineColor } from "./diffPresentation";
-import { diffForScope, diffSnapshotSource, diffSnapshotWarning } from "./scopedDiffModel";
+import { diffSnapshotForPath, progressiveLoadState } from "./progressiveLoadingModel";
+import { diffForScope, diffSnapshotSource, visibleDiffSnapshotWarning } from "./scopedDiffModel";
 import { fileStatusCode, fileStatusTone } from "./workspaceSelectors";
 import type { ReviewDiffMode, V2Data } from "./v2Model";
 
@@ -22,6 +23,7 @@ interface ScopedDiffPaneProps {
   sessionDiffStatus?: AsyncStatus;
   text: V2Copy;
   onPreview: (message: string) => void;
+  onRetryDiff?: () => void;
   onSelectFile: (change: FileChange) => void;
 }
 
@@ -30,11 +32,16 @@ export function ScopedDiffPane(props: ScopedDiffPaneProps) {
   const lines = selectedDiff?.hunks.flatMap((hunk) => [hunk.header, ...hunk.lines]) ?? [props.text.review.noDiff];
   const selectedFile = props.files.find((file) => file.path === (props.selectedFilePath ?? selectedDiff?.path)) ?? props.files[0];
   const source = diffSnapshotSource(props.selectedTurn, selectedFile?.path);
-  const warning = diffSnapshotWarning(props.selectedTurn, selectedFile?.path);
+  const diffLoadState = progressiveLoadState({
+    payload: props.sessionDiff,
+    snapshot: diffSnapshotForPath(props.selectedTurn, selectedFile?.path),
+    status: props.sessionDiffStatus,
+  });
+  const warning = diffLoadState.kind === "skipped" ? visibleDiffSnapshotWarning(props.selectedTurn, selectedFile?.path, props.sessionDiff) : undefined;
   const diffText = selectedDiff?.hunks.flatMap((hunk) => [hunk.header, ...hunk.lines]).join("\n") ?? "";
 
   return (
-    <div className="grid min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] bg-background text-xs text-foreground">
+    <div className="grid h-full min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden bg-background text-xs text-foreground">
       <DiffHeader
         diffText={diffText}
         file={selectedFile}
@@ -47,8 +54,13 @@ export function ScopedDiffPane(props: ScopedDiffPaneProps) {
       <div className="workspace-scrollbar relative min-h-0 overflow-auto p-3 font-mono">
         {props.sessionDiffStatus === "loading" ? <DiffLoadingState /> : null}
         {props.sessionDiffError ? (
-          <div className="mb-2 rounded-md border border-danger/30 bg-danger/10 px-2 py-1 text-[11px] text-danger">
-            {props.sessionDiffError}
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-danger/30 bg-danger/10 px-2 py-1 text-[11px] text-danger">
+            <span className="min-w-0 truncate">{props.sessionDiffError}</span>
+            {props.onRetryDiff ? (
+              <button className="shrink-0 rounded border border-current/30 px-1.5 py-0.5 hover:bg-danger/10" onClick={props.onRetryDiff} type="button">
+                Retry
+              </button>
+            ) : null}
           </div>
         ) : null}
         {warning ? (
@@ -56,7 +68,7 @@ export function ScopedDiffPane(props: ScopedDiffPaneProps) {
             {warning}
           </div>
         ) : null}
-        {!selectedDiff && props.selectedTurn ? (
+        {!selectedDiff && props.selectedTurn && diffLoadState.kind !== "idle" && diffLoadState.kind !== "skipped" ? (
           <div className="mb-2 rounded-md border border-border bg-panel px-2 py-1 text-[11px] text-muted-foreground">
             Current diff is outside Turn {props.selectedTurn.index}. Select a scoped file to load its working-tree diff.
           </div>
@@ -65,6 +77,12 @@ export function ScopedDiffPane(props: ScopedDiffPaneProps) {
           <EmptyState title={props.text.workspace.state.noDiff} />
         ) : props.sessionDiffStatus === "loading" && !selectedDiff ? (
           <EmptyState title="Loading diff..." />
+        ) : !selectedDiff ? (
+          <EmptyState
+            action={props.onRetryDiff ? <LoadDiffButton onClick={props.onRetryDiff} /> : null}
+            description={selectedFile?.path}
+            title="Click to load Diff"
+          />
         ) : props.diffMode === "sideBySide" ? (
           <SideBySideDiff lines={lines} text={props.text} />
         ) : (
@@ -72,6 +90,14 @@ export function ScopedDiffPane(props: ScopedDiffPaneProps) {
         )}
       </div>
     </div>
+  );
+}
+
+function LoadDiffButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button className="rounded-md border border-border bg-background px-3 py-1.5 text-xs text-foreground hover:bg-muted" onClick={onClick} type="button">
+      Load Diff
+    </button>
   );
 }
 
@@ -110,7 +136,7 @@ function DiffHeader({
       <span className="flex shrink-0 items-center gap-3">
         <span className="text-muted-foreground">
           {selectedTurn ? `Turn ${selectedTurn.index}` : "Session"}
-          {source ? ` · ${source}` : ""}
+          {source && source !== "skippedTooManyFiles" ? ` · ${source}` : ""}
         </span>
         <span><span className="text-success">+{file?.additions ?? 0}</span> <span className="text-danger">-{file?.deletions ?? 0}</span></span>
         <DiffToolButton label={text.review.copy} onClick={() => copyToClipboard(file?.path ?? "", onPreview, text.review.copy)}><Copy className="h-3.5 w-3.5" /></DiffToolButton>

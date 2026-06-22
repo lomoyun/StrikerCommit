@@ -21,14 +21,16 @@ import type {
   SessionTurn,
   SessionTurnShell,
 } from "../../types/contracts";
-import { reviewSessionFileDiffKey, reviewSessionInsightScopeKey, reviewSessionTurnKey } from "./progressiveLoadingModel";
+import { canRequestProgressiveResource, isStalePreloadGeneration, mergeTurnDetail, preloadContextKey, preloadEligibleFiles, pruneRecordByLimit, reviewSessionFileDiffKey, reviewSessionInsightScopeKey, reviewSessionTurnKey, type PreloadFileCandidate } from "./progressiveLoadingModel";
 
 const selectedSessionPreferenceKey = "adw.selectedReviewSessionId";
 const preloadDisabledPreferenceKey = "adw.session.preloadDisabled";
+const preloadDelayMs = 500;
 const maxConcurrentPreloads = 2;
+const maxCachedFileDiffs = 50;
 
 export interface SessionPreloadRequest {
-  activeFilePaths: string[];
+  activeFiles: PreloadFileCandidate[];
   nextTurnId?: string;
   reviewSessionId: string;
   selectedFilePath?: string | null;
@@ -36,6 +38,7 @@ export interface SessionPreloadRequest {
 }
 
 interface PreloadJob {
+  generation: number;
   key: string;
   run: () => Promise<void>;
 }
@@ -98,10 +101,13 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
   const turnStatusRef = useRef<Record<string, AsyncStatus>>({});
   const fileDiffStatusRef = useRef<Record<string, AsyncStatus>>({});
   const insightStatusRef = useRef<Record<string, AsyncStatus>>({});
+  const fileDiffCacheKeys = useRef<Set<string>>(new Set());
   const preloadQueue = useRef<PreloadJob[]>([]);
   const queuedPreloadKeys = useRef<Set<string>>(new Set());
   const activePreloadCount = useRef(0);
   const preloadTimer = useRef<number | null>(null);
+  const preloadContext = useRef<string | null>(null);
+  const preloadGeneration = useRef(0);
 
   const selectedSessionShell = selectedSessionId ? sessionShellById[selectedSessionId] ?? null : null;
   const selectedSession = useMemo(() => {
@@ -228,7 +234,7 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
   }, [refresh]);
 
   const loadTurn = useCallback(async (reviewSessionId: string, turnId: string) => {
-    if (turnStatusRef.current[turnId] === "loading" || turnStatusRef.current[turnId] === "success") {
+    if (!canRequestProgressiveResource(turnStatusRef.current[turnId])) {
       return;
     }
     const requestKey = reviewSessionTurnKey(reviewSessionId, turnId);
@@ -261,7 +267,7 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
 
   const loadFileDiff = useCallback(async (reviewSessionId: string, filePath: string, turnId?: string) => {
     const key = reviewSessionFileDiffKey(reviewSessionId, filePath, turnId);
-    if (fileDiffStatusRef.current[key] === "loading" || fileDiffStatusRef.current[key] === "success") {
+    if (!canRequestProgressiveResource(fileDiffStatusRef.current[key])) {
       return;
     }
     const requestId = nextRequestId(fileDiffRequests.current, key);
@@ -274,12 +280,17 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
     try {
       const result = await getReviewSessionFileDiff(reviewSessionId, filePath, turnId);
       if (!isLatestRequest(fileDiffRequests.current, key, requestId)) return;
-      setFileDiffByKey((current) => ({ ...current, [key]: result }));
+      setFileDiffByKey((current) => {
+        const next = pruneRecordByLimit({ ...current, [key]: result }, maxCachedFileDiffs, [key]);
+        fileDiffCacheKeys.current = new Set(Object.keys(next));
+        return next;
+      });
       setFileDiffStatusByKey((current) => {
-        const next = { ...current, [key]: "success" as AsyncStatus };
+        const next = pruneRecordByLimit({ ...current, [key]: "success" as AsyncStatus }, maxCachedFileDiffs, [...fileDiffCacheKeys.current, key]);
         fileDiffStatusRef.current = next;
         return next;
       });
+      setFileDiffErrorByKey((current) => pruneRecordByLimit(current, maxCachedFileDiffs, [...fileDiffCacheKeys.current, key]));
     } catch (cause) {
       if (!isLatestRequest(fileDiffRequests.current, key, requestId)) return;
       setFileDiffErrorByKey((current) => ({ ...current, [key]: toAppError(cause) }));
@@ -293,7 +304,7 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
 
   const loadInsight = useCallback(async (scope: ReviewSessionInsightScope) => {
     const key = reviewSessionInsightScopeKey(scope);
-    if (insightStatusRef.current[key] === "loading" || insightStatusRef.current[key] === "success") {
+    if (!canRequestProgressiveResource(insightStatusRef.current[key])) {
       return;
     }
     const requestId = nextRequestId(insightRequests.current, key);
@@ -325,28 +336,31 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
 
   function preloadSessionResources(request: SessionPreloadRequest) {
     if (isPreloadDisabled()) return;
+    const nextContext = preloadContextKey(request);
+    if (preloadContext.current !== nextContext) {
+      preloadContext.current = nextContext;
+      preloadGeneration.current += 1;
+      clearQueuedPreloads();
+    }
+    const generation = preloadGeneration.current;
     const scopedTurnId = request.selectedTurnId && request.selectedTurnId !== "all" ? request.selectedTurnId : undefined;
     if (scopedTurnId) {
       enqueuePreload({
+        generation,
         key: `turn:${reviewSessionTurnKey(request.reviewSessionId, scopedTurnId)}`,
         run: () => loadTurn(request.reviewSessionId, scopedTurnId),
       });
     }
-    if (request.selectedFilePath) {
-      enqueuePreload({
-        key: `file:${reviewSessionFileDiffKey(request.reviewSessionId, request.selectedFilePath, scopedTurnId)}`,
-        run: () => loadFileDiff(request.reviewSessionId, request.selectedFilePath as string, scopedTurnId),
-      });
-    }
     if (request.nextTurnId && request.nextTurnId !== scopedTurnId) {
       enqueuePreload({
+        generation,
         key: `turn:${reviewSessionTurnKey(request.reviewSessionId, request.nextTurnId)}`,
         run: () => loadTurn(request.reviewSessionId, request.nextTurnId as string),
       });
     }
-    for (const filePath of request.activeFilePaths.slice(0, 3)) {
-      if (filePath === request.selectedFilePath) continue;
+    for (const filePath of preloadEligibleFiles(request.activeFiles, request.selectedFilePath)) {
       enqueuePreload({
+        generation,
         key: `file:${reviewSessionFileDiffKey(request.reviewSessionId, filePath, scopedTurnId)}`,
         run: () => loadFileDiff(request.reviewSessionId, filePath, scopedTurnId),
       });
@@ -356,6 +370,14 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    fileDiffCacheKeys.current = new Set();
+    fileDiffStatusRef.current = {};
+    setFileDiffByKey({});
+    setFileDiffStatusByKey({});
+    setFileDiffErrorByKey({});
+  }, [repositoryPath]);
 
   return {
     sessions,
@@ -391,6 +413,7 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
   };
 
   function enqueuePreload(job: PreloadJob) {
+    if (isStalePreloadGeneration(job.generation, preloadGeneration.current)) return;
     if (queuedPreloadKeys.current.has(job.key)) return;
     queuedPreloadKeys.current.add(job.key);
     preloadQueue.current.push(job);
@@ -402,18 +425,21 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
     preloadTimer.current = window.setTimeout(() => {
       preloadTimer.current = null;
       runPreloadQueue();
-    }, 80);
+    }, preloadDelayMs);
   }
 
   function runPreloadQueue() {
     if (isPreloadDisabled()) {
-      preloadQueue.current = [];
-      queuedPreloadKeys.current.clear();
+      clearQueuedPreloads();
       return;
     }
     while (activePreloadCount.current < maxConcurrentPreloads && preloadQueue.current.length) {
       const job = preloadQueue.current.shift();
       if (!job) return;
+      if (isStalePreloadGeneration(job.generation, preloadGeneration.current)) {
+        queuedPreloadKeys.current.delete(job.key);
+        continue;
+      }
       activePreloadCount.current += 1;
       void job.run().finally(() => {
         activePreloadCount.current -= 1;
@@ -422,6 +448,15 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
           schedulePreloadPump();
         }
       });
+    }
+  }
+
+  function clearQueuedPreloads() {
+    preloadQueue.current = [];
+    queuedPreloadKeys.current.clear();
+    if (preloadTimer.current !== null) {
+      window.clearTimeout(preloadTimer.current);
+      preloadTimer.current = null;
     }
   }
 }
@@ -543,7 +578,7 @@ function updateTurnDetail(
     ...detailsById,
     [reviewSessionId]: {
       ...current,
-      turns: current.turns.map((item) => item.id === turn.id ? turn : item),
+      turns: mergeTurnDetail(current.turns, turn),
     },
   };
 }

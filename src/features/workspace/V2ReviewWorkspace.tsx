@@ -63,7 +63,6 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
     [props.data.reviewSession.turns, props.selectedTurnId],
   );
   const onLoadFileDiff = props.onLoadFileDiff;
-  const onLoadTurn = props.onLoadTurn;
   const onPreloadResources = props.onPreloadResources;
   const selectedTurnStatus = selectedTurn ? props.turnStatusById?.[selectedTurn.id] : undefined;
   const selectedTurnError = selectedTurn ? props.turnErrorById?.[selectedTurn.id]?.message : null;
@@ -94,22 +93,12 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
   useEffect(() => {
     if (!activeFilePath) return;
     window.localStorage.setItem(selectedSessionFilePreferenceKey, activeFilePath);
-    onLoadFileDiff?.(
-      reviewSessionId,
-      activeFilePath,
-      scopedTurnId,
-    );
-  }, [activeFilePath, onLoadFileDiff, reviewSessionId, scopedTurnId]);
-
-  useEffect(() => {
-    if (!scopedTurnId) return;
-    onLoadTurn?.(reviewSessionId, scopedTurnId);
-  }, [onLoadTurn, reviewSessionId, scopedTurnId]);
+  }, [activeFilePath]);
 
   useEffect(() => {
     if (!activeFilePath) return;
     onPreloadResources?.({
-      activeFilePaths: reviewFiles.map((file) => file.path),
+      activeFiles: reviewFiles,
       nextTurnId,
       reviewSessionId,
       selectedFilePath: activeFilePath,
@@ -134,7 +123,7 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
             id: "turns",
             label: props.text.workspace.timeline.title,
             defaultSize: 220,
-            minSize: 180,
+            minSize: 150,
             maxSize: 360,
             children: (
               <TurnTimeline
@@ -151,7 +140,7 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
             id: "files",
             label: props.text.review.files,
             defaultSize: 250,
-            minSize: 200,
+            minSize: 160,
             maxSize: 420,
             children: (
               <FileGroups
@@ -164,6 +153,10 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
                 selectedTurnStatus={selectedTurnStatus}
                 text={props.text}
                 onDecisionChange={props.onDecisionChange}
+                onRetryTurn={() => {
+                  if (!selectedTurn) return;
+                  props.onLoadTurn?.(reviewSessionId, selectedTurn.id);
+                }}
                 onSelectFile={selectReviewFile}
               />
             ),
@@ -172,9 +165,9 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
             id: "diff",
             label: "Diff",
             defaultSize: 760,
-            minSize: 420,
+            minSize: 300,
             children: (
-              <div className="grid h-full min-h-0 grid-rows-[38px_minmax(0,1fr)]">
+              <div className="grid h-full min-h-0 grid-rows-[38px_minmax(0,1fr)] overflow-hidden">
                 <ReviewToolbar diffMode={props.diffMode} fileCount={reviewFiles.length} stats={stats} text={props.text} onDiffModeChange={props.onDiffModeChange} />
                 <ScopedDiffPane
                   data={props.data}
@@ -187,6 +180,10 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
                   sessionDiffStatus={activeSessionDiffStatus}
                   text={props.text}
                   onPreview={props.onPreview}
+                  onRetryDiff={() => {
+                    if (!activeFilePath) return;
+                    onLoadFileDiff?.(reviewSessionId, activeFilePath, scopedTurnId);
+                  }}
                   onSelectFile={selectReviewFile}
                 />
               </div>
@@ -303,6 +300,7 @@ function FileGroups({
   selectedTurnStatus,
   text,
   onDecisionChange,
+  onRetryTurn,
   onSelectFile,
 }: {
   cleanup: V2Data["cleanup"];
@@ -314,11 +312,12 @@ function FileGroups({
   selectedTurnStatus?: AsyncStatus;
   text: V2Copy;
   onDecisionChange: (path: string, decision: ReviewDecision) => void;
+  onRetryTurn?: () => void;
   onSelectFile: (change: FileChange) => void;
 }) {
   const groups = groupReviewFiles(files);
   return (
-    <aside className="workspace-scrollbar min-h-0 overflow-auto border-r border-border bg-subtle p-3">
+    <aside className="workspace-scrollbar h-full min-h-0 overflow-auto border-r border-border bg-subtle p-3">
       <TurnScopePanel
         cleanup={cleanup}
         commitPlan={commitPlan}
@@ -328,6 +327,7 @@ function FileGroups({
         turn={selectedTurn}
         turnError={selectedTurnError}
         turnStatus={selectedTurnStatus}
+        onRetryTurn={onRetryTurn}
       />
       {!files.length ? (
         <p className="mb-4 rounded border border-border bg-background px-3 py-2 text-xs text-muted-foreground">

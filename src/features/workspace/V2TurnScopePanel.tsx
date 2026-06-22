@@ -15,6 +15,7 @@ interface TurnScopePanelProps {
   turn: SessionTurn | null;
   turnError?: string | null;
   turnStatus?: AsyncStatus;
+  onRetryTurn?: () => void;
 }
 
 export function TurnScopePanel(props: TurnScopePanelProps) {
@@ -40,7 +41,7 @@ export function TurnScopePanel(props: TurnScopePanelProps) {
       <ScopeStats summary={summary} text={props.text} />
       {props.turn ? (
         <>
-          <TurnLoadState error={props.turnError} status={props.turnStatus} />
+          <TurnLoadState error={props.turnError} status={props.turnStatus} onRetry={props.onRetryTurn} />
           <Conversation text={props.text} turn={props.turn} />
           <CommandList text={props.text} turn={props.turn} />
           <RiskList reasons={summary.riskReasons} text={props.text} />
@@ -62,12 +63,17 @@ export function TurnScopePanel(props: TurnScopePanelProps) {
   );
 }
 
-function TurnLoadState({ error, status }: { error?: string | null; status?: AsyncStatus }) {
+function TurnLoadState({ error, onRetry, status }: { error?: string | null; onRetry?: () => void; status?: AsyncStatus }) {
   if (status !== "loading" && !error) return null;
   if (error) {
     return (
-      <div className="rounded border border-danger/30 bg-danger/10 px-2 py-1 text-[11px] text-danger">
-        {error}
+      <div className="flex items-center justify-between gap-2 rounded border border-danger/30 bg-danger/10 px-2 py-1 text-[11px] text-danger">
+        <span className="min-w-0 truncate">{error}</span>
+        {onRetry ? (
+          <button className="shrink-0 rounded border border-current/30 px-1.5 py-0.5 hover:bg-danger/10" onClick={onRetry} type="button">
+            Retry
+          </button>
+        ) : null}
       </div>
     );
   }

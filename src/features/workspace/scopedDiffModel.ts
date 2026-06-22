@@ -1,6 +1,8 @@
 import type { FileDiff, SessionTurn } from "../../types/contracts";
 import type { ReviewFile } from "../../types/reviewSession";
 
+export const skippedDiffSnapshotMessage = "Turn snapshot was skipped. Click to load this file diff.";
+
 export function diffForScope(selectedDiff: FileDiff | null, files: ReviewFile[], turn?: SessionTurn | null, selectedFilePath?: string | null) {
   const selectedPath = selectedFilePath ?? selectedDiff?.path ?? files[0]?.path;
   const snapshot = selectedPath ? snapshotDiffForPath(turn, selectedPath) : null;
@@ -16,6 +18,13 @@ export function snapshotDiffForPath(turn: SessionTurn | null | undefined, path: 
 export function diffSnapshotWarning(turn: SessionTurn | null | undefined, path?: string) {
   if (!path) return undefined;
   return turn?.changedFiles.find((file) => file.path === path)?.diffSnapshot?.warning;
+}
+
+export function visibleDiffSnapshotWarning(turn: SessionTurn | null | undefined, path?: string, liveDiff?: FileDiff | null) {
+  if (liveDiff) return undefined;
+  const snapshot = path ? turn?.changedFiles.find((file) => file.path === path)?.diffSnapshot : undefined;
+  if (snapshot?.source === "skippedTooManyFiles") return skippedDiffSnapshotMessage;
+  return snapshot?.warning;
 }
 
 export function diffSnapshotSource(turn: SessionTurn | null | undefined, path?: string) {

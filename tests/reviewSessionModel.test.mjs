@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { assessRisk, buildCommitPlan, buildReviewFile, buildReviewSession } from "../.tmp/review-session-test/src/features/workspace/reviewSessionModel.js";
 import { usefulDroppedPaths } from "../.tmp/review-session-test/src/features/workspace/projectDropModel.js";
-import { nextPreloadTurnId, reviewSessionFileDiffKey, reviewSessionInsightScopeKey, reviewSessionTurnKey } from "../.tmp/review-session-test/src/features/workspace/progressiveLoadingModel.js";
-import { diffForScope, diffSnapshotWarning } from "../.tmp/review-session-test/src/features/workspace/scopedDiffModel.js";
+import { canRequestProgressiveResource, diffSnapshotForPath, isStalePreloadGeneration, mergeTurnDetail, nextPreloadTurnId, preloadContextKey, preloadEligibleFiles, progressiveLoadState, pruneRecordByLimit, reviewSessionFileDiffKey, reviewSessionInsightScopeKey, reviewSessionTurnKey } from "../.tmp/review-session-test/src/features/workspace/progressiveLoadingModel.js";
+import { diffForScope, diffSnapshotWarning, skippedDiffSnapshotMessage, visibleDiffSnapshotWarning } from "../.tmp/review-session-test/src/features/workspace/scopedDiffModel.js";
 import { buildTurnEventGroups, eventsForTurn } from "../.tmp/review-session-test/src/features/workspace/turnEventModel.js";
 import { buildTurnScopeSummary, pathsForTurn, scopedCleanup, scopedCommitCounts, scopedRisk } from "../.tmp/review-session-test/src/features/workspace/turnScopeModel.js";
 import { buildLiveV2Data } from "../.tmp/review-session-test/src/features/workspace/v2Model.js";
@@ -131,6 +131,20 @@ run("prefers persisted turn diff snapshot over current selected diff", () => {
   assert.equal(diffSnapshotWarning(turn, "src/scoped.ts"), "captured at session time");
 });
 
+run("hides skipped snapshot warning when on-demand diff is loaded", () => {
+  const scopedFiles = [buildReviewFile(file("src/large.ts", "modified"), [])];
+  const turn = sessionTurn("turn-large", [scopedFiles[0]]);
+  const warning = "Diff snapshot skipped because this turn changed too many files";
+  turn.changedFiles[0].diffSnapshot = {
+    source: "skippedTooManyFiles",
+    capturedAt: "1765321200",
+    warning,
+  };
+
+  assert.equal(visibleDiffSnapshotWarning(turn, "src/large.ts"), skippedDiffSnapshotMessage);
+  assert.equal(visibleDiffSnapshotWarning(turn, "src/large.ts", diff("src/large.ts")), undefined);
+});
+
 run("keeps only useful absolute project drop paths", () => {
   assert.deepEqual(usefulDroppedPaths([
     { path: "E:\\projects\\StrikerCommit" },
@@ -167,6 +181,77 @@ run("selects the next preload turn without treating the synthetic all scope as a
   assert.equal(nextPreloadTurnId(turns, "turn-1"), "turn-2");
   assert.equal(nextPreloadTurnId(turns, "turn-2"), undefined);
   assert.equal(nextPreloadTurnId(turns, "missing"), "turn-1");
+});
+
+run("derives progressive load state for foreground background cache errors and skipped snapshots", () => {
+  const turn = sessionTurn("turn-large", [buildReviewFile(file("src/large.ts", "modified"), [])]);
+  turn.changedFiles[0].diffSnapshot = {
+    source: "skippedTooManyFiles",
+    capturedAt: "1765321200",
+    warning: "Diff snapshot skipped because this turn changed too many files",
+  };
+
+  assert.deepEqual(progressiveLoadState({ status: "idle" }), { kind: "idle", retryable: false, source: "none" });
+  assert.deepEqual(progressiveLoadState({ status: "loading" }), { kind: "loading", retryable: false, source: "foreground" });
+  assert.deepEqual(progressiveLoadState({ background: true, status: "loading" }), { kind: "backgroundLoading", retryable: false, source: "background" });
+  assert.deepEqual(progressiveLoadState({ payload: diff("src/large.ts"), status: "loading" }), { kind: "success", retryable: false, source: "cache" });
+  assert.deepEqual(progressiveLoadState({ error: { code: "DiffFailed", message: "failed", recoverable: false } }), {
+    error: { code: "DiffFailed", message: "failed", recoverable: false },
+    kind: "error",
+    retryable: false,
+    source: "foreground",
+  });
+  assert.deepEqual(progressiveLoadState({ snapshot: diffSnapshotForPath(turn, "src/large.ts") }), { kind: "skipped", retryable: true, source: "snapshot" });
+});
+
+run("allows progressive resource requests only for idle or retryable failed states", () => {
+  assert.equal(canRequestProgressiveResource(undefined), true);
+  assert.equal(canRequestProgressiveResource("idle"), true);
+  assert.equal(canRequestProgressiveResource("error"), true);
+  assert.equal(canRequestProgressiveResource("loading"), false);
+  assert.equal(canRequestProgressiveResource("success"), false);
+});
+
+run("merges selected turn detail without replacing unrelated turn shells", () => {
+  const first = sessionTurn("turn-1", []);
+  const second = sessionTurn("turn-2", []);
+  const detail = { ...second, commands: [{ command: "npm test", status: "success" }] };
+
+  const merged = mergeTurnDetail([first, second], detail);
+
+  assert.equal(merged[0], first);
+  assert.equal(merged[1], detail);
+});
+
+run("builds preload context keys and rejects stale preload generations", () => {
+  assert.equal(preloadContextKey({ reviewSessionId: "session-1" }), "session-1:all:none");
+  assert.equal(
+    preloadContextKey({ reviewSessionId: "session-1", selectedFilePath: "src/app.ts", selectedTurnId: "turn-2" }),
+    "session-1:turn-2:src/app.ts",
+  );
+  assert.equal(isStalePreloadGeneration(2, 2), false);
+  assert.equal(isStalePreloadGeneration(1, 2), true);
+});
+
+run("selects only eligible high-value files for background preload", () => {
+  const candidates = [
+    preloadFile("src/core.ts", "modified", 12, 3, "task", "core_change"),
+    preloadFile("src/large.ts", "modified", 300, 160, "task", "core_change"),
+    preloadFile("debug/output.log", "modified", 1, 1, "debug", "unknown"),
+    preloadFile("src/generated.ts", "modified", 1, 1, "task", "generated"),
+    preloadFile("assets/image.png", "modified", 1, 1, "task", "core_change", true),
+    preloadFile("tmp/result.json", "untracked", 0, 0, "temp", "unknown"),
+    preloadFile("src/related.ts", "modified", 2, 1, "related", "unknown"),
+  ];
+
+  assert.deepEqual(preloadEligibleFiles(candidates, "src/core.ts"), ["src/related.ts"]);
+  assert.deepEqual(preloadEligibleFiles(candidates, null), ["src/core.ts", "src/related.ts"]);
+});
+
+run("prunes keyed records while preserving protected cache entries", () => {
+  const pruned = pruneRecordByLimit({ a: 1, b: 2, c: 3, d: 4 }, 2, ["b"]);
+
+  assert.deepEqual(pruned, { d: 4, b: 2 });
 });
 
 run("groups structured turn events for prompt trace", () => {
@@ -219,6 +304,10 @@ function repositoryStatus(changes) {
 
 function file(path, status, additions = 1, deletions = 0) {
   return { path, status, additions, deletions, isBinary: false };
+}
+
+function preloadFile(path, status, additions, deletions, group, role, isBinary = false) {
+  return { path, status, additions, deletions, group, role, isBinary };
 }
 
 function cleanupItem(path, action) {

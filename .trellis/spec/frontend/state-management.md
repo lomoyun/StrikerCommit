@@ -33,6 +33,17 @@ Do not store full diffs, raw AI responses, or large cleanup results in a global 
 - User data and task history persist in SQLite through Rust.
 - Frontend may persist UI preferences such as pane size or theme, but must not become the source of truth for tasks.
 
+## Session Progressive Loading
+
+Session review uses a two-layer loading model:
+
+- Fast layer: Session shell, Turn shells, file metadata, counts, statuses, and risk summaries render first.
+- Deep layer: Turn details, prompt trace, commands, AI insight, and file diffs load only from explicit selection, scoped retry, or delayed background preload.
+
+Foreground user actions must win over background work. File diff loading should happen when a user selects or retries a file, and selected Turn detail should load when a user selects or retries a Turn. Do not add effects that automatically foreground-load the default file or restored Turn on Session entry.
+
+Background preload must be bounded, delayed, and disposable. Use a context key or generation token to clear or ignore queued preload work when the Session, Turn, or selected file changes. Preload only eligible files: skip selected, binary, large, untracked, generated, debug/temp/log, and build-output files. Keep diff caches scoped and bounded, and clear them when switching repositories.
+
 ## Anti-Patterns
 
 - Duplicating the same backend result in multiple stores.
