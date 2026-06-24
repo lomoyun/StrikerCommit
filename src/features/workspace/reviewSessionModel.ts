@@ -15,6 +15,7 @@ import type {
   RiskLevel,
   RiskReason,
 } from "../../types/reviewSession";
+import { v2CopyEn } from "../../lib/i18n/v2CopyEn";
 
 const largeDiffFileThreshold = 10;
 const largeDiffLineThreshold = 500;
@@ -45,8 +46,8 @@ function buildDefaultTurns(status: RepositoryStatus): SessionTurn[] {
     id: `turn:${status.path}:${status.head}:1`,
     sessionId: `review:${status.path}:${status.head}`,
     index: 1,
-    userMessageSummary: "Current working changes",
-    assistantMessageSummary: "Current repository snapshot captured",
+    userMessageSummary: v2CopyEn.models.reviewSession.currentWorkingChanges,
+    assistantMessageSummary: v2CopyEn.models.reviewSession.currentSnapshotCaptured,
     startedAt: status.scanStartedAt,
     commands: [
       { command: "git status", status: "success" },
@@ -57,11 +58,11 @@ function buildDefaultTurns(status: RepositoryStatus): SessionTurn[] {
       status: change.status,
       additions: change.additions,
       deletions: change.deletions,
-      reason: "current git status",
+      reason: v2CopyEn.models.reviewSession.currentGitStatus,
       diffSnapshot: {
         source: "currentWorkingTree",
         capturedAt: status.scanStartedAt,
-        warning: "Live review uses current working-tree diff until persisted session snapshot is created.",
+        warning: v2CopyEn.models.reviewSession.liveReviewWarning,
       },
     })),
     transcript: [],
@@ -71,13 +72,13 @@ function buildDefaultTurns(status: RepositoryStatus): SessionTurn[] {
       source: "localRules",
       generatedAt: status.scanStartedAt,
       riskScore: status.changes.length ? 20 : 0,
-      riskReasons: status.changes.length ? ["Live working changes require review"] : [],
-      suggestedVerification: ["Review scoped diff"],
+      riskReasons: status.changes.length ? [v2CopyEn.models.reviewSession.liveWorkingChangesRisk] : [],
+      suggestedVerification: [v2CopyEn.models.reviewSession.reviewScopedDiff],
       commitType: "chore",
       commitMessage: "chore(session): review working changes",
       includedFiles: status.changes.map((change) => change.path),
       excludedFiles: [],
-      warnings: ["Live analysis is regenerated from current repository state."],
+      warnings: [v2CopyEn.models.reviewSession.liveAnalysisWarning],
     },
     status: status.isDirty ? "edited" : "completed",
   }];
@@ -148,11 +149,11 @@ export function buildCommitPlan(files: ReviewFile[], risk: RiskAssessment, input
 }
 
 function buildAgentSession(input: BuildReviewSessionInput): AgentSession {
-  const title = input.selectedTask?.title ?? "Current review";
+  const title = input.selectedTask?.title ?? v2CopyEn.models.reviewSession.currentReview;
   return {
     id: input.selectedTask?.id ?? `session:${input.repositoryStatus.head}`,
     title,
-    prompt: input.summary?.mainChanges[0] ?? "No prompt captured yet",
+    prompt: input.summary?.mainChanges[0] ?? v2CopyEn.models.reviewSession.noPromptCaptured,
     agentName: "ADW",
     repositoryPath: input.repositoryPath,
     branchAtStart: input.repositoryStatus.branch,
@@ -220,10 +221,10 @@ function reason(type: RiskReason["type"], message: string, files: ReviewFile[]):
 
 function commitChecks(recommendedFiles: string[], excludedFiles: string[], risk: RiskAssessment, cleanup: CleanupSuggestion[]): CommitCheck[] {
   return [
-    check("Files selected for commit", recommendedFiles.length > 0),
-    check("Cleanup reviewed", !cleanup.some((item) => item.action === "delete" || item.requiresConfirmation), "Cleanup items still need review."),
-    check("Risk acceptable", risk.level !== "high", "High risk requires manual review."),
-    check("Excluded files separated", excludedFiles.length >= 0),
+    check(v2CopyEn.models.reviewSession.checkFilesSelected, recommendedFiles.length > 0),
+    check(v2CopyEn.models.reviewSession.checkCleanupReviewed, !cleanup.some((item) => item.action === "delete" || item.requiresConfirmation), v2CopyEn.models.reviewSession.checkCleanupReason),
+    check(v2CopyEn.models.reviewSession.checkRiskAcceptable, risk.level !== "high", v2CopyEn.models.reviewSession.checkHighRiskReason),
+    check(v2CopyEn.models.reviewSession.checkExcludedSeparated, excludedFiles.length >= 0),
   ];
 }
 
@@ -257,7 +258,7 @@ function impactedAreas(files: ReviewFile[]): string[] {
 }
 
 function defaultVerification(files: ReviewFile[]): string[] {
-  return files.some((file) => file.role === "test") ? ["Run changed tests"] : ["Run lint", "Run build"];
+  return files.some((file) => file.role === "test") ? [v2CopyEn.models.reviewSession.runChangedTests] : [v2CopyEn.models.reviewSession.runLint, v2CopyEn.models.reviewSession.runBuild];
 }
 
 function riskWeight(type: RiskReason["type"]): number {

@@ -4,6 +4,7 @@ import { evidenceCopy, evidenceLabel, type EvidenceLevel } from "./evidenceModel
 import type { CommitProposal } from "./commitProposalModel";
 import type { PartialReviewContext, ReviewContextView } from "./reviewContextModel";
 import { turnFileGroupFor, turnFileGroupLabels, type TurnFileGroupId } from "./turnFileGroupingModel";
+import { v2CopyEn } from "../../lib/i18n/v2CopyEn";
 
 export type FactChainColumnId = "git" | "session" | "turn" | "file" | "commit";
 export type FactChainTruthLayer = "fact" | "derivedView" | "reference" | "annotation" | "proposal" | "commandPlan";
@@ -102,11 +103,11 @@ export interface FactChainPersistenceBoundary {
 }
 
 const columnLabels: Record<FactChainColumnId, string> = {
-  commit: "Commit / Proposal",
-  file: "File",
-  git: "Git",
-  session: "Session",
-  turn: "Turn",
+  commit: v2CopyEn.models.factChain.columnCommit,
+  file: v2CopyEn.models.factChain.columnFile,
+  git: v2CopyEn.models.factChain.columnGit,
+  session: v2CopyEn.models.factChain.columnSession,
+  turn: v2CopyEn.models.factChain.columnTurn,
 };
 
 const classificationMap: Record<FactChainObjectKind, FactChainClassification> = {
@@ -114,92 +115,92 @@ const classificationMap: Record<FactChainObjectKind, FactChainClassification> = 
     editableByUser: true,
     kind: "commitProposal",
     layer: "proposal",
-    sourceOfTruth: "Frontend proposal model until a real commit is recorded.",
-    userCanEdit: "Message, included files, and exclusion choices as a proposal only.",
+    sourceOfTruth: v2CopyEn.models.factChain.classification.commitProposalSource,
+    userCanEdit: v2CopyEn.models.factChain.classification.commitProposalEdit,
   },
   contextPack: {
     editableByUser: true,
     kind: "contextPack",
     layer: "reference",
-    sourceOfTruth: "User-created reference set built on immutable Session and Turn facts.",
-    userCanEdit: "Order, notes, included references, and export wording.",
+    sourceOfTruth: v2CopyEn.models.factChain.classification.contextPackSource,
+    userCanEdit: v2CopyEn.models.factChain.classification.contextPackEdit,
   },
   contextPackItem: {
     editableByUser: true,
     kind: "contextPackItem",
     layer: "reference",
-    sourceOfTruth: "Reference to Session, Turn, File, Diff, or prompt trace evidence.",
-    userCanEdit: "Reference inclusion, ordering, and human note.",
+    sourceOfTruth: v2CopyEn.models.factChain.classification.contextPackItemSource,
+    userCanEdit: v2CopyEn.models.factChain.classification.contextPackItemEdit,
   },
   curatedView: {
     editableByUser: true,
     kind: "curatedView",
     layer: "derivedView",
-    sourceOfTruth: "Ordered references to original Session Turns.",
-    userCanEdit: "Visibility, order, and annotations; never raw Turn facts.",
+    sourceOfTruth: v2CopyEn.models.factChain.classification.curatedViewSource,
+    userCanEdit: v2CopyEn.models.factChain.classification.curatedViewEdit,
   },
   diff: {
     editableByUser: false,
     kind: "diff",
     layer: "fact",
-    sourceOfTruth: "Git diff or captured Turn diff snapshot.",
-    userCanEdit: "Nothing. Users can only annotate or reference it.",
+    sourceOfTruth: v2CopyEn.models.factChain.classification.diffSource,
+    userCanEdit: v2CopyEn.models.factChain.classification.diffEdit,
   },
   file: {
     editableByUser: false,
     kind: "file",
     layer: "fact",
-    sourceOfTruth: "Git status, captured snapshot, or persisted Session file record.",
-    userCanEdit: "Nothing. Users can only assign decisions or references around it.",
+    sourceOfTruth: v2CopyEn.models.factChain.classification.fileSource,
+    userCanEdit: v2CopyEn.models.factChain.classification.fileEdit,
   },
   gitBranch: {
     editableByUser: false,
     kind: "gitBranch",
     layer: "fact",
-    sourceOfTruth: "Git repository state or captured workspace snapshot.",
-    userCanEdit: "Nothing. Manual assignment creates an Assigned reference, not branch history.",
+    sourceOfTruth: v2CopyEn.models.factChain.classification.gitBranchSource,
+    userCanEdit: v2CopyEn.models.factChain.classification.gitBranchEdit,
   },
   gitCommit: {
     editableByUser: false,
     kind: "gitCommit",
     layer: "fact",
-    sourceOfTruth: "Git history or product-recorded commit attribution.",
-    userCanEdit: "Nothing. Users can create proposals or annotations.",
+    sourceOfTruth: v2CopyEn.models.factChain.classification.gitCommitSource,
+    userCanEdit: v2CopyEn.models.factChain.classification.gitCommitEdit,
   },
   gitRepository: {
     editableByUser: false,
     kind: "gitRepository",
     layer: "fact",
-    sourceOfTruth: "Repository path and Git metadata.",
-    userCanEdit: "Nothing. Users can open or scan a different repository.",
+    sourceOfTruth: v2CopyEn.models.factChain.classification.gitRepositorySource,
+    userCanEdit: v2CopyEn.models.factChain.classification.gitRepositoryEdit,
   },
   humanNote: {
     editableByUser: true,
     kind: "humanNote",
     layer: "annotation",
-    sourceOfTruth: "User-authored annotation.",
-    userCanEdit: "Text and placement.",
+    sourceOfTruth: v2CopyEn.models.factChain.classification.humanNoteSource,
+    userCanEdit: v2CopyEn.models.factChain.classification.humanNoteEdit,
   },
   session: {
     editableByUser: false,
     kind: "session",
     layer: "fact",
-    sourceOfTruth: "Captured or imported Agent Session record.",
-    userCanEdit: "Nothing. Users can create views or references over it.",
+    sourceOfTruth: v2CopyEn.models.factChain.classification.sessionSource,
+    userCanEdit: v2CopyEn.models.factChain.classification.sessionEdit,
   },
   turn: {
     editableByUser: false,
     kind: "turn",
     layer: "fact",
-    sourceOfTruth: "Captured or imported Turn record.",
-    userCanEdit: "Nothing. Users can hide it from a derived view or reference it.",
+    sourceOfTruth: v2CopyEn.models.factChain.classification.turnSource,
+    userCanEdit: v2CopyEn.models.factChain.classification.turnEdit,
   },
   undoPlan: {
     editableByUser: true,
     kind: "undoPlan",
     layer: "commandPlan",
-    sourceOfTruth: "Generated command recommendation based on latest Turn evidence.",
-    userCanEdit: "Copy or discard the command plan; Git performs real state changes.",
+    sourceOfTruth: v2CopyEn.models.factChain.classification.undoPlanSource,
+    userCanEdit: v2CopyEn.models.factChain.classification.undoPlanEdit,
   },
 };
 
@@ -240,26 +241,26 @@ export const factChainPersistenceBoundaries: Record<FactChainPersistenceOwner, F
   backendEvidence: {
     examples: ["Session snapshots", "Turn records", "Diff snapshots", "Known commit attribution"],
     owner: "backendEvidence",
-    restores: "Historical facts and strongest available attribution evidence.",
-    sourceOfTruth: "Rust/Tauri persistence and Git history.",
+    restores: v2CopyEn.models.factChain.persistence.backendEvidenceRestores,
+    sourceOfTruth: v2CopyEn.models.factChain.persistence.backendEvidenceSource,
   },
   backendWorkspace: {
     examples: ["Assigned Session branch", "Commit proposal draft", "Curated View draft"],
     owner: "backendWorkspace",
-    restores: "User-authored workspace relations that should survive refresh and device changes.",
-    sourceOfTruth: "Backend workspace relation tables or commands.",
+    restores: v2CopyEn.models.factChain.persistence.backendWorkspaceRestores,
+    sourceOfTruth: v2CopyEn.models.factChain.persistence.backendWorkspaceSource,
   },
   derivedDraft: {
     examples: ["Unsaved Context Pack draft", "Undo command preview", "Temporary graph highlight"],
     owner: "derivedDraft",
-    restores: "Short-lived planning state only when explicitly persisted by the UI.",
-    sourceOfTruth: "Derived from facts plus user draft actions.",
+    restores: v2CopyEn.models.factChain.persistence.derivedDraftRestores,
+    sourceOfTruth: v2CopyEn.models.factChain.persistence.derivedDraftSource,
   },
   frontendPreference: {
     examples: ["Panel sizes", "expanded groups", "selected ReviewContext", "theme"],
     owner: "frontendPreference",
-    restores: "UI convenience and navigation coordinates.",
-    sourceOfTruth: "URL query state or localStorage preferences.",
+    restores: v2CopyEn.models.factChain.persistence.frontendPreferenceRestores,
+    sourceOfTruth: v2CopyEn.models.factChain.persistence.frontendPreferenceSource,
   },
 };
 

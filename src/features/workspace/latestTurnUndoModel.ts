@@ -1,4 +1,5 @@
 import type { FileChangeStatus, SessionTurn } from "../../types/contracts";
+import { v2CopyEn } from "../../lib/i18n/v2CopyEn";
 
 export type UndoCommandKind = "restore" | "clean";
 export type UndoEligibility = "eligible" | "notLatest" | "noTurn" | "noFiles";
@@ -33,19 +34,19 @@ export function buildLatestTurnUndoPlan(input: LatestTurnUndoPlanInput): LatestT
   const latestTurn = latestTurnFor(input.turns);
   const recoveryCommand = "git stash pop";
   if (!selectedTurn) {
-    return blockedPlan("noTurn", ["Select a concrete Turn before generating undo commands."], recoveryCommand, latestTurn?.id, input.selectedTurnId);
+    return blockedPlan("noTurn", [v2CopyEn.models.latestTurnUndo.blockedNoTurn], recoveryCommand, latestTurn?.id, input.selectedTurnId);
   }
   if (!latestTurn || latestTurn.id !== selectedTurn.id) {
-    return blockedPlan("notLatest", ["Only the latest Turn can generate workspace undo commands."], recoveryCommand, latestTurn?.id, selectedTurn.id, selectedTurn.index);
+    return blockedPlan("notLatest", [v2CopyEn.models.latestTurnUndo.blockedNotLatest], recoveryCommand, latestTurn?.id, selectedTurn.id, selectedTurn.index);
   }
   if (!selectedTurn.changedFiles.length) {
-    return blockedPlan("noFiles", ["The latest Turn did not record changed files."], recoveryCommand, latestTurn.id, selectedTurn.id, selectedTurn.index);
+    return blockedPlan("noFiles", [v2CopyEn.models.latestTurnUndo.blockedNoFiles], recoveryCommand, latestTurn.id, selectedTurn.id, selectedTurn.index);
   }
 
   const files = selectedTurn.changedFiles.map((file) => ({
     commandKind: undoCommandKind(file.status),
     path: file.path,
-    reason: file.reason ?? "changed by latest Turn",
+    reason: file.reason ?? v2CopyEn.models.latestTurnUndo.changedByLatestTurn,
     status: file.status,
   }));
   const restorePaths = files.filter((file) => file.commandKind === "restore").map((file) => file.path);
@@ -68,8 +69,8 @@ export function buildLatestTurnUndoPlan(input: LatestTurnUndoPlanInput): LatestT
     stashCommand,
     turnLabel: `Turn ${selectedTurn.index.toString().padStart(2, "0")}`,
     warnings: [
-      "Commands are suggestions only. Review them in your terminal before execution.",
-      "Run git status after undo and use git stash pop to recover the pre-undo state if needed.",
+      v2CopyEn.models.latestTurnUndo.warningSuggestions,
+      v2CopyEn.models.latestTurnUndo.warningRecover,
     ],
   };
 }

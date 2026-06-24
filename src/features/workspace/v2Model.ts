@@ -13,6 +13,7 @@ import type {
 import type { ReviewSession } from "../../types/reviewSession";
 import { repositoryStatusFromSnapshot, keepDiffForStatus, restorePersistedReviewSession } from "./persistedActivityModel";
 import { buildReviewSession } from "./reviewSessionModel";
+import { v2CopyEn } from "../../lib/i18n/v2CopyEn";
 
 export type ThemeMode = "dark" | "light";
 export type ReviewDiffMode = "unified" | "sideBySide";
@@ -97,7 +98,7 @@ export function buildLiveV2Data(input: {
     return null;
   }
 
-  const title = input.selectedTask?.title ?? "Current review";
+  const title = input.selectedTask?.title ?? v2CopyEn.models.v2.currentReview;
   const activitySession = input.selectedReviewSession ? buildActivitySession(input.selectedReviewSession) : null;
   const displayStatus = input.selectedReviewSession
     ? repositoryStatusFromSnapshot(input.selectedReviewSession.currentSnapshot)
@@ -129,10 +130,10 @@ export function buildLiveV2Data(input: {
     review: {
       title: activitySession?.title ?? title,
       startedAt: formatEpoch(input.selectedReviewSession?.startedAt ?? input.selectedTask?.createdAt),
-      endedAt: input.selectedTask?.archivedAt ? formatEpoch(input.selectedTask.archivedAt) : "In progress",
+      endedAt: input.selectedTask?.archivedAt ? formatEpoch(input.selectedTask.archivedAt) : v2CopyEn.models.v2.inProgress,
       agent: input.selectedReviewSession?.agentName ?? "ADW",
-      duration: "Live session",
-      prompt: input.summary?.mainChanges[0] ?? "No prompt captured yet",
+      duration: v2CopyEn.models.v2.liveSession,
+      prompt: input.summary?.mainChanges[0] ?? v2CopyEn.models.v2.noPromptCaptured,
       commands: ["git status", "git diff", "npm run lint", "npm run build"],
     },
     fileGroups: groupReviewFiles(displayStatus.changes),
@@ -151,10 +152,10 @@ export function groupReviewFiles(changes: FileChange[]): ReviewGroup[] {
   const taskFiles = changes.filter((change) => !isTempFile(change.path) && !isDebugFile(change.path) && !isRelatedFile(change.path) && isTaskFile(change.path));
 
   return [
-    { id: "taskFiles", title: "Task Files", files: taskFiles },
-    { id: "relatedFiles", title: "Related Files", files: relatedFiles },
-    { id: "debugFiles", title: "Debug Files", files: debugFiles },
-    { id: "tempFiles", title: "Temp Files", files: tempFiles },
+    { id: "taskFiles", title: v2CopyEn.models.v2.groupTaskFiles, files: taskFiles },
+    { id: "relatedFiles", title: v2CopyEn.models.v2.groupRelatedFiles, files: relatedFiles },
+    { id: "debugFiles", title: v2CopyEn.models.v2.groupDebugFiles, files: debugFiles },
+    { id: "tempFiles", title: v2CopyEn.models.v2.groupTempFiles, files: tempFiles },
   ] satisfies ReviewGroup[];
 }
 
@@ -180,7 +181,7 @@ function buildActivities(status: RepositoryStatus, title: string, sessions: Revi
     title,
     status: status.isDirty ? "Reviewing" : "Committed",
     source: "live",
-    time: "Now",
+    time: v2CopyEn.models.v2.now,
     branch: status.branch,
     headCommit: status.head,
     fileCount: status.changes.length,
@@ -211,12 +212,12 @@ function buildActivitySession(session: ReviewSessionDetails): ActivitySessionCon
 }
 
 function riskLabel(level: ReviewSession["riskAssessment"]["level"]): string {
-  return level === "high" ? "Risk: High" : level === "medium" ? "Risk: Medium" : "Risk: Low";
+  return level === "high" ? v2CopyEn.models.v2.riskHigh : level === "medium" ? v2CopyEn.models.v2.riskMedium : v2CopyEn.models.v2.riskLow;
 }
 
 function formatEpoch(value?: string): string {
   const seconds = Number(value);
-  return Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000).toLocaleTimeString() : "Not captured";
+  return Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000).toLocaleTimeString() : v2CopyEn.models.v2.notCaptured;
 }
 
 function isTaskFile(path: string): boolean {

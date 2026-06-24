@@ -1,6 +1,7 @@
 import type { SessionTurn, TurnEvent, TurnEventKind } from "../../types/contracts";
 import type { ReviewFile, ReviewSession } from "../../types/reviewSession";
 import type { FactChainTarget } from "./factChainModel";
+import { v2CopyEn } from "../../lib/i18n/v2CopyEn";
 
 export type ContextPackItemKind = "turnSummary" | "userInput" | "contextInjection" | "reasoningSummary" | "promptTrace" | "fileDiff" | "humanNote";
 export type ContextItemQuality = "verified" | "unverified" | "fromReverted";
@@ -46,7 +47,7 @@ export interface ContextPackSummary {
   verifiedCount: number;
 }
 
-export function createContextPack(title = "Current Context Pack", now = timestamp()): ContextPack {
+export function createContextPack(title = v2CopyEn.models.contextPack.defaultTitle, now = timestamp()): ContextPack {
   return {
     createdAt: now,
     id: `context-pack:${now}`,
@@ -119,10 +120,10 @@ export function contextItemFromHumanNote(note: string, now = timestamp()): Conte
     id: contextItemId("humanNote", "human", now),
     kind: "humanNote",
     quality: "unverified",
-    source: { label: "Human note" },
+    source: { label: v2CopyEn.models.contextPack.humanNoteLabel },
     staleness: "unknown",
     humanNote: body,
-    title: "Human note",
+    title: v2CopyEn.models.contextPack.humanNoteLabel,
   };
 }
 

@@ -1,4 +1,5 @@
 import type { SessionTurn, TurnEvent, TurnEventKind, TurnTranscriptEntry } from "../../types/contracts";
+import { v2CopyEn } from "../../lib/i18n/v2CopyEn";
 
 export interface TurnEventGroup {
   id: TurnEventKind;
@@ -19,17 +20,11 @@ const groupOrder: TurnEventKind[] = [
   "rawTranscript",
 ];
 
-const groupTitles: Record<TurnEventKind, string> = {
-  userInput: "User Input",
-  contextInjection: "Injected Context",
-  systemPrompt: "System Prompt",
-  developerPrompt: "Developer Prompt",
-  agentMessage: "Agent Response",
-  toolCall: "Tool Calls",
-  toolResult: "Tool Results",
-  reasoningSummary: "Reasoning Summary",
-  rawTranscript: "Raw Transcript",
-};
+const groupTitles: Record<TurnEventKind, string> = v2CopyEn.models.turnEvent;
+
+export function turnEventGroupTitle(kind: TurnEventKind, text: { models: { turnEvent: Record<TurnEventKind, string> } }): string {
+  return text.models.turnEvent[kind];
+}
 
 const defaultOpen: Partial<Record<TurnEventKind, boolean>> = {
   userInput: true,

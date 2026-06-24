@@ -2,6 +2,7 @@ import type { SessionTurn } from "../../types/contracts";
 import type { ReviewFile, RiskAssessment } from "../../types/reviewSession";
 import { evidenceLabel, type EvidenceLevel } from "./evidenceModel";
 import { turnFileGroupFor, turnFileGroupLabels, type TurnFileGroupId } from "./turnFileGroupingModel";
+import { v2CopyEn } from "../../lib/i18n/v2CopyEn";
 
 export type CommitProposalType = "feat" | "fix" | "test" | "docs" | "chore" | "refactor";
 export type CommitProposalConfidence = "low" | "medium" | "high";
@@ -126,11 +127,12 @@ function proposalForGroup(group: ProposalGroup, input: CommitPlanDraftInput): Co
 }
 
 function exclusionReason(file: ReviewFile): string | null {
-  if (file.decision === "delete_candidate") return "Cleanup candidate requires explicit review before commit.";
-  if (file.decision === "exclude_from_commit") return "Review decision excludes this file from the commit plan.";
-  if (file.decision === "ignore") return "Ignored by review decision.";
-  if (file.status === "untracked") return "Untracked file needs explicit assignment before commit.";
-  if (file.group === "debug" || file.group === "temp") return "Debug or temporary file is excluded by default.";
+  const m = v2CopyEn.models.commitProposal;
+  if (file.decision === "delete_candidate") return m.reasonCleanupCandidate;
+  if (file.decision === "exclude_from_commit") return m.reasonExcluded;
+  if (file.decision === "ignore") return m.reasonIgnored;
+  if (file.status === "untracked") return m.reasonUntracked;
+  if (file.group === "debug" || file.group === "temp") return m.reasonDebugTemp;
   return null;
 }
 
@@ -188,7 +190,7 @@ function excludedFromProposalFiles(draft: CommitPlanDraft, paths: Set<string>): 
     .map((path) => ({
       evidenceLevel: "assigned" as const,
       path,
-      reason: "Manually excluded from the proposal.",
+      reason: v2CopyEn.models.commitProposal.reasonManuallyExcluded,
       sourceTurnIds: proposal.sourceTurnIds,
     })));
 }
@@ -203,7 +205,7 @@ function manualIncludedProposal(draft: CommitPlanDraft, paths: Set<string>, over
     files: included.map((file) => file.path),
     id,
     message: overrides?.[id] ?? "chore: include reviewed files",
-    reason: "Manually included after review.",
+    reason: v2CopyEn.models.commitProposal.reasonManuallyIncluded,
     sourceTurnIds: mergeIds([], included.flatMap((file) => file.sourceTurnIds)),
     type: "chore",
   };

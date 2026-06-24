@@ -1,7 +1,8 @@
 import type { FileDiff, SessionTurn } from "../../types/contracts";
 import type { ReviewFile } from "../../types/reviewSession";
+import { v2CopyEn } from "../../lib/i18n/v2CopyEn";
 
-export const skippedDiffSnapshotMessage = "Turn snapshot was skipped. Click to load this file diff.";
+export const skippedDiffSnapshotMessage = v2CopyEn.models.scopedDiff.skippedSnapshot;
 
 export function diffForScope(selectedDiff: FileDiff | null, files: ReviewFile[], turn?: SessionTurn | null, selectedFilePath?: string | null) {
   const selectedPath = selectedFilePath ?? selectedDiff?.path ?? files[0]?.path;

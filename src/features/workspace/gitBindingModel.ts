@@ -1,6 +1,7 @@
 import type { GitSnapshotRecord } from "../../types/contracts";
 import type { GitSnapshot } from "../../types/reviewSession";
 import type { EvidenceLevel } from "./evidenceModel";
+import { v2CopyEn } from "../../lib/i18n/v2CopyEn";
 
 export type GitBindingStrength = "weak" | "captured" | "manual";
 
@@ -38,9 +39,9 @@ export function gitBindingForSession(session: GitBindingSessionLike, override?: 
     return {
       branch: override.branch,
       capturedAt: override.updatedAt,
-      captureSource: "Assigned branch relation",
+      captureSource: v2CopyEn.models.gitBinding.manualCaptureSource,
       confidenceLabel: "Assigned",
-      description: "A user manually associated this Session with a branch. This is not Git history, does not prove the original execution branch, and does not switch Git.",
+      description: v2CopyEn.models.gitBinding.manualDescription,
       evidenceLevel: "assigned",
       headCommit: override.headCommit ?? snapshot.headCommit,
       strength: "manual",
@@ -50,9 +51,9 @@ export function gitBindingForSession(session: GitBindingSessionLike, override?: 
   if (isCodexSession(session)) {
     return {
       ...snapshotBinding(snapshot),
-      captureSource: "Scanned during Codex import",
+      captureSource: v2CopyEn.models.gitBinding.codexCaptureSource,
       confidenceLabel: "Scanned",
-      description: "Branch and HEAD were observed when this Codex session was imported. This does not prove the branch used during the original Codex run.",
+      description: v2CopyEn.models.gitBinding.codexDescription,
       evidenceLevel: "scanned",
       strength: "weak",
     };
@@ -60,9 +61,9 @@ export function gitBindingForSession(session: GitBindingSessionLike, override?: 
 
   return {
     ...snapshotBinding(snapshot),
-    captureSource: "Captured session snapshot",
+    captureSource: v2CopyEn.models.gitBinding.capturedCaptureSource,
     confidenceLabel: "Captured",
-    description: "Branch and HEAD come from the workspace snapshot captured for this Session. It does not prove no branch switch happened before or after capture.",
+    description: v2CopyEn.models.gitBinding.capturedDescription,
     evidenceLevel: "captured",
     strength: "captured",
   };

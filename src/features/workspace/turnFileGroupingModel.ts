@@ -1,20 +1,11 @@
 import type { ReviewFile } from "../../types/reviewSession";
+import { v2CopyEn } from "../../lib/i18n/v2CopyEn";
 
 export type TurnFileGroupId = "core" | "tests" | "config" | "docs" | "data" | "generated" | "debug" | "temp" | "other";
 
 const turnFileGroupOrder: TurnFileGroupId[] = ["core", "tests", "config", "docs", "data", "generated", "debug", "temp", "other"];
 
-export const turnFileGroupLabels: Record<TurnFileGroupId, string> = {
-  core: "Core Changes",
-  tests: "Tests",
-  config: "Config",
-  docs: "Docs",
-  data: "Data",
-  generated: "Generated",
-  debug: "Debug",
-  temp: "Temp / Untracked",
-  other: "Other",
-};
+export const turnFileGroupLabels: Record<TurnFileGroupId, string> = v2CopyEn.models.turnFileGroup;
 
 export function groupTurnFiles(files: ReviewFile[]) {
   return turnFileGroupOrder
