@@ -59,6 +59,17 @@ Use semantic tokens for workbench surfaces and states. Components should referen
 
 Avoid hard-coded status colors inside feature components except for rare one-off visualizations. Status and risk should normally go through shared UI primitives such as `StatusBadge`.
 
+### Convention: Attribution Evidence Language
+
+Git, Session, Turn, File, and commit-proposal relationships must show the evidence source instead of implying stronger proof than the system has.
+
+- `Captured`: recorded by a session snapshot or concrete runtime capture.
+- `Scanned`: inferred from imported Codex/session files or workspace scan metadata.
+- `Assigned`: manually chosen by the user; useful for workflow organization, but not proof of the original execution branch.
+- `Inferred`: derived from surrounding context and should expose a follow-up action when possible.
+
+Use the shared evidence copy helpers for labels and descriptions. Do not render raw internal strength values such as `weak`, `manual`, or `captured` directly in user-facing UI.
+
 ## Interaction Rules
 
 - Destructive actions require explicit confirmation UI.

@@ -33,6 +33,25 @@ Do not store full diffs, raw AI responses, or large cleanup results in a global 
 - User data and task history persist in SQLite through Rust.
 - Frontend may persist UI preferences such as pane size or theme, but must not become the source of truth for tasks.
 
+## Review Context
+
+`ReviewContext` is the shared navigation coordinate for the Overview, Session, and Changes views. It may include `view`, `sessionId`, `turnId`, `filePath`, and `commitProposalId`.
+
+- Persist only small selection coordinates in URL query state and localStorage.
+- Never persist full diffs, raw prompt traces, AI summaries, or Git analysis payloads in frontend storage.
+- Sanitize restored ids against the currently loaded sessions, turns, files, and commit proposals before applying them.
+- A restored context may select a Session/Turn/File, but backend session data remains the source of truth.
+
+Good:
+```ts
+mergeReviewContext(current, { view: "session", sessionId, turnId, filePath }, options)
+```
+
+Bad:
+```ts
+localStorage.setItem("reviewContext", JSON.stringify({ diff, promptTrace, aiInsight }))
+```
+
 ## Session Progressive Loading
 
 Session review uses a two-layer loading model:
