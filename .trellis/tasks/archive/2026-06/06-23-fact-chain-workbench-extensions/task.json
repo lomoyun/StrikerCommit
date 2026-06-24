@@ -1,0 +1,32 @@
+{
+  "id": "fact-chain-workbench-extensions",
+  "name": "fact-chain-workbench-extensions",
+  "title": "brainstorm: fact-chain workbench extensions",
+  "description": "",
+  "status": "completed",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "lomoyun",
+  "assignee": "lomoyun",
+  "createdAt": "2026-06-23",
+  "completedAt": "2026-06-24",
+  "branch": null,
+  "base_branch": "lomoyun",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "06-23-fact-chain-foundation",
+    "06-23-fact-chain-graph-v1",
+    "06-23-context-pack-dock-v1",
+    "06-23-curated-review-view-v1",
+    "06-23-latest-turn-undo-plan-v1"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}

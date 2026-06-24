@@ -1,0 +1,33 @@
+{
+  "id": "fact-chain-graph-v1",
+  "name": "fact-chain-graph-v1",
+  "title": "Fact Chain Graph v1",
+  "description": "",
+  "status": "completed",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "lomoyun",
+  "assignee": "lomoyun",
+  "createdAt": "2026-06-23",
+  "completedAt": "2026-06-24",
+  "branch": null,
+  "base_branch": "lomoyun",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "06-23-fact-graph-data-adapter",
+    "06-23-fact-graph-layout-renderer",
+    "06-23-fact-graph-evidence-visuals",
+    "06-23-fact-graph-node-navigation",
+    "06-23-fact-graph-file-lanes",
+    "06-23-fact-graph-review-mode"
+  ],
+  "parent": "06-23-fact-chain-workbench-extensions",
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}
