@@ -13,3 +13,6 @@ session-smoke.png
 .env
 .env.*
 !.env.example
+
+# CodeGraph tool artifacts (local DB, daemon logs)
+.codegraph/
