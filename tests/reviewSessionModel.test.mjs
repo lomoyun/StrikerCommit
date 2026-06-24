@@ -1,8 +1,17 @@
 import assert from "node:assert/strict";
+import { applyCommitPlanAdjustments, buildCommitPlanDraft, commitPlanCommands, commitProposalCommands } from "../.tmp/review-session-test/src/features/workspace/commitProposalModel.js";
+import { addContextPackItem, contextItemFromFile, contextItemFromHumanNote, contextItemFromTurn, contextItemFromTurnEvent, contextPackSummary, createContextPack, moveContextPackItem, recordContextItemFeedback, removeContextPackItem, seedPromptFromContextPack, serializeContextPackAsAgentsSnippet, serializeContextPackAsContext, stalenessForFiles } from "../.tmp/review-session-test/src/features/workspace/contextPackModel.js";
+import { annotateCuratedTurn, createCuratedReviewView, curatedDisclosure, curatedDownstreamDisclosure, curatedReviewSummary, ensureCuratedReviewView, moveCuratedTurn, toggleCuratedTurn, visibleCuratedTurns } from "../.tmp/review-session-test/src/features/workspace/curatedReviewModel.js";
+import { buildFactChainGraphView } from "../.tmp/review-session-test/src/features/workspace/factChainGraphPresenter.js";
+import { buildFactChainGraph, classifyFactChainObject, evidenceEdgeStyle, factChainPersistenceBoundaries, factTargetToReviewContext } from "../.tmp/review-session-test/src/features/workspace/factChainModel.js";
+import { gitBindingForSession } from "../.tmp/review-session-test/src/features/workspace/gitBindingModel.js";
+import { buildLatestTurnUndoPlan, undoPlanCommandText } from "../.tmp/review-session-test/src/features/workspace/latestTurnUndoModel.js";
 import { assessRisk, buildCommitPlan, buildReviewFile, buildReviewSession } from "../.tmp/review-session-test/src/features/workspace/reviewSessionModel.js";
 import { usefulDroppedPaths } from "../.tmp/review-session-test/src/features/workspace/projectDropModel.js";
 import { canRequestProgressiveResource, diffSnapshotForPath, isStalePreloadGeneration, mergeTurnDetail, nextPreloadTurnId, preloadContextKey, preloadEligibleFiles, progressiveLoadState, pruneRecordByLimit, reviewSessionFileDiffKey, reviewSessionInsightScopeKey, reviewSessionTurnKey } from "../.tmp/review-session-test/src/features/workspace/progressiveLoadingModel.js";
-import { diffForScope, diffSnapshotWarning, skippedDiffSnapshotMessage, visibleDiffSnapshotWarning } from "../.tmp/review-session-test/src/features/workspace/scopedDiffModel.js";
+import { diffForScope, diffSnapshotWarning, displayLinesForDiff, skippedDiffSnapshotMessage, visibleDiffSnapshotWarning } from "../.tmp/review-session-test/src/features/workspace/scopedDiffModel.js";
+import { decodeReviewContextSearch, encodeReviewContextSearch, sanitizeReviewContext, selectedTurnIdFromContext } from "../.tmp/review-session-test/src/features/workspace/reviewContextModel.js";
+import { fileExtensionLabel, groupTurnFiles } from "../.tmp/review-session-test/src/features/workspace/turnFileGroupingModel.js";
 import { buildTurnEventGroups, eventsForTurn } from "../.tmp/review-session-test/src/features/workspace/turnEventModel.js";
 import { buildTurnScopeSummary, pathsForTurn, scopedCleanup, scopedCommitCounts, scopedRisk } from "../.tmp/review-session-test/src/features/workspace/turnScopeModel.js";
 import { buildLiveV2Data } from "../.tmp/review-session-test/src/features/workspace/v2Model.js";
@@ -14,6 +23,343 @@ run("classifies review files and assigns safe default decisions", () => {
   assert.equal(buildReviewFile(file("src/api/task.ts", "modified"), cleanup).group, "related");
   assert.equal(buildReviewFile(file("debug/session.log", "untracked"), cleanup).decision, "exclude_from_commit");
   assert.equal(buildReviewFile(file("tmp/result.json", "untracked"), cleanup).decision, "delete_candidate");
+});
+
+run("groups turn files by impact and keeps suffix labels as secondary metadata", () => {
+  const cleanup = [cleanupItem("debug/output.log", "review"), cleanupItem("tmp/result.json", "delete")];
+  const files = [
+    buildReviewFile(file("src/service.ts", "modified"), cleanup),
+    buildReviewFile(file("tests/service.test.ts", "modified"), cleanup),
+    buildReviewFile(file("vite.config.ts", "modified"), cleanup),
+    buildReviewFile(file("docs/session.md", "modified"), cleanup),
+    buildReviewFile(file("debug/output.log", "untracked"), cleanup),
+    buildReviewFile(file("tmp/result.json", "untracked"), cleanup),
+  ];
+
+  const groups = groupTurnFiles(files);
+
+  assert.deepEqual(groups.map((group) => group.id), ["core", "tests", "config", "docs", "temp"]);
+  assert.deepEqual(groups.find((group) => group.id === "temp")?.files.map((item) => item.path), ["debug/output.log", "tmp/result.json"]);
+  assert.equal(fileExtensionLabel("src/service.ts"), "TS");
+  assert.equal(fileExtensionLabel("Dockerfile"), "DOCKER");
+});
+
+run("labels codex imported git binding as scanned import-time evidence", () => {
+  const session = { ...reviewSessionDetails([file("src/service.ts", "modified")]), agentSource: "codex" };
+
+  const binding = gitBindingForSession(session);
+
+  assert.equal(binding.strength, "weak");
+  assert.equal(binding.captureSource, "Scanned during Codex import");
+  assert.equal(binding.confidenceLabel, "Scanned");
+  assert.equal(binding.evidenceLevel, "scanned");
+  assert.equal(binding.branch, "main");
+  assert.equal(binding.headCommit, "def456");
+});
+
+run("labels manual session git binding as captured snapshot evidence", () => {
+  const session = reviewSessionDetails([file("src/service.ts", "modified")]);
+
+  const binding = gitBindingForSession(session);
+
+  assert.equal(binding.strength, "captured");
+  assert.equal(binding.captureSource, "Captured session snapshot");
+  assert.equal(binding.confidenceLabel, "Captured");
+  assert.equal(binding.evidenceLevel, "captured");
+});
+
+run("uses assigned branch relation without claiming execution proof", () => {
+  const session = { ...reviewSessionDetails([file("src/service.ts", "modified")]), agentSource: "codex" };
+
+  const binding = gitBindingForSession(session, {
+    branch: "feature/manual-binding",
+    headCommit: "1234567",
+    updatedAt: "1765321500",
+  });
+
+  assert.equal(binding.strength, "manual");
+  assert.equal(binding.captureSource, "Assigned branch relation");
+  assert.equal(binding.confidenceLabel, "Assigned");
+  assert.equal(binding.evidenceLevel, "assigned");
+  assert.equal(binding.branch, "feature/manual-binding");
+  assert.equal(binding.headCommit, "1234567");
+  assert.match(binding.description, /not Git history/);
+});
+
+run("round-trips review context through query state", () => {
+  const context = sanitizeReviewContext({
+    filePath: "src/app.ts",
+    sessionId: "session-1",
+    turnId: "turn-2",
+    view: "session",
+  });
+
+  const search = encodeReviewContextSearch(context, "?theme=dark");
+  const decoded = sanitizeReviewContext(decodeReviewContextSearch(search));
+
+  assert.equal(search, "?theme=dark&view=session&sessionId=session-1&turnId=turn-2&filePath=src%2Fapp.ts");
+  assert.deepEqual(decoded, context);
+});
+
+run("sanitizes review context against available session turn and file ids", () => {
+  const context = sanitizeReviewContext({
+    filePath: "src/missing.ts",
+    sessionId: "missing",
+    turnId: "turn-missing",
+    view: "changes",
+  }, {
+    filePaths: ["src/app.ts"],
+    sessionIds: ["session-1"],
+    turnIds: ["turn-1"],
+  });
+
+  assert.deepEqual(context, { view: "changes" });
+  assert.equal(selectedTurnIdFromContext(context), "all");
+});
+
+run("classifies fact chain truth boundaries without making derived views factual", () => {
+  assert.equal(classifyFactChainObject("session").layer, "fact");
+  assert.equal(classifyFactChainObject("turn").editableByUser, false);
+  assert.equal(classifyFactChainObject("curatedView").layer, "derivedView");
+  assert.equal(classifyFactChainObject("commitProposal").layer, "proposal");
+  assert.equal(classifyFactChainObject("undoPlan").layer, "commandPlan");
+});
+
+run("maps fact chain evidence to honest graph edge styles", () => {
+  assert.equal(evidenceEdgeStyle("captured").lineStyle, "solid");
+  assert.equal(evidenceEdgeStyle("scanned").lineStyle, "thin");
+  assert.equal(evidenceEdgeStyle("assigned").lineStyle, "dashed");
+  assert.equal(evidenceEdgeStyle("inferred").lineStyle, "dotted");
+  assert.equal(evidenceEdgeStyle("known").lineStyle, "strong");
+});
+
+run("builds a reusable fact chain graph from session facts and commit proposals", () => {
+  const files = [
+    buildReviewFile(file("src/services/task.ts", "modified", 18, 2), []),
+    buildReviewFile(file("tests/task.test.ts", "modified", 12, 1), []),
+  ];
+  const turn = { ...sessionTurn("turn-1", files), index: 1 };
+  const session = {
+    ...buildReviewSession(input(files)),
+    agentSession: { ...buildReviewSession(input(files)).agentSession, title: "Fix task loader" },
+    id: "review-1",
+    reviewFiles: files,
+    turns: [turn],
+  };
+  const draft = buildCommitPlanDraft({ files, riskAssessment: risk("low"), turns: [turn] });
+
+  const graph = buildFactChainGraph({
+    branch: "main",
+    commitProposals: draft.proposals,
+    headCommit: "abc123",
+    repositoryPath: "E:/repo",
+    session,
+  });
+
+  assert.deepEqual(graph.columns.map((column) => column.id), ["git", "session", "turn", "file", "commit"]);
+  assert.ok(graph.nodes.some((node) => node.id === "session:review-1" && node.truthLayer === "fact"));
+  assert.ok(graph.nodes.some((node) => node.id === "turn:turn-1" && node.target?.view === "session"));
+  assert.ok(graph.nodes.some((node) => node.id === "file:src/services/task.ts" && node.target?.view === "changes"));
+  assert.equal(graph.nodes.find((node) => node.id === "file:src/services/task.ts")?.laneId, "core");
+  assert.equal(graph.nodes.find((node) => node.id === "file:tests/task.test.ts")?.laneId, "tests");
+  assert.ok(graph.nodes.some((node) => node.kind === "commitProposal" && node.truthLayer === "proposal"));
+  assert.ok(graph.edges.some((edge) => edge.relation === "modified" && edge.evidenceLevel === "captured"));
+  assert.ok(graph.edges.some((edge) => edge.relation === "proposedFor" && edge.to.startsWith("proposal:")));
+});
+
+run("highlights fact chain upstream and downstream nodes from review context selection", () => {
+  const files = [
+    buildReviewFile(file("src/services/task.ts", "modified", 18, 2), []),
+    buildReviewFile(file("tests/task.test.ts", "modified", 12, 1), []),
+  ];
+  const turn = { ...sessionTurn("turn-1", files), index: 1 };
+  const session = { ...buildReviewSession(input(files)), id: "review-1", reviewFiles: files, turns: [turn] };
+  const draft = buildCommitPlanDraft({ files, riskAssessment: risk("low"), turns: [turn] });
+  const graph = buildFactChainGraph({
+    branch: "main",
+    commitProposals: draft.proposals,
+    headCommit: "abc123",
+    repositoryPath: "E:/repo",
+    session,
+  });
+
+  const view = buildFactChainGraphView(graph, { filePath: "src/services/task.ts" });
+  const activeFile = view.columns.flatMap((column) => column.nodes).find((node) => node.id === "file:src/services/task.ts");
+  const unrelatedFile = view.columns.flatMap((column) => column.nodes).find((node) => node.id === "file:tests/task.test.ts");
+
+  assert.equal(activeFile?.active, true);
+  assert.equal(view.hasSelection, true);
+  assert.equal(unrelatedFile?.dimmed, false);
+  assert.ok(view.edgeBundles.some((bundle) => bundle.id === "turn->file"));
+});
+
+run("maps fact chain targets to review context coordinates", () => {
+  assert.deepEqual(factTargetToReviewContext({
+    filePath: "src/app.ts",
+    sessionId: "session-1",
+    turnId: "turn-2",
+    view: "session",
+  }), {
+    filePath: "src/app.ts",
+    sessionId: "session-1",
+    turnId: "turn-2",
+    view: "session",
+  });
+  assert.deepEqual(factTargetToReviewContext(undefined), {});
+});
+
+run("documents persistence boundaries for fact chain data", () => {
+  assert.equal(factChainPersistenceBoundaries.frontendPreference.owner, "frontendPreference");
+  assert.equal(factChainPersistenceBoundaries.backendEvidence.sourceOfTruth, "Rust/Tauri persistence and Git history.");
+  assert.ok(factChainPersistenceBoundaries.derivedDraft.examples.includes("Undo command preview"));
+});
+
+run("builds context pack items with provenance quality and staleness", () => {
+  const files = [buildReviewFile(file("src/service.ts", "modified"), [])];
+  const turn = { ...sessionTurn("turn-1", files), status: "tested" };
+  const session = { ...buildReviewSession(input(files)), id: "review-1", reviewFiles: files, turns: [turn] };
+
+  const turnItem = contextItemFromTurn(session, turn, "1765321500");
+  const eventItem = contextItemFromTurnEvent(session, turn, turn.events[0], 0, "1765321500");
+  const fileItem = contextItemFromFile(session, files[0], turn, "1765321500");
+
+  assert.equal(turnItem.quality, "verified");
+  assert.equal(turnItem.source.turnId, "turn-1");
+  assert.equal(eventItem.kind, "userInput");
+  assert.equal(fileItem.source.filePath, "src/service.ts");
+  assert.equal(stalenessForFiles(["src/service.ts"], ["src/service.ts"]), "stale");
+});
+
+run("edits context pack draft without mutating source facts", () => {
+  const note = contextItemFromHumanNote("Remember to check null cases", "1765321500");
+  const another = { ...note, id: "context:humanNote:second", title: "Second note" };
+  const pack = addContextPackItem(createContextPack("Review seed", "1765321500"), note, "1765321501");
+  const withSecond = addContextPackItem(pack, another, "1765321502");
+  const moved = moveContextPackItem(withSecond, another.id, -1, "1765321503");
+  const feedback = recordContextItemFeedback(moved, another.id, "useful", "1765321504");
+  const removed = removeContextPackItem(feedback, note.id, "1765321505");
+
+  assert.equal(contextPackSummary(withSecond).itemCount, 2);
+  assert.equal(moved.items[0].id, another.id);
+  assert.equal(feedback.items[0].feedback, "useful");
+  assert.deepEqual(removed.items.map((item) => item.id), [another.id]);
+});
+
+run("exports context pack with honest quality and seed wording", () => {
+  const pack = addContextPackItem(createContextPack("Review seed", "1765321500"), contextItemFromHumanNote("Use DAO guardrails", "1765321500"));
+
+  assert.match(serializeContextPackAsContext(pack), /Quality: unverified/);
+  assert.match(serializeContextPackAsAgentsSnippet(pack), /Treat stale or unverified items as hints/);
+  assert.match(seedPromptFromContextPack(pack), /Seed a new coding session/);
+});
+
+run("builds curated review views as editable references over raw turns", () => {
+  const files = [buildReviewFile(file("src/service.ts", "modified"), [])];
+  const turns = [
+    { ...sessionTurn("turn-1", files), index: 1 },
+    { ...sessionTurn("turn-2", files), index: 2 },
+    { ...sessionTurn("turn-3", files), index: 3 },
+  ];
+  const session = { ...buildReviewSession(input(files)), id: "review-1", reviewFiles: files, turns };
+
+  const view = createCuratedReviewView(session, "1765321500");
+  const hidden = toggleCuratedTurn(view, "turn-2", "1765321501");
+  const movedOnce = moveCuratedTurn(hidden, "turn-3", -1, "1765321502");
+  const moved = moveCuratedTurn(movedOnce, "turn-3", -1, "1765321503");
+  const annotated = annotateCuratedTurn(moved, "turn-3", "Lead with the final fix", "1765321503");
+
+  assert.deepEqual(visibleCuratedTurns(turns, annotated, false).map((turn) => turn.id), ["turn-3", "turn-1"]);
+  assert.deepEqual(visibleCuratedTurns(turns, annotated, true).map((turn) => turn.id), ["turn-1", "turn-2", "turn-3"]);
+  assert.equal(curatedReviewSummary(annotated).hiddenCount, 1);
+  assert.equal(curatedReviewSummary(annotated).edited, true);
+  assert.equal(curatedDisclosure(annotated), "Curated view · 2 of 3 turns · 1 sessions");
+  assert.equal(curatedDownstreamDisclosure(annotated), "based on a curated view (2/3 turns)");
+
+  const externalRef = {
+    ...view.turnRefs[0],
+    order: 99,
+    sourceSessionId: "review-2",
+    sourceSessionTitle: "Source Session B",
+    turnId: "external-turn",
+  };
+  const ensured = ensureCuratedReviewView(session, { ...view, turnRefs: [...view.turnRefs, externalRef] }, "1765321504");
+  assert.ok(ensured.turnRefs.some((ref) => ref.turnId === "external-turn" && ref.sourceSessionId === "review-2"));
+});
+
+run("generates undo commands only for the latest turn", () => {
+  const files = [
+    buildReviewFile(file("src/service.ts", "modified"), []),
+    buildReviewFile(file("tmp/generated.json", "untracked"), []),
+  ];
+  const turns = [
+    { ...sessionTurn("turn-1", [files[0]]), index: 1 },
+    { ...sessionTurn("turn-2", files), index: 2 },
+  ];
+
+  const blocked = buildLatestTurnUndoPlan({ selectedTurnId: "turn-1", turns });
+  const plan = buildLatestTurnUndoPlan({ selectedTurnId: "turn-2", turns });
+
+  assert.equal(blocked.eligibility, "notLatest");
+  assert.deepEqual(blocked.commands, []);
+  assert.equal(plan.eligibility, "eligible");
+  assert.match(undoPlanCommandText(plan), /git stash push -m "before undo Turn 02"/);
+  assert.match(undoPlanCommandText(plan), /git restore -- "src\/service.ts"/);
+  assert.match(undoPlanCommandText(plan), /git clean -f -- "tmp\/generated.json"/);
+  assert.equal(plan.recoveryCommand, "git stash pop");
+});
+
+run("builds commit proposal stack from turn attribution and file roles", () => {
+  const files = [
+    buildReviewFile(file("src/services/task.ts", "modified", 18, 2), []),
+    buildReviewFile(file("tests/task.test.ts", "modified", 12, 1), []),
+    buildReviewFile(file("docs/task.md", "modified", 4, 0), []),
+    buildReviewFile(file("debug/session.log", "untracked", 0, 0), []),
+  ];
+  const turns = [
+    { ...sessionTurn("turn-1", [files[0], files[1]]), index: 1 },
+    { ...sessionTurn("turn-2", [files[2]]), index: 2 },
+  ];
+
+  const draft = buildCommitPlanDraft({ files, riskAssessment: risk("low"), turns });
+
+  assert.deepEqual(draft.proposals.map((proposal) => proposal.id), ["proposal:turn-1:core", "proposal:turn-1:tests", "proposal:turn-2:docs"]);
+  assert.deepEqual(draft.excludedFiles.map((item) => item.path), ["debug/session.log"]);
+  assert.equal(draft.proposals[0].evidenceLevel, "captured");
+  assert.equal(draft.proposals[0].confidence, "high");
+});
+
+run("applies manual commit proposal include exclude adjustments", () => {
+  const files = [
+    buildReviewFile(file("src/service.ts", "modified"), []),
+    buildReviewFile(file("tmp/result.json", "untracked"), []),
+  ];
+  const draft = buildCommitPlanDraft({ files, riskAssessment: risk("medium"), turns: [sessionTurn("turn-1", files)] });
+
+  const adjusted = applyCommitPlanAdjustments(draft, {
+    manuallyExcludedPaths: ["src/service.ts"],
+    manuallyIncludedPaths: ["tmp/result.json"],
+    messageOverrides: { "proposal:assigned:included": "chore: include reviewed temp result" },
+  });
+
+  assert.deepEqual(adjusted.proposals.map((proposal) => proposal.files), [["tmp/result.json"]]);
+  assert.deepEqual(adjusted.excludedFiles.map((item) => item.path), ["src/service.ts"]);
+  assert.equal(adjusted.proposals[0].evidenceLevel, "assigned");
+});
+
+run("serializes commit proposal commands without executing git", () => {
+  const proposal = {
+    confidence: "medium",
+    evidenceLevel: "captured",
+    files: ["src/a file.ts"],
+    id: "proposal:test",
+    message: "fix: handle \"quoted\" path",
+    reason: "test",
+    sourceTurnIds: ["turn-1"],
+    type: "fix",
+  };
+
+  assert.equal(commitProposalCommands(proposal), "git add -- \"src/a file.ts\"\ngit commit -m \"fix: handle \\\"quoted\\\" path\"");
+  assert.equal(commitPlanCommands({ excludedFiles: [], proposals: [proposal] }), commitProposalCommands(proposal));
 });
 
 run("builds deterministic risk assessment from git facts", () => {
@@ -121,6 +467,13 @@ run("hides selected diff when it is outside the turn scope", () => {
   assert.equal(diffForScope(outsideDiff, scopedFiles), null);
 });
 
+run("shows warning text for loaded diffs without displayable hunks", () => {
+  const unavailable = { path: "src/empty.ts", kind: "unavailable", hunks: [], warning: "No text diff is available for this file" };
+
+  assert.deepEqual(displayLinesForDiff(unavailable, "No diff"), ["No text diff is available for this file"]);
+  assert.deepEqual(displayLinesForDiff(null, "No diff"), ["No diff"]);
+});
+
 run("prefers persisted turn diff snapshot over current selected diff", () => {
   const current = diff("src/scoped.ts", "+current");
   const snapshot = diff("src/scoped.ts", "+captured");
@@ -210,6 +563,8 @@ run("allows progressive resource requests only for idle or retryable failed stat
   assert.equal(canRequestProgressiveResource("error"), true);
   assert.equal(canRequestProgressiveResource("loading"), false);
   assert.equal(canRequestProgressiveResource("success"), false);
+  assert.equal(canRequestProgressiveResource("success", false), true);
+  assert.equal(canRequestProgressiveResource("success", true), false);
 });
 
 run("merges selected turn detail without replacing unrelated turn shells", () => {
@@ -304,6 +659,10 @@ function repositoryStatus(changes) {
 
 function file(path, status, additions = 1, deletions = 0) {
   return { path, status, additions, deletions, isBinary: false };
+}
+
+function risk(level) {
+  return { impactedAreas: [], level, reasons: [], score: level === "high" ? 80 : level === "medium" ? 45 : 10, suggestedVerification: [] };
 }
 
 function preloadFile(path, status, additions, deletions, group, role, isBinary = false) {
