@@ -25,7 +25,7 @@ import { GitBindingPanel } from "./GitBindingPanel";
 import { buildLatestTurnUndoPlan, undoPlanCommandText, type LatestTurnUndoPlan } from "./latestTurnUndoModel";
 import { nextPreloadTurnId, reviewSessionFileDiffKey } from "./progressiveLoadingModel";
 import { fileExtensionLabel, groupTurnFiles } from "./turnFileGroupingModel";
-import { fileStats, formatDuration, formatEpochTime, riskTone, sessionTone, shortCommit } from "./workspaceSelectors";
+import { fileStats, formatDuration, formatEpochTime, riskLabelText, riskTone, sessionTone, shortCommit } from "./workspaceSelectors";
 import type { ReviewDiffMode, V2Data } from "./v2Model";
 import type { SessionPreloadRequest } from "./useReviewSessions";
 
@@ -145,10 +145,10 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
 
   useEffect(() => {
     onScopeChange?.(
-      selectedTurn ? `Scoped to Turn ${selectedTurn.index}` : "Session scope",
+      selectedTurn ? `Turn ${selectedTurn.index}` : props.text.review.scope.session,
       selectedTurn ? selectedTurn.changedFiles.map((file) => file.path) : null,
     );
-  }, [onScopeChange, selectedTurn]);
+  }, [onScopeChange, props.text, selectedTurn]);
 
   useEffect(() => {
     if (!activeFilePath) return;
@@ -170,16 +170,18 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
     <section className="grid h-full min-w-0 grid-rows-[auto_minmax(0,1fr)] bg-background">
       <div>
         <ReviewHeader data={props.data} text={props.text} />
-        <DetailLoadNotice error={props.detailError} status={props.detailStatus} onRetry={props.onRetryLoad} />
+        <DetailLoadNotice error={props.detailError} status={props.detailStatus} text={props.text} onRetry={props.onRetryLoad} />
         <CuratedReviewBanner
           enabled={props.curatedEnabled}
           showRawSession={props.showRawSession}
           view={props.curatedView}
+          text={props.text}
           onRawToggle={props.onCuratedRawToggle}
           onToggle={props.onCuratedModeToggle}
         />
         <ContextPackDock
           pack={props.contextPack}
+          text={props.text}
           onAddNote={props.onAddContextNote}
           onMoveItem={props.onMoveContextItem}
           onRecordFeedback={props.onRecordContextFeedback}
@@ -243,7 +245,7 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
           },
           {
             id: "diff",
-            label: "Diff",
+            label: props.text.activityBar.diff,
             defaultSize: 760,
             minSize: 300,
             children: (
@@ -263,6 +265,7 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
                   {undoPanelOpen ? (
                     <UndoPlanPanel
                       plan={undoPlan}
+                      text={props.text}
                       onClose={() => setUndoPanelOpen(false)}
                       onMarkPlanned={() => {
                         if (undoPlan.selectedTurnId) {
@@ -300,17 +303,17 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
   );
 }
 
-function DetailLoadNotice({ error, status, onRetry }: { error?: string | null; status?: AsyncStatus; onRetry?: () => void }) {
+function DetailLoadNotice({ error, status, onRetry, text }: { error?: string | null; status?: AsyncStatus; onRetry?: () => void; text: V2Copy }) {
   if (status !== "loading" && !error) return null;
   const tone = error ? "border-danger/30 bg-danger/10 text-danger" : "border-accent/30 bg-accent/10 text-accent";
   return (
     <div className={cn("border-b px-4 py-2 text-xs", tone)}>
       <div className="flex items-center justify-between gap-3">
-        <span>{error ?? "Loading selected Session shell..."}</span>
+        <span>{error ?? text.review.loadingSessionShell}</span>
         {error && onRetry ? (
           <button className="inline-flex h-7 items-center gap-1 rounded-md border border-current/30 px-2 text-xs" onClick={onRetry} type="button">
             <RefreshCw className="h-3.5 w-3.5" />
-            Retry
+            {text.workspace.state.retry}
           </button>
         ) : null}
       </div>
@@ -323,21 +326,23 @@ function CuratedReviewBanner({
   enabled,
   showRawSession,
   view,
+  text,
   onRawToggle,
   onToggle,
 }: {
   enabled: boolean;
   showRawSession: boolean;
   view: CuratedReviewView | null;
+  text: V2Copy;
   onRawToggle: () => void;
   onToggle: () => void;
 }) {
   if (!enabled) {
     return (
       <div className="flex items-center justify-between gap-3 border-b border-border bg-panel px-4 py-2 text-xs">
-        <span className="text-muted-foreground">Raw Session view · original turns are shown without curation.</span>
+        <span className="text-muted-foreground">{text.review.rawSessionViewDesc}</span>
         <button className="h-7 rounded-md border border-border px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onToggle} type="button">
-          Create curated view
+          {text.review.createCuratedView}
         </button>
       </div>
     );
@@ -348,15 +353,15 @@ function CuratedReviewBanner({
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-border bg-accent/5 px-4 py-2 text-xs">
       <StatusBadge dot={false} tone="primary">{curatedDisclosure(view)}</StatusBadge>
-      {summary.edited ? <StatusBadge dot={false} tone="warning">edited</StatusBadge> : <StatusBadge dot={false} tone="neutral">raw order</StatusBadge>}
-      {summary.hiddenCount ? <span className="text-muted-foreground">{summary.hiddenCount} turns hidden</span> : null}
+      {summary.edited ? <StatusBadge dot={false} tone="warning">{text.review.edited}</StatusBadge> : <StatusBadge dot={false} tone="neutral">{text.review.rawOrder}</StatusBadge>}
+      {summary.hiddenCount ? <span className="text-muted-foreground">{text.workspace.timeline.turnsHidden.replace("{count}", String(summary.hiddenCount))}</span> : null}
       <span className="text-muted-foreground">{curatedDownstreamDisclosure(view)}</span>
       <div className="ml-auto flex items-center gap-1">
         <button className="h-7 rounded-md border border-border px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onRawToggle} type="button">
-          {showRawSession ? "Back to curated" : "View raw session"}
+          {showRawSession ? text.review.backToCurated : text.review.viewRawSession}
         </button>
         <button className="h-7 rounded-md border border-border px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onToggle} type="button">
-          Exit curated
+          {text.review.exitCurated}
         </button>
       </div>
     </div>
@@ -393,10 +398,10 @@ function ReviewHeader({ data, text }: { data: V2Data; text: V2Copy }) {
           <HeaderMetric label={text.top.head} value={shortCommit(session.currentSnapshot.headCommit)} mono />
           <HeaderMetric label={text.workspace.sessionHeader.files} value={`${stats.total} · +${stats.additions} -${stats.deletions}`} />
         </div>
-        <GitBindingPanel branches={data.gitVisualization?.branches} className="mt-2" session={session} />
+        <GitBindingPanel branches={data.gitVisualization?.branches} className="mt-2" session={session} text={text} />
       </div>
       <div className="flex items-start gap-2">
-        <StatusBadge tone={riskTone(session.riskAssessment.level)}>{data.riskLabel}</StatusBadge>
+        <StatusBadge tone={riskTone(session.riskAssessment.level)}>{riskLabelText(session.riskAssessment.level, text)}</StatusBadge>
         <StatusBadge dot={false} tone="neutral">{session.turns.length} {text.workspace.sessionHeader.turns}</StatusBadge>
       </div>
     </div>
@@ -417,22 +422,24 @@ function UndoPlanPanel({
   onClose,
   onMarkPlanned,
   onPreview,
+  text,
 }: {
   plan: LatestTurnUndoPlan;
   onClose: () => void;
   onMarkPlanned: () => void;
   onPreview: (message: string) => void;
+  text: V2Copy;
 }) {
   const commandText = undoPlanCommandText(plan);
   return (
     <section className="border-b border-warning/30 bg-warning/10 px-4 py-3 text-xs">
       <div className="mb-2 flex items-start justify-between gap-3">
         <div>
-          <div className="font-semibold text-foreground">Undo command plan · {plan.turnLabel ?? "selected Turn"}</div>
-          <p className="mt-1 text-muted-foreground">StrikerCommit only generates commands. Execute them manually in your terminal after review.</p>
+          <div className="font-semibold text-foreground">{text.review.undoPanelTitle.replace("{label}", plan.turnLabel ?? text.review.selectedTurnFallback)}</div>
+          <p className="mt-1 text-muted-foreground">{text.review.undoPanelDesc}</p>
         </div>
         <button className="h-7 rounded-md border border-border px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onClose} type="button">
-          Close
+          {text.drawer.close}
         </button>
       </div>
       {plan.blockedReasons.length ? (
@@ -444,7 +451,7 @@ function UndoPlanPanel({
           <pre className="workspace-scrollbar max-h-40 overflow-auto rounded-md border border-border bg-background p-3 font-mono text-[11px] leading-5 text-foreground">{commandText}</pre>
           <div className="space-y-2">
             <div className="rounded-md border border-border bg-background p-2">
-              <div className="mb-1 font-medium">Impact files</div>
+              <div className="mb-1 font-medium">{text.review.impactFiles}</div>
               {plan.files.map((file) => (
                 <div className="flex items-center justify-between gap-2 text-muted-foreground" key={file.path}>
                   <span className="truncate font-mono">{file.path}</span>
@@ -453,7 +460,7 @@ function UndoPlanPanel({
               ))}
             </div>
             <div className="rounded-md border border-border bg-background p-2 text-muted-foreground">
-              Recovery: <span className="font-mono text-foreground">{plan.recoveryCommand}</span>
+              {text.review.recoveryLabel}<span className="font-mono text-foreground">{plan.recoveryCommand}</span>
             </div>
           </div>
         </div>
@@ -465,14 +472,14 @@ function UndoPlanPanel({
           disabled={!commandText}
           onClick={() => {
             void window.navigator.clipboard?.writeText(commandText);
-            onPreview("Undo commands copied");
+            onPreview(text.clipboard.undoCopied);
           }}
           type="button"
         >
-          Copy commands
+          {text.review.copyCommands}
         </button>
         <button className="h-7 rounded-md border border-border bg-background px-2 text-xs hover:bg-muted" disabled={plan.eligibility !== "eligible"} onClick={onMarkPlanned} type="button">
-          Mark Undo planned
+          {text.review.markUndoPlanned}
         </button>
       </div>
     </section>
@@ -509,7 +516,7 @@ function ReviewToolbar({
       <div className="flex items-center gap-2">
         {selectedTurn ? (
           <button className="h-7 rounded-md border border-border px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => onSaveTurnToContext(selectedTurn)} type="button">
-            Save turn
+            {text.review.saveTurn}
           </button>
         ) : null}
         {selectedTurn ? (
@@ -520,10 +527,10 @@ function ReviewToolbar({
             )}
             disabled={undoPlan.eligibility !== "eligible"}
             onClick={onOpenUndoPlan}
-            title={undoPlan.eligibility === "eligible" ? "Generate copyable Git undo commands" : "not the latest turn"}
+            title={undoPlan.eligibility === "eligible" ? text.review.undoEligibleTitle : text.review.undoIneligibleTitle}
             type="button"
           >
-            {undoPlan.eligibility === "eligible" ? "Undo latest turn..." : "not latest turn"}
+            {undoPlan.eligibility === "eligible" ? text.review.undoLatest : text.review.notLatestTurn}
           </button>
         ) : null}
         <div className="inline-flex rounded-md border border-border bg-panel p-0.5">
@@ -656,7 +663,7 @@ function SessionFileCard({
         <span className="text-accent">+{file.additions}</span>
         <span className="text-red-400">-{file.deletions}</span>
       </button>
-      {selectedTurn ? <p className="mt-1 truncate text-[11px] text-muted-foreground">{reasonForTurnFile(selectedTurn, file.path)}</p> : null}
+      {selectedTurn ? <p className="mt-1 truncate text-[11px] text-muted-foreground">{reasonForTurnFile(selectedTurn, file.path) ?? text.workspace.timeline.linkedToTurn}</p> : null}
       {proposal ? (
         <button
           className={cn(
@@ -675,7 +682,7 @@ function SessionFileCard({
         onClick={() => onSaveFileToContext(file, selectedTurn)}
         type="button"
       >
-        Save file to context
+        {text.review.saveFileToContext}
       </button>
       <select
         className="mt-1 h-6 w-full rounded border border-border bg-background px-1 text-[11px] text-muted-foreground outline-none"

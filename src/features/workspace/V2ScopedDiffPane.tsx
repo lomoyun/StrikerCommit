@@ -52,13 +52,13 @@ export function ScopedDiffPane(props: ScopedDiffPaneProps) {
       />
       <ScopedFileStrip files={props.files} selectedPath={selectedFile?.path} onSelectFile={props.onSelectFile} />
       <div className="workspace-scrollbar relative min-h-0 overflow-auto p-3 font-mono">
-        {props.sessionDiffStatus === "loading" ? <DiffLoadingState /> : null}
+        {props.sessionDiffStatus === "loading" ? <DiffLoadingState text={props.text} /> : null}
         {props.sessionDiffError ? (
           <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-danger/30 bg-danger/10 px-2 py-1 text-[11px] text-danger">
             <span className="min-w-0 truncate">{props.sessionDiffError}</span>
             {props.onRetryDiff ? (
               <button className="shrink-0 rounded border border-current/30 px-1.5 py-0.5 hover:bg-danger/10" onClick={props.onRetryDiff} type="button">
-                Retry
+                {props.text.workspace.state.retry}
               </button>
             ) : null}
           </div>
@@ -70,18 +70,18 @@ export function ScopedDiffPane(props: ScopedDiffPaneProps) {
         ) : null}
         {!selectedDiff && props.selectedTurn && diffLoadState.kind !== "idle" && diffLoadState.kind !== "skipped" ? (
           <div className="mb-2 rounded-md border border-border bg-panel px-2 py-1 text-[11px] text-muted-foreground">
-            Current diff is outside Turn {props.selectedTurn.index}. Select a scoped file to load its working-tree diff.
+            {props.text.review.diffOutsideTurn.replace("{index}", String(props.selectedTurn.index))}
           </div>
         ) : null}
         {!props.files.length ? (
           <EmptyState title={props.text.workspace.state.noDiff} />
         ) : props.sessionDiffStatus === "loading" && !selectedDiff ? (
-          <EmptyState title="Loading diff..." />
+          <EmptyState title={props.text.review.loadingDiff} />
         ) : !selectedDiff ? (
           <EmptyState
-            action={props.onRetryDiff ? <LoadDiffButton onClick={props.onRetryDiff} /> : null}
+            action={props.onRetryDiff ? <LoadDiffButton onClick={props.onRetryDiff} text={props.text} /> : null}
             description={selectedFile?.path}
-            title="Click to load Diff"
+            title={props.text.review.clickToLoadDiff}
           />
         ) : props.diffMode === "sideBySide" ? (
           <SideBySideDiff lines={lines} text={props.text} />
@@ -93,18 +93,18 @@ export function ScopedDiffPane(props: ScopedDiffPaneProps) {
   );
 }
 
-function LoadDiffButton({ onClick }: { onClick: () => void }) {
+function LoadDiffButton({ onClick, text }: { onClick: () => void; text: V2Copy }) {
   return (
     <button className="rounded-md border border-border bg-background px-3 py-1.5 text-xs text-foreground hover:bg-muted" onClick={onClick} type="button">
-      Load Diff
+      {text.review.loadDiff}
     </button>
   );
 }
 
-function DiffLoadingState() {
+function DiffLoadingState({ text }: { text: V2Copy }) {
   return (
     <div className="mb-2 space-y-1 rounded-md border border-accent/30 bg-accent/10 px-2 py-2 text-[11px] text-accent">
-      <div>Loading selected file diff...</div>
+      <div>{text.review.loadingSelectedDiff}</div>
       <div className="h-1.5 animate-pulse rounded bg-accent/20" />
       <div className="h-1.5 w-3/4 animate-pulse rounded bg-accent/20" />
     </div>
@@ -135,12 +135,12 @@ function DiffHeader({
       </span>
       <span className="flex shrink-0 items-center gap-3">
         <span className="text-muted-foreground">
-          {selectedTurn ? `Turn ${selectedTurn.index}` : "Session"}
+          {selectedTurn ? `Turn ${selectedTurn.index}` : text.review.sessionLabel}
           {source && source !== "skippedTooManyFiles" ? ` · ${source}` : ""}
         </span>
         <span><span className="text-success">+{file?.additions ?? 0}</span> <span className="text-danger">-{file?.deletions ?? 0}</span></span>
-        <DiffToolButton label={text.review.copy} onClick={() => copyToClipboard(file?.path ?? "", onPreview, text.review.copy)}><Copy className="h-3.5 w-3.5" /></DiffToolButton>
-        <DiffToolButton label="Copy Diff" onClick={() => copyToClipboard(diffText, onPreview, "Diff copied")}><SplitSquareHorizontal className="h-3.5 w-3.5" /></DiffToolButton>
+        <DiffToolButton label={text.review.copy} onClick={() => copyToClipboard(file?.path ?? "", onPreview, text.review.copy, text)}><Copy className="h-3.5 w-3.5" /></DiffToolButton>
+        <DiffToolButton label={text.review.copyDiff} onClick={() => copyToClipboard(diffText, onPreview, text.clipboard.diffCopied, text)}><SplitSquareHorizontal className="h-3.5 w-3.5" /></DiffToolButton>
         <DiffToolButton label={text.review.reveal} onClick={() => onPreview(text.review.previewOnly)}><LocateFixed className="h-3.5 w-3.5" /></DiffToolButton>
         <DiffToolButton label={text.review.open} onClick={() => onPreview(text.review.desktopOnly)}><ExternalLink className="h-3.5 w-3.5" /></DiffToolButton>
       </span>
@@ -228,9 +228,9 @@ function shortPath(path: string) {
   return path.split(/[\\/]/).pop() ?? path;
 }
 
-async function copyToClipboard(value: string, onPreview: (message: string) => void, successMessage: string) {
+async function copyToClipboard(value: string, onPreview: (message: string) => void, successMessage: string, text: V2Copy) {
   if (!value) {
-    onPreview("Nothing to copy");
+    onPreview(text.clipboard.nothing);
     return;
   }
 
@@ -238,6 +238,6 @@ async function copyToClipboard(value: string, onPreview: (message: string) => vo
     await window.navigator.clipboard.writeText(value);
     onPreview(successMessage);
   } catch {
-    onPreview("Clipboard is unavailable in this runtime");
+    onPreview(text.clipboard.unavailable);
   }
 }

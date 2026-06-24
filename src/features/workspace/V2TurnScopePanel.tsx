@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { AsyncStatus, CleanupSuggestion, SessionTurn } from "../../types/contracts";
 import type { CommitPlan, ReviewFile, RiskAssessment } from "../../types/reviewSession";
-import { buildTurnEventGroups } from "./turnEventModel";
+import { buildTurnEventGroups, turnEventGroupTitle } from "./turnEventModel";
 import { buildTurnScopeSummary } from "./turnScopeModel";
 import { turnStatusClass } from "./V2TurnTimeline";
 
@@ -41,7 +41,7 @@ export function TurnScopePanel(props: TurnScopePanelProps) {
       <ScopeStats summary={summary} text={props.text} />
       {props.turn ? (
         <>
-          <TurnLoadState error={props.turnError} status={props.turnStatus} onRetry={props.onRetryTurn} />
+          <TurnLoadState error={props.turnError} status={props.turnStatus} onRetry={props.onRetryTurn} text={props.text} />
           <Conversation text={props.text} turn={props.turn} />
           <CommandList text={props.text} turn={props.turn} />
           <RiskList reasons={summary.riskReasons} text={props.text} />
@@ -63,7 +63,7 @@ export function TurnScopePanel(props: TurnScopePanelProps) {
   );
 }
 
-function TurnLoadState({ error, onRetry, status }: { error?: string | null; onRetry?: () => void; status?: AsyncStatus }) {
+function TurnLoadState({ error, onRetry, status, text }: { error?: string | null; onRetry?: () => void; status?: AsyncStatus; text: V2Copy }) {
   if (status !== "loading" && !error) return null;
   if (error) {
     return (
@@ -71,7 +71,7 @@ function TurnLoadState({ error, onRetry, status }: { error?: string | null; onRe
         <span className="min-w-0 truncate">{error}</span>
         {onRetry ? (
           <button className="shrink-0 rounded border border-current/30 px-1.5 py-0.5 hover:bg-danger/10" onClick={onRetry} type="button">
-            Retry
+            {text.workspace.state.retry}
           </button>
         ) : null}
       </div>
@@ -79,7 +79,7 @@ function TurnLoadState({ error, onRetry, status }: { error?: string | null; onRe
   }
   return (
     <div className="space-y-1 rounded border border-accent/30 bg-accent/10 px-2 py-2">
-      <div className="text-[11px] text-accent">Loading Turn detail...</div>
+      <div className="text-[11px] text-accent">{text.review.loadingTurnDetail}</div>
       <div className="h-1.5 animate-pulse rounded bg-accent/20" />
       <div className="h-1.5 w-2/3 animate-pulse rounded bg-accent/20" />
     </div>
@@ -165,7 +165,7 @@ function CommandList({ text, turn }: { text: V2Copy; turn: SessionTurn | null })
           {command.status}{command.exitCode === undefined ? "" : `:${command.exitCode}`} {command.command}
         </div>
       ))}
-      {turn.commands.length > 4 ? <div className="text-[11px] text-muted-foreground">+{turn.commands.length - 4} more commands</div> : null}
+      {turn.commands.length > 4 ? <div className="text-[11px] text-muted-foreground">{text.review.moreCommands.replace("{count}", String(turn.commands.length - 4))}</div> : null}
       {!turn.commands.length ? <div className="text-[11px] text-muted-foreground">{text.review.scope.noCommands}</div> : null}
     </div>
   );
@@ -193,7 +193,7 @@ function TurnDetails({ files, text, turn }: { files: ReviewFile[]; text: V2Copy;
   return (
     <div className="space-y-3 border-t border-border pt-3">
       <DetailConversation text={text} turn={turn} />
-      <DetailPromptTrace turn={turn} />
+      <DetailPromptTrace text={text} turn={turn} />
       <DetailAnalysis text={text} turn={turn} />
       <DetailCommands text={text} turn={turn} />
       <DetailFiles files={files} text={text} turn={turn} />
@@ -211,7 +211,7 @@ function DetailConversation({ text, turn }: { text: V2Copy; turn: SessionTurn | 
       <div className="font-medium text-foreground">{text.review.scope.conversation}</div>
       <p className="text-muted-foreground"><span className="text-foreground">{text.review.scope.user}:</span> {turn.userMessageSummary}</p>
       <p className="text-muted-foreground"><span className="text-foreground">{text.review.scope.agent}:</span> {turn.assistantMessageSummary}</p>
-      {turn.endedAt ? <p className="text-[11px] text-muted-foreground">Ended: {turn.endedAt}</p> : null}
+      {turn.endedAt ? <p className="text-[11px] text-muted-foreground">{text.review.endedLabel}{turn.endedAt}</p> : null}
     </div>
   );
 }
@@ -225,10 +225,10 @@ function DetailAnalysis({ text, turn }: { text: V2Copy; turn: SessionTurn | null
         <span className="font-medium text-foreground">{text.review.scope.turnAnalysis}</span>
         <span className="text-[11px] text-muted-foreground">{analysis.source}</span>
       </div>
-      <p className="text-muted-foreground">Risk {analysis.riskScore}/100</p>
+      <p className="text-muted-foreground">{text.insight.risk} {analysis.riskScore}/100</p>
       <p className="font-mono text-[11px] text-foreground">{analysis.commitMessage}</p>
       <p className="text-[11px] text-muted-foreground">
-        {analysis.includedFiles.length} included / {analysis.excludedFiles.length} excluded
+        {analysis.includedFiles.length} {text.review.scope.included} / {analysis.excludedFiles.length} {text.review.scope.excluded}
       </p>
       {analysis.riskReasons.slice(0, 3).map((reason) => <p className="text-[11px] text-muted-foreground" key={reason}>- {reason}</p>)}
       {analysis.warnings.map((warning) => <p className="text-[11px] text-amber-400" key={warning}>{warning}</p>)}
@@ -236,16 +236,16 @@ function DetailAnalysis({ text, turn }: { text: V2Copy; turn: SessionTurn | null
   );
 }
 
-function DetailPromptTrace({ turn }: { turn: SessionTurn | null }) {
+function DetailPromptTrace({ text, turn }: { text: V2Copy; turn: SessionTurn | null }) {
   const groups = buildTurnEventGroups(turn);
   if (!groups.length) return null;
   return (
     <div className="space-y-2">
-      <div className="font-medium text-foreground">Prompt Trace</div>
+      <div className="font-medium text-foreground">{text.review.promptTrace}</div>
       {groups.map((group) => (
         <details className="rounded border border-border bg-background" key={group.id} open={group.defaultOpen}>
           <summary className="cursor-pointer px-2 py-1 text-[11px] font-medium text-foreground">
-            {group.title} <span className="text-muted-foreground">({group.events.length})</span>
+            {turnEventGroupTitle(group.id, text)} <span className="text-muted-foreground">({group.events.length})</span>
           </summary>
           <div className="space-y-1 border-t border-border px-2 py-2">
             {group.events.map((event, index) => (

@@ -1,6 +1,7 @@
 import type { FileChange, FileChangeStatus, GitCommitNode, GitVisualization, SessionTurn } from "../../types/contracts";
 import type { RiskLevel, ReviewFile, ReviewSessionStatus } from "../../types/reviewSession";
 import type { StatusTone } from "../../components/ui/StatusBadge";
+import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { ActivityCard, V2Data } from "./v2Model";
 
 export interface FileStats {
@@ -137,4 +138,32 @@ export function turnSuccessRate(turns: SessionTurn[]) {
   if (!turns.length) return 0;
   const passed = turns.filter((turn) => turn.status === "completed" || turn.status === "tested" || turn.status === "edited").length;
   return Math.round((passed / turns.length) * 100);
+}
+
+// Map an ActivityCard status (A-tier enum value, kept in English as data) to a
+// localized display label. Activity status stays English as data so filter
+// matching and persistence keep working; UI display goes through the dictionary.
+export function activityStatusLabel(status: ActivityCard["status"], text: V2Copy) {
+  const labels = text.models.v2.status;
+  switch (status) {
+    case "Reviewing":
+      return labels.reviewing;
+    case "Committed":
+      return labels.committed;
+    case "Cleanup Needed":
+      return labels.cleanupNeeded;
+    case "Risk Medium":
+      return labels.riskMedium;
+    case "Draft":
+      return labels.draft;
+    default:
+      return status;
+  }
+}
+
+export function riskLabelText(level: RiskLevel | string | undefined, text: V2Copy) {
+  const labels = text.models.v2;
+  if (level === "high") return labels.riskHigh;
+  if (level === "medium") return labels.riskMedium;
+  return labels.riskLow;
 }

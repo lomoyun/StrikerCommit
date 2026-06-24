@@ -6,7 +6,7 @@ import { StatusBadge } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
 import { languageLabels } from "../../lib/i18n/copy";
 import type { V2WorkbenchProps, WorkspaceView } from "./V2Workbench";
-import { projectName, riskTone, shortCommit } from "./workspaceSelectors";
+import { projectName, riskLabelText, riskTone, shortCommit } from "./workspaceSelectors";
 
 export function TopBar({
   activeView,
@@ -63,7 +63,7 @@ export function TopBar({
           icon={<AlertTriangle className="h-4 w-4" />}
           label={text.workspace.metrics.risk}
           tone={riskTone(data.reviewSession.riskAssessment.level) === "danger" ? "danger" : riskTone(data.reviewSession.riskAssessment.level) === "warning" ? "warning" : "success"}
-          value={data.riskLabel.replace("Risk: ", "")}
+          value={riskLabelText(data.reviewSession.riskAssessment.level, text)}
         />
       </div>
 
@@ -167,7 +167,7 @@ function Toolbar({
       <Button onClick={() => setMenuOpen(!menuOpen)} size="sm" variant="ghost" title={text.top.settings}>
         <Settings className="h-3.5 w-3.5" />
       </Button>
-      <Button onClick={() => setMenuOpen(!menuOpen)} size="sm" variant="ghost" title="More">
+      <Button onClick={() => setMenuOpen(!menuOpen)} size="sm" variant="ghost" title={text.top.more}>
         <MoreHorizontal className="h-3.5 w-3.5" />
       </Button>
       <div className="hidden rounded-md border border-border bg-background p-0.5 lg:inline-flex">

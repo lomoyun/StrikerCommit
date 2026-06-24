@@ -26,7 +26,7 @@ export function TerminalPanel({
           <span>{text.terminal.local}</span>
           <Plus className="h-3.5 w-3.5" />
           <MoreVertical className="h-3.5 w-3.5" />
-          <span>Python</span>
+          <span>{text.terminal.python}</span>
           <Columns2 className="h-3.5 w-3.5" />
           <Maximize2 className="h-3.5 w-3.5" />
           <ChevronsUp className="h-3.5 w-3.5" />
@@ -37,8 +37,8 @@ export function TerminalPanel({
           <div>(venv) ADW $ {data.review.commands[0] ?? "git status"}</div>
           <div>===================== test session starts =====================</div>
           <div>collected {Math.max(data.repositoryStatus.changes.length, 1)} items</div>
-          <div>tests/unit/test_task_detail.py::test_get_task_detail_success <span className="text-accent">PASSED</span></div>
-          <div>tests/unit/test_task_detail.py::test_get_task_detail_not_found <span className="text-accent">PASSED</span></div>
+          <div>tests/unit/test_task_detail.py::test_get_task_detail_success <span className="text-accent">{text.terminal.passed}</span></div>
+          <div>tests/unit/test_task_detail.py::test_get_task_detail_not_found <span className="text-accent">{text.terminal.passed}</span></div>
         </div>
       ) : null}
     </section>

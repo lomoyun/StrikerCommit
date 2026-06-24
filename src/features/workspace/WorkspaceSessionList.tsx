@@ -6,7 +6,7 @@ import { Button } from "../../components/ui/Button";
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { AsyncStatus } from "../../types/contracts";
-import { activityTone, shortCommit } from "./workspaceSelectors";
+import { activityStatusLabel, activityTone, shortCommit } from "./workspaceSelectors";
 import type { ActivityCard, V2Data } from "./v2Model";
 
 interface WorkspaceSessionListProps {
@@ -51,7 +51,7 @@ export function WorkspaceSessionList({
           <h2 className="text-sm font-semibold">{text.workspace.sessions.title}</h2>
           <Button onClick={onCaptureActivity} size="sm" title={text.workspace.sessions.capture} variant="outline">
             <Camera className="h-3.5 w-3.5" />
-            Snap
+            {text.workspace.sessions.snap}
           </Button>
         </div>
         <div className="flex h-8 items-center gap-2 rounded-md border border-border bg-background px-2 text-xs text-muted-foreground">
@@ -66,10 +66,10 @@ export function WorkspaceSessionList({
           value={statusFilter}
         >
           <option value="all">{text.workspace.files.all}</option>
-          <option value="reviewing">Reviewing</option>
-          <option value="committed">Committed</option>
-          <option value="cleanup needed">Cleanup Needed</option>
-          <option value="draft">Draft</option>
+          <option value="reviewing">{text.models.v2.status.reviewing}</option>
+          <option value="committed">{text.models.v2.status.committed}</option>
+          <option value="cleanup needed">{text.models.v2.status.cleanupNeeded}</option>
+          <option value="draft">{text.models.v2.status.draft}</option>
         </select>
         <Button onClick={onImportCodexActivity} size="sm" variant="ghost">{text.workspace.sessions.codex}</Button>
         <Button onClick={onNewActivity} size="sm" variant="ghost">{text.workspace.sessions.manual}</Button>
@@ -80,7 +80,7 @@ export function WorkspaceSessionList({
       <div className="workspace-scrollbar min-h-0 overflow-auto p-2">
         {activityStatus === "loading" ? (
           <div className="mb-2 rounded-md border border-accent/30 bg-accent/10 px-3 py-2 text-xs text-accent">
-            {text.workspace.state.loading} Session...
+            {text.workspace.state.loading} {text.review.sessionLabel}...
           </div>
         ) : null}
         {activityError ? <div className="mb-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">{activityError}</div> : null}
@@ -135,7 +135,7 @@ function SessionListItem({
             <span className="truncate font-mono text-foreground">{activity.branch}</span>
           </div>
         </div>
-        <StatusBadge tone={activityTone(activity.status)}>{activity.status}</StatusBadge>
+        <StatusBadge tone={activityTone(activity.status)}>{activityStatusLabel(activity.status, text)}</StatusBadge>
       </div>
       <div className="mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span className="truncate">

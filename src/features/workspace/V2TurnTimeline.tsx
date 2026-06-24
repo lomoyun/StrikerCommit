@@ -61,11 +61,11 @@ export function TurnTimeline({
       <div className="border-b border-border p-3">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{text.workspace.timeline.title}</h2>
-          <span className="text-xs text-muted-foreground">{turns.length} interactions</span>
+          <span className="text-xs text-muted-foreground">{text.workspace.timeline.interactions.replace("{count}", String(turns.length))}</span>
         </div>
         <div className="flex h-8 items-center gap-2 rounded-md border border-border bg-background px-2 text-xs text-muted-foreground">
           <Search className="h-3.5 w-3.5" />
-          <input className="min-w-0 flex-1 bg-transparent outline-none" onChange={(event) => setQuery(event.target.value)} placeholder="Search turns" value={query} />
+          <input className="min-w-0 flex-1 bg-transparent outline-none" onChange={(event) => setQuery(event.target.value)} placeholder={text.workspace.timeline.search} value={query} />
         </div>
       </div>
       <div className="flex flex-wrap gap-1 border-b border-border p-2">
@@ -116,6 +116,7 @@ export function TurnTimeline({
                 />
                 {curatedMode ? (
                   <CuratedTurnControls
+                    text={text}
                     turn={turn}
                     onMove={onMoveCuratedTurn}
                     onToggle={onToggleCuratedTurn}
@@ -124,7 +125,7 @@ export function TurnTimeline({
               </div>
             ))}
             {curatedMode && hiddenTurns.length ? (
-              <HiddenTurns turns={hiddenTurns} onToggle={onToggleCuratedTurn} />
+              <HiddenTurns text={text} turns={hiddenTurns} onToggle={onToggleCuratedTurn} />
             ) : null}
           </div>
         )}
@@ -180,9 +181,9 @@ function TurnTimelineItem({
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           <StatusBadge tone={turnTone(turn.status)}>{turn.status}</StatusBadge>
-          {loadStatus === "loading" ? <StatusBadge tone="primary">loading</StatusBadge> : null}
-          {loadStatus === "error" ? <StatusBadge tone="danger">error</StatusBadge> : null}
-          {undoPlanned ? <StatusBadge tone="warning">Undo planned</StatusBadge> : null}
+          {loadStatus === "loading" ? <StatusBadge tone="primary">{text.workspace.timeline.loadingBadge}</StatusBadge> : null}
+          {loadStatus === "error" ? <StatusBadge tone="danger">{text.workspace.timeline.errorBadge}</StatusBadge> : null}
+          {undoPlanned ? <StatusBadge tone="warning">{text.workspace.timeline.undoPlanned}</StatusBadge> : null}
         </div>
       </div>
       {error ? <p className="mt-2 line-clamp-2 text-xs text-danger">{error}</p> : null}
@@ -197,33 +198,35 @@ function TurnTimelineItem({
 }
 
 function CuratedTurnControls({
+  text,
   turn,
   onMove,
   onToggle,
 }: {
+  text: V2Copy;
   turn: SessionTurn;
   onMove?: (turnId: string, direction: -1 | 1) => void;
   onToggle?: (turnId: string) => void;
 }) {
   return (
     <div className="ml-4 mt-1 flex items-center gap-1 rounded-md border border-border bg-subtle px-2 py-1 text-[11px] text-muted-foreground">
-      <button className="hover:text-foreground" onClick={() => onMove?.(turn.id, -1)} type="button">Move up</button>
+      <button className="hover:text-foreground" onClick={() => onMove?.(turn.id, -1)} type="button">{text.workspace.timeline.moveUp}</button>
       <span className="text-border">|</span>
-      <button className="hover:text-foreground" onClick={() => onMove?.(turn.id, 1)} type="button">Move down</button>
+      <button className="hover:text-foreground" onClick={() => onMove?.(turn.id, 1)} type="button">{text.workspace.timeline.moveDown}</button>
       <span className="text-border">|</span>
-      <button className="hover:text-warning" onClick={() => onToggle?.(turn.id)} type="button">Hide from view</button>
+      <button className="hover:text-warning" onClick={() => onToggle?.(turn.id)} type="button">{text.workspace.timeline.hideFromView}</button>
     </div>
   );
 }
 
-function HiddenTurns({ turns, onToggle }: { turns: SessionTurn[]; onToggle?: (turnId: string) => void }) {
+function HiddenTurns({ text, turns, onToggle }: { text: V2Copy; turns: SessionTurn[]; onToggle?: (turnId: string) => void }) {
   return (
     <div className="ml-4 rounded-lg border border-dashed border-border bg-subtle p-2 text-xs text-muted-foreground">
-      <div className="mb-2 font-medium">{turns.length} turns hidden</div>
+      <div className="mb-2 font-medium">{text.workspace.timeline.turnsHidden.replace("{count}", String(turns.length))}</div>
       <div className="space-y-1">
         {turns.map((turn) => (
           <button className="block w-full truncate rounded px-2 py-1 text-left hover:bg-muted hover:text-foreground" key={turn.id} onClick={() => onToggle?.(turn.id)} type="button">
-            Restore Turn {turn.index.toString().padStart(2, "0")} · {turn.userMessageSummary || turn.assistantMessageSummary}
+            {text.workspace.timeline.restore} Turn {turn.index.toString().padStart(2, "0")} · {turn.userMessageSummary || turn.assistantMessageSummary}
           </button>
         ))}
       </div>
@@ -247,8 +250,8 @@ export function filesForScope(files: ReviewFile[], turns: SessionTurn[], selecte
   return files.filter((file) => paths.has(file.path));
 }
 
-export function reasonForTurnFile(turn: SessionTurn, path: string) {
-  return turn.changedFiles.find((file) => file.path === path)?.reason ?? "linked to selected turn";
+export function reasonForTurnFile(turn: SessionTurn, path: string): string | undefined {
+  return turn.changedFiles.find((file) => file.path === path)?.reason;
 }
 
 export function turnStatusClass(status: string) {

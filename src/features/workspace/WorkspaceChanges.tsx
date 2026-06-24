@@ -29,6 +29,7 @@ import {
   fileStats,
   fileStatusCode,
   fileStatusTone,
+  riskLabelText,
   riskTone,
   sourceTurnsForFile,
 } from "./workspaceSelectors";
@@ -110,7 +111,7 @@ export function WorkspaceChanges(props: WorkspaceChangesProps) {
         },
         {
           id: "diff",
-          label: "Diff",
+          label: props.text.activityBar.diff,
           defaultSize: 760,
           minSize: 520,
           children: (
@@ -131,7 +132,7 @@ export function WorkspaceChanges(props: WorkspaceChangesProps) {
         },
         {
           id: "git-tree",
-          label: "Git Tree",
+          label: props.text.gitContext.gitTree,
           defaultSize: 340,
           minSize: 280,
           maxSize: 520,
@@ -141,6 +142,7 @@ export function WorkspaceChanges(props: WorkspaceChangesProps) {
               branchLogs={props.branchLogs}
               branchLogStatus={props.branchLogStatus}
               git={props.data.gitVisualization}
+              text={props.text}
               onLoadBranchLog={props.onLoadBranchLog}
               onPreview={props.onPreview}
               onSwitchBranch={props.onSwitchGitBranch}
@@ -292,7 +294,7 @@ function FileTreeItem({
                   className="rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[11px] leading-none text-accent hover:border-accent hover:bg-accent/15"
                   key={turn.id}
                   onClick={() => onOpenSourceTurn(turn.id, file)}
-                  title={`Open Turn ${turn.index} in Session`}
+                  title={text.workspace.changes.openTurnInSession.replace("{index}", String(turn.index))}
                   type="button"
                 >
                   Turn {turn.index}
@@ -398,11 +400,11 @@ function CommitPanel({
         <GitCommitHorizontal className="h-4 w-4 text-accent" />
         <h2 className="text-base font-semibold">{text.workspace.changes.commitPanel}</h2>
       </div>
-      <GitBindingPanel branches={data.gitVisualization?.branches} className="mb-4" session={data.reviewSession} />
+      <GitBindingPanel branches={data.gitVisualization?.branches} className="mb-4" session={data.reviewSession} text={text} />
       <section className="mb-4 rounded-lg border border-border bg-background p-3">
         <div className="mb-2 flex items-center justify-between">
           <span className="font-semibold">{text.insight.aiSummary}</span>
-          <StatusBadge tone={riskTone(data.reviewSession.riskAssessment.level)}>{data.riskLabel}</StatusBadge>
+          <StatusBadge tone={riskTone(data.reviewSession.riskAssessment.level)}>{riskLabelText(data.reviewSession.riskAssessment.level, text)}</StatusBadge>
         </div>
         {(data.reviewSession.summary?.mainChanges ?? [text.empty.noSummary]).slice(0, 3).map((item) => <p className="leading-5 text-muted-foreground" key={item}>- {item}</p>)}
       </section>
@@ -418,8 +420,8 @@ function CommitPanel({
       </section>
       <section className="mb-4 rounded-lg border border-border bg-background p-3">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="font-semibold">Commit Proposals</h3>
-          <Button onClick={() => copyText(commitPlanCommands(draft), onPreview)} size="sm" variant="outline"><Copy className="h-3.5 w-3.5" />All commands</Button>
+          <h3 className="font-semibold">{text.workspace.changes.commitProposals}</h3>
+          <Button onClick={() => copyText(commitPlanCommands(draft), onPreview, text)} size="sm" variant="outline"><Copy className="h-3.5 w-3.5" />{text.workspace.changes.allCommands}</Button>
         </div>
         <div className="mb-3 grid grid-cols-2 gap-2 rounded-md border border-border bg-subtle p-2 text-muted-foreground">
           <span>{stats.total} {text.review.files}</span>
@@ -488,16 +490,16 @@ function CommitProposalCard({
         value={proposal.message}
       />
       <p className="mb-2 leading-5 text-muted-foreground">{proposal.reason}</p>
-      <SourceTurnLine anchorFile={firstFile} sourceTurnIds={proposal.sourceTurnIds} turns={turns} onOpenSourceTurn={onOpenSourceTurn} />
+      <SourceTurnLine anchorFile={firstFile} sourceTurnIds={proposal.sourceTurnIds} text={text} turns={turns} onOpenSourceTurn={onOpenSourceTurn} />
       <div className="mt-2 space-y-1">
         {proposal.files.map((path) => (
           <ProposalFileRow file={filesByPath.get(path)} key={path} path={path} text={text} onExclude={() => onExcludeFile(path)} onSelectFile={onSelectFile} />
         ))}
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2">
-        <Button onClick={() => copyText(proposal.message, onCopy)} size="sm" variant="outline">{text.review.copy}</Button>
-        <Button onClick={() => copyText(commitProposalText(proposal), onCopy)} size="sm" variant="outline">Copy plan</Button>
-        <Button onClick={() => copyText(commitProposalCommands(proposal), onCopy)} size="sm" variant="outline">Commands</Button>
+        <Button onClick={() => copyText(proposal.message, onCopy, text)} size="sm" variant="outline">{text.review.copy}</Button>
+        <Button onClick={() => copyText(commitProposalText(proposal), onCopy, text)} size="sm" variant="outline">{text.workspace.changes.copyPlan}</Button>
+        <Button onClick={() => copyText(commitProposalCommands(proposal), onCopy, text)} size="sm" variant="outline">{text.workspace.changes.commands}</Button>
       </div>
     </article>
   );
@@ -523,14 +525,14 @@ function ExcludedFilesSection({ draft, filesByPath, text, onIncludeFile }: { dra
       {!draft.excludedFiles.length ? <p className="text-muted-foreground">{text.workspace.state.noRisk}</p> : null}
       <div className="space-y-2">
         {draft.excludedFiles.map((file) => (
-          <ExcludedFileRow file={file} key={file.path} reviewFile={filesByPath.get(file.path)} onIncludeFile={onIncludeFile} />
+          <ExcludedFileRow file={file} key={file.path} reviewFile={filesByPath.get(file.path)} text={text} onIncludeFile={onIncludeFile} />
         ))}
       </div>
     </section>
   );
 }
 
-function ExcludedFileRow({ file, reviewFile, onIncludeFile }: { file: ExcludedFileProposal; reviewFile?: ReviewFile; onIncludeFile: (path: string) => void }) {
+function ExcludedFileRow({ file, reviewFile, text, onIncludeFile }: { file: ExcludedFileProposal; reviewFile?: ReviewFile; text: V2Copy; onIncludeFile: (path: string) => void }) {
   return (
     <div className="rounded-md border border-border bg-panel p-2">
       <div className="mb-1 flex items-center justify-between gap-2">
@@ -542,7 +544,7 @@ function ExcludedFileRow({ file, reviewFile, onIncludeFile }: { file: ExcludedFi
         <span className="font-mono text-[11px] text-muted-foreground">
           <span className="text-success">+{reviewFile?.additions ?? 0}</span> <span className="text-danger">-{reviewFile?.deletions ?? 0}</span>
         </span>
-        <Button onClick={() => onIncludeFile(file.path)} size="sm" variant="outline">Include</Button>
+        <Button onClick={() => onIncludeFile(file.path)} size="sm" variant="outline">{text.workspace.changes.include}</Button>
       </div>
     </div>
   );
@@ -551,18 +553,20 @@ function ExcludedFileRow({ file, reviewFile, onIncludeFile }: { file: ExcludedFi
 function SourceTurnLine({
   anchorFile,
   sourceTurnIds,
+  text,
   turns,
   onOpenSourceTurn,
 }: {
   anchorFile?: ReviewFile;
   sourceTurnIds: string[];
+  text: V2Copy;
   turns: V2Data["reviewSession"]["turns"];
   onOpenSourceTurn: (turnId: string, file: FileChange) => void;
 }) {
-  if (!sourceTurnIds.length) return <p className="text-[11px] text-muted-foreground">Source: current scan</p>;
+  if (!sourceTurnIds.length) return <p className="text-[11px] text-muted-foreground">{text.workspace.changes.sourceCurrentScan}</p>;
   return (
     <div className="flex flex-wrap gap-1 text-[11px] text-muted-foreground">
-      <span>Source</span>
+      <span>{text.workspace.changes.source}</span>
       {sourceTurnIds.map((id) => {
         const turn = turns.find((item) => item.id === id);
         return (
@@ -610,15 +614,15 @@ function evidenceTone(level: EvidenceLevel): StatusTone {
   return "muted";
 }
 
-async function copyText(value: string, onPreview: (message: string) => void) {
+async function copyText(value: string, onPreview: (message: string) => void, text: V2Copy) {
   if (!value) {
-    onPreview("Nothing to copy");
+    onPreview(text.clipboard.nothing);
     return;
   }
   try {
     await window.navigator.clipboard.writeText(value);
-    onPreview("Copied");
+    onPreview(text.clipboard.copied);
   } catch {
-    onPreview("Clipboard is unavailable in this runtime");
+    onPreview(text.clipboard.unavailable);
   }
 }

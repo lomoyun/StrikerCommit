@@ -198,9 +198,9 @@ export function V2Workbench(props: V2WorkbenchProps) {
   }, [undoPlannedTurnIds]);
 
   useEffect(() => {
-    setReviewScopeLabel(currentTurn ? `Turn ${currentTurn.index}` : "Session scope");
+    setReviewScopeLabel(currentTurn ? `Turn ${currentTurn.index}` : props.text.review.scope.session);
     setReviewScopePaths(currentTurn ? currentTurn.changedFiles.map((file) => file.path) : null);
-  }, [currentTurn]);
+  }, [currentTurn, props.text]);
 
   useEffect(() => {
     if (activeView !== "session" || !data.selectedActivityId) return;
@@ -339,7 +339,7 @@ export function V2Workbench(props: V2WorkbenchProps) {
 
   function markUndoPlanned(turnId: string) {
     setUndoPlannedTurnIds((current) => new Set([...current, turnId]));
-    setNotice(`Undo planned for ${turnId}`);
+    setNotice(props.text.review.undoPlannedNotice.replace("{turnId}", turnId));
   }
 
   function selectActivityInSession(activityId: string) {
@@ -537,7 +537,7 @@ export function V2Workbench(props: V2WorkbenchProps) {
       {notice ? <Notice message={notice} onClose={() => setNotice(null)} /> : null}
       {props.projectDropMessage ? <Notice message={props.projectDropMessage} onClose={props.onProjectDropMessageDismiss} /> : null}
       {drawerOpen ? <FilesDrawer data={data} text={props.text} onClose={() => setDrawerOpen(false)} /> : null}
-      {dropActive ? <ProjectDropOverlay /> : null}
+      {dropActive ? <ProjectDropOverlay text={props.text} /> : null}
     </div>
   );
 }
@@ -546,12 +546,12 @@ function hasFileDrag(dataTransfer: DragEvent["dataTransfer"]) {
   return Array.from(dataTransfer.types).includes("Files");
 }
 
-function ProjectDropOverlay() {
+function ProjectDropOverlay({ text }: { text: V2Copy }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-50 grid place-items-center bg-background/70 p-8 backdrop-blur-sm">
       <div className="w-full max-w-md rounded-md border border-accent bg-panel px-6 py-5 text-center shadow-lg">
-        <p className="text-sm font-semibold text-foreground">Drop folder to open project</p>
-        <p className="mt-2 text-xs text-muted-foreground">Release the project folder to load repository status, branches, sessions, and diffs.</p>
+        <p className="text-sm font-semibold text-foreground">{text.drop.title}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{text.drop.description}</p>
       </div>
     </div>
   );

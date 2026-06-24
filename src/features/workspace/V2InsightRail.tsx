@@ -6,9 +6,9 @@ import { StatusBadge } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { AsyncStatus, ReviewSessionInsight, SessionTurn, TurnEvent } from "../../types/contracts";
-import { buildTurnEventGroups } from "./turnEventModel";
+import { buildTurnEventGroups, turnEventGroupTitle } from "./turnEventModel";
 import { scopedCleanup, scopedCommitCounts, scopedRisk } from "./turnScopeModel";
-import { riskTone } from "./workspaceSelectors";
+import { riskLabelText, riskTone } from "./workspaceSelectors";
 import type { V2Data } from "./v2Model";
 
 const insightSectionPreferenceKey = "adw.insight.expandedSections";
@@ -71,27 +71,27 @@ export function InsightRail(props: InsightRailProps) {
       <div className="mb-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold">{props.text.insight.title}</h2>
-          <StatusBadge tone={riskTone(props.data.reviewSession.riskAssessment.level)}>{props.data.riskLabel}</StatusBadge>
+          <StatusBadge tone={riskTone(props.data.reviewSession.riskAssessment.level)}>{riskLabelText(props.data.reviewSession.riskAssessment.level, props.text)}</StatusBadge>
         </div>
         <div className="mt-3 rounded-lg border border-border bg-background p-2">
-          <div className="mb-2 text-[11px] font-medium uppercase text-muted-foreground">Scope</div>
+          <div className="mb-2 text-[11px] font-medium uppercase text-muted-foreground">{props.text.insight.scope}</div>
           <div className="flex flex-wrap gap-1.5">
-            {["Current Turn", "Current Session", "Working Tree", "Current File"].map((scope) => (
+            {scopeChips(props.text).map((chip) => (
               <span
                 className={cn(
                   "rounded-md border px-2 py-1 text-[11px]",
-                  props.scopeLabel?.toLowerCase().includes(scope.toLowerCase().replace("current ", ""))
+                  props.scopeLabel?.toLowerCase().includes(chip.key)
                     ? "border-accent bg-accent/10 text-accent"
                     : "border-border bg-subtle text-muted-foreground",
                 )}
-                key={scope}
+                key={chip.key}
               >
-                {scope}
+                {chip.label}
               </span>
             ))}
           </div>
           {props.scopeLabel ? <p className="mt-2 text-muted-foreground">{props.scopeLabel}</p> : null}
-          <InsightLoadState error={props.insightError} status={props.insightStatus} />
+          <InsightLoadState error={props.insightError} status={props.insightStatus} text={props.text} />
         </div>
       </div>
 
@@ -141,7 +141,7 @@ export function InsightRail(props: InsightRailProps) {
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Button onClick={props.onSuggestCommit} size="sm" variant="outline">{props.text.actions.suggest}</Button>
-            <Button onClick={() => copyText(commitMessage, props.onPreview)} size="sm" variant="ghost">
+            <Button onClick={() => copyText(commitMessage, props.onPreview, props.text)} size="sm" variant="ghost">
               <Copy className="h-3.5 w-3.5" />
               {props.text.review.copy}
             </Button>
@@ -154,7 +154,7 @@ export function InsightRail(props: InsightRailProps) {
               {promptTraceGroups.map((group) => (
                 <div className="rounded-md border border-border bg-background p-2" key={group.id}>
                   <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-medium">
-                    <span className="text-foreground">{group.title}</span>
+                    <span className="text-foreground">{turnEventGroupTitle(group.id, props.text)}</span>
                     <span className="text-muted-foreground">{group.events.length}</span>
                   </div>
                   {group.events.slice(0, 2).map((event, index) => (
@@ -171,7 +171,7 @@ export function InsightRail(props: InsightRailProps) {
                             type="button"
                           >
                             <Star className="h-3 w-3" />
-                            Save
+                            {props.text.insight.save}
                           </button>
                         ) : null}
                       </div>
@@ -239,7 +239,7 @@ function InsightSection({
   );
 }
 
-function InsightLoadState({ error, status }: { error?: string | null; status?: AsyncStatus }) {
+function InsightLoadState({ error, status, text }: { error?: string | null; status?: AsyncStatus; text: V2Copy }) {
   if (status !== "loading" && !error) return null;
   if (error) {
     return (
@@ -251,7 +251,7 @@ function InsightLoadState({ error, status }: { error?: string | null; status?: A
 
   return (
     <div className="mt-2 space-y-1 rounded-md border border-accent/30 bg-accent/10 px-2 py-2 text-[11px] text-accent">
-      <div>Loading scoped insight...</div>
+      <div>{text.insight.loadingScoped}</div>
       <div className="h-1.5 animate-pulse rounded bg-accent/20" />
       <div className="h-1.5 w-2/3 animate-pulse rounded bg-accent/20" />
     </div>
@@ -273,16 +273,28 @@ function readExpandedSections() {
   }
 }
 
-async function copyText(value: string, onPreview: (message: string) => void) {
+async function copyText(value: string, onPreview: (message: string) => void, text: V2Copy) {
   if (!value) {
-    onPreview("Nothing to copy");
+    onPreview(text.clipboard.nothing);
     return;
   }
 
   try {
     await window.navigator.clipboard.writeText(value);
-    onPreview("Copied");
+    onPreview(text.clipboard.copied);
   } catch {
-    onPreview("Clipboard is unavailable in this runtime");
+    onPreview(text.clipboard.unavailable);
   }
+}
+
+// Scope chips: `key` is the internal lowercase token used to match the active
+// scope label (preserves the original `.replace("current ", "")` matching);
+// `label` is the localized display text.
+function scopeChips(text: V2Copy) {
+  return [
+    { key: "turn", label: text.insight.scopeCurrentTurn },
+    { key: "session", label: text.insight.scopeCurrentSession },
+    { key: "working tree", label: text.insight.scopeWorkingTree },
+    { key: "file", label: text.insight.scopeCurrentFile },
+  ];
 }

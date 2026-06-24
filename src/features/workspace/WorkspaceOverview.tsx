@@ -30,6 +30,7 @@ import { buildCommitPlanDraft } from "./commitProposalModel";
 import type { PartialReviewContext } from "./reviewContextModel";
 import { groupTurnFiles } from "./turnFileGroupingModel";
 import {
+  activityStatusLabel,
   activityTone,
   fileStats,
   fileStatusCode,
@@ -38,6 +39,7 @@ import {
   formatEpochTime,
   latestCommits,
   projectName,
+  riskLabelText,
   riskTone,
   selectedTurn,
   turnSuccessRate,
@@ -109,13 +111,13 @@ export function WorkspaceOverview(props: WorkspaceOverviewProps) {
         />
       </div>
       <button
-        aria-label="Resize Fact Chain"
+        aria-label={props.text.workspace.overview.resizeFactChain}
         className="group my-1 grid cursor-row-resize place-items-center rounded border-y border-transparent bg-background hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         onPointerDown={(event) => startFactChainResize(event, factChainHeight, resizeRef)}
         onPointerMove={(event) => dragFactChainResize(event, resizeRef, setFactChainHeight)}
         onPointerUp={(event) => stopFactChainResize(event, resizeRef)}
         role="separator"
-        title="Resize Fact Chain"
+        title={props.text.workspace.overview.resizeFactChain}
         type="button"
       >
         <span className="h-px w-12 rounded-full bg-border group-hover:bg-accent" />
@@ -126,6 +128,7 @@ export function WorkspaceOverview(props: WorkspaceOverviewProps) {
         selectedCommitProposalId={props.selectedCommitProposalId}
         selectedFilePath={props.selectedFilePath}
         selectedTurnId={props.selectedTurnId}
+        text={props.text}
         onNavigate={props.onNavigate}
       />
     </section>
@@ -184,13 +187,13 @@ function GitOverviewPanel({ data, text }: { data: V2Data; text: V2Copy }) {
             <span>{text.workspace.overview.basedOn}</span>
             <span className="truncate font-mono text-foreground">{git?.upstreamBranch ?? "main"}</span>
             <span>{text.workspace.overview.aheadBehind}</span>
-            <span className="font-mono text-foreground">Ahead {git?.ahead ?? 0} / Behind {git?.behind ?? 0}</span>
+            <span className="font-mono text-foreground">{text.gitContext.metricAhead} {git?.ahead ?? 0} / {text.gitContext.metricBehind} {git?.behind ?? 0}</span>
           </div>
         </div>
       </div>
 
       <div className="mb-4">
-        <GitGraphMini git={git} limit={4} title="Git Graph" />
+        <GitGraphMini git={git} limit={4} text={text} title={text.workspace.overview.gitGraph} />
       </div>
 
       <div className="mb-4">
@@ -279,7 +282,7 @@ function SessionFlowPanel({
             <SlidersHorizontal className="h-3.5 w-3.5" />
             {text.workspace.timeline.changedOnly}
           </button>
-          <StatusBadge tone={riskTone(data.reviewSession.riskAssessment.level)}>{data.riskLabel}</StatusBadge>
+          <StatusBadge tone={riskTone(data.reviewSession.riskAssessment.level)}>{riskLabelText(data.reviewSession.riskAssessment.level, text)}</StatusBadge>
         </div>
       </div>
       {!data.activities.length ? <EmptyState title={text.workspace.overview.noSessions} /> : null}
@@ -294,7 +297,7 @@ function SessionFlowPanel({
                 <span className="min-w-0">
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate text-sm font-semibold">{activity.title}</span>
-                    <StatusBadge tone={activityTone(activity.status)}>{activity.status}</StatusBadge>
+                    <StatusBadge tone={activityTone(activity.status)}>{activityStatusLabel(activity.status, text)}</StatusBadge>
                   </span>
                   <span className="mt-1 block truncate text-xs text-muted-foreground">
                     {activity.time} / {activity.turnCount} turns / {activity.fileCount} files / +{activity.additions} -{activity.deletions}
@@ -302,7 +305,7 @@ function SessionFlowPanel({
                 </span>
                 <span className="text-right text-xs text-muted-foreground">
                   <span className="block">{turnSuccessRate(data.reviewSession.turns)}%</span>
-                  <span className="mt-0.5 block">success</span>
+                  <span className="mt-0.5 block">{text.workspace.overview.success}</span>
                 </span>
               </button>
               {expanded ? (
@@ -316,7 +319,7 @@ function SessionFlowPanel({
                       <div className="flex justify-between gap-2"><span>{text.workspace.sessionHeader.branch}</span><span className="truncate font-mono text-foreground">{activity.branch}</span></div>
                       <div className="flex justify-between gap-2"><span>{text.workspace.sessionHeader.files}</span><span className="text-foreground">{activity.fileCount}</span></div>
                       <div className="flex justify-between gap-2"><span>{text.workspace.sessionHeader.turns}</span><span className="text-foreground">{activity.turnCount}</span></div>
-                      <div className="flex justify-between gap-2"><span>{text.workspace.sessionHeader.risk}</span><span className={riskTextClass(data)}>{data.riskLabel.replace("Risk: ", "")}</span></div>
+                      <div className="flex justify-between gap-2"><span>{text.workspace.sessionHeader.risk}</span><span className={riskTextClass(data)}>{riskLabelText(data.reviewSession.riskAssessment.level, text)}</span></div>
                     </div>
                     <button
                       className={cn("mt-3 w-full rounded-md border px-2 py-1.5 text-xs", selectedTurnId === "all" ? "border-accent bg-accent/10 text-accent" : "border-border text-muted-foreground hover:bg-muted")}
@@ -366,13 +369,13 @@ function SessionFlowPanel({
             </section>
           );
         })}
-        <TurnFlowSummary data={data} />
+        <TurnFlowSummary data={data} text={text} />
       </div>
     </main>
   );
 }
 
-function TurnFlowSummary({ data }: { data: V2Data }) {
+function TurnFlowSummary({ data, text }: { data: V2Data; text: V2Copy }) {
   const stats = fileStats(data.reviewSession.reviewFiles);
   const turnCounts = data.reviewSession.turns.reduce((counts, turn) => {
     counts.total += 1;
@@ -381,21 +384,22 @@ function TurnFlowSummary({ data }: { data: V2Data }) {
     else counts.completed += 1;
     return counts;
   }, { completed: 0, failed: 0, total: 0, waiting: 0 });
+  const f = text.workspace.overview.flowSummary;
   const items = [
-    { icon: <Workflow className="h-4 w-4" />, label: "Turn", value: `${turnCounts.total} total`, detail: `${turnCounts.completed} done / ${turnCounts.failed} failed`, tone: "primary" as const },
-    { icon: <FileText className="h-4 w-4" />, label: "Files", value: `${stats.total} changed`, detail: `${stats.added} added / ${stats.deleted} deleted`, tone: "warning" as const },
-    { icon: <CheckCircle2 className="h-4 w-4" />, label: "Lines", value: `+${stats.additions} -${stats.deletions}`, detail: `${stats.modified} modified / ${stats.untracked} untracked`, tone: "success" as const },
-    { icon: <ShieldAlert className="h-4 w-4" />, label: "Risk", value: data.riskLabel.replace("Risk: ", ""), detail: `${data.reviewSession.riskAssessment.reasons.length} reasons`, tone: riskTone(data.reviewSession.riskAssessment.level) as "success" | "warning" | "danger" },
+    { icon: <Workflow className="h-4 w-4" />, label: f.turn, value: f.total.replace("{count}", String(turnCounts.total)), detail: f.doneFailed.replace("{done}", String(turnCounts.completed)).replace("{failed}", String(turnCounts.failed)), tone: "primary" as const },
+    { icon: <FileText className="h-4 w-4" />, label: f.files, value: f.changed.replace("{count}", String(stats.total)), detail: f.addedDeleted.replace("{added}", String(stats.added)).replace("{deleted}", String(stats.deleted)), tone: "warning" as const },
+    { icon: <CheckCircle2 className="h-4 w-4" />, label: f.lines, value: `+${stats.additions} -${stats.deletions}`, detail: f.modifiedUntracked.replace("{modified}", String(stats.modified)).replace("{untracked}", String(stats.untracked)), tone: "success" as const },
+    { icon: <ShieldAlert className="h-4 w-4" />, label: text.workspace.sessionHeader.risk, value: riskLabelText(data.reviewSession.riskAssessment.level, text), detail: `${data.reviewSession.riskAssessment.reasons.length} ${text.workspace.overview.reasonsUnit}`, tone: riskTone(data.reviewSession.riskAssessment.level) as "success" | "warning" | "danger" },
   ];
 
   return (
     <section className="rounded-xl border border-border bg-subtle p-3">
       <div className="mb-3 flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold">Execution Summary</h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">Derived from current session, turns, and changed files.</p>
+          <h3 className="text-sm font-semibold">{text.workspace.overview.executionSummary}</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">{text.workspace.overview.executionSummaryDesc}</p>
         </div>
-        <StatusBadge tone={riskTone(data.reviewSession.riskAssessment.level)}>{data.riskLabel}</StatusBadge>
+        <StatusBadge tone={riskTone(data.reviewSession.riskAssessment.level)}>{riskLabelText(data.reviewSession.riskAssessment.level, text)}</StatusBadge>
       </div>
       <div className="grid grid-cols-4 gap-2">
         {items.map((item) => (
@@ -495,6 +499,7 @@ function FileImpactPanel({
               files={group.files}
               key={group.id}
               label={group.label}
+              text={text}
               onOpen={() => openGroup(group.files[0])}
             />
           ))}
@@ -521,7 +526,7 @@ function FileImpactPanel({
   );
 }
 
-function FileImpactGroupCard({ active, files, label, onOpen }: { active?: boolean; files: ReviewFile[]; label: string; onOpen: () => void }) {
+function FileImpactGroupCard({ active, files, label, text, onOpen }: { active?: boolean; files: ReviewFile[]; label: string; text: V2Copy; onOpen: () => void }) {
   const stats = fileStats(files);
   const samples = files.slice(0, 3);
   return (
@@ -547,7 +552,7 @@ function FileImpactGroupCard({ active, files, label, onOpen }: { active?: boolea
             <span className="font-mono text-muted-foreground">{fileStatusCode(file.status)}</span>
           </span>
         ))}
-        {files.length > samples.length ? <span className="block text-muted-foreground">+{files.length - samples.length} more files</span> : null}
+        {files.length > samples.length ? <span className="block text-muted-foreground">+{text.workspace.overview.moreFiles.replace("{count}", String(files.length - samples.length))}</span> : null}
       </span>
     </button>
   );
