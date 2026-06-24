@@ -267,7 +267,7 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
 
   const loadFileDiff = useCallback(async (reviewSessionId: string, filePath: string, turnId?: string) => {
     const key = reviewSessionFileDiffKey(reviewSessionId, filePath, turnId);
-    if (!canRequestProgressiveResource(fileDiffStatusRef.current[key])) {
+    if (!canRequestProgressiveResource(fileDiffStatusRef.current[key], Boolean(fileDiffByKey[key]))) {
       return;
     }
     const requestId = nextRequestId(fileDiffRequests.current, key);
@@ -300,7 +300,7 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
         return next;
       });
     }
-  }, []);
+  }, [fileDiffByKey]);
 
   const loadInsight = useCallback(async (scope: ReviewSessionInsightScope) => {
     const key = reviewSessionInsightScopeKey(scope);

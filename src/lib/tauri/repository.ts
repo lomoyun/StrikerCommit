@@ -13,6 +13,10 @@ export function getGitBranchLog(path: string, branchName: string): Promise<GitBr
   return invokeCommand<GitBranchLog>("get_git_branch_log", { path, branchName });
 }
 
+export function switchGitBranch(path: string, branchName: string): Promise<GitVisualization> {
+  return invokeCommand<GitVisualization>("switch_git_branch", { path, branchName });
+}
+
 export function getFileDiff(path: string, filePath: string): Promise<FileDiff> {
   return invokeCommand<FileDiff>("get_file_diff", { path, filePath });
 }

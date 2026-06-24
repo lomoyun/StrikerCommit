@@ -6,30 +6,43 @@ import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { AppError, AsyncStatus, SessionTurn } from "../../types/contracts";
 import type { ReviewFile } from "../../types/reviewSession";
+import type { CuratedTurnRef } from "./curatedReviewModel";
 import { fileStats, formatEpochTime, turnTone } from "./workspaceSelectors";
 
 type TurnFilter = "all" | "changed" | "failed" | "risk";
 
 export function TurnTimeline({
+  curatedMode = false,
+  curatedRefByTurnId,
+  hiddenTurns = [],
   selectedTurnId,
   text,
   turnErrorById,
   turnStatusById,
   turns,
+  undoPlannedTurnIds,
+  onMoveCuratedTurn,
   onSelectTurn,
+  onToggleCuratedTurn,
 }: {
+  curatedMode?: boolean;
+  curatedRefByTurnId?: Map<string, CuratedTurnRef>;
+  hiddenTurns?: SessionTurn[];
   selectedTurnId: string;
   text: V2Copy;
   turnErrorById?: Record<string, AppError | null>;
   turnStatusById?: Record<string, AsyncStatus>;
   turns: SessionTurn[];
+  undoPlannedTurnIds?: Set<string>;
+  onMoveCuratedTurn?: (turnId: string, direction: -1 | 1) => void;
   onSelectTurn: (turnId: string) => void;
+  onToggleCuratedTurn?: (turnId: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<TurnFilter>("all");
   const visibleTurns = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    return turns.filter((turn) => {
+    const filtered = turns.filter((turn) => {
       const matchesQuery = !normalized
         || turn.userMessageSummary.toLowerCase().includes(normalized)
         || turn.assistantMessageSummary.toLowerCase().includes(normalized)
@@ -40,7 +53,8 @@ export function TurnTimeline({
         || (filter === "risk" && Boolean(turn.analysisSnapshot?.riskReasons.length));
       return matchesQuery && matchesFilter;
     });
-  }, [filter, query, turns]);
+    return curatedMode ? filtered : filtered.slice().sort((first, second) => second.index - first.index);
+  }, [curatedMode, filter, query, turns]);
 
   return (
     <aside className="grid h-full min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden border-r border-border bg-panel">
@@ -89,16 +103,29 @@ export function TurnTimeline({
           <div className="relative space-y-2 pl-3">
             <div className="absolute bottom-4 left-[21px] top-4 w-px bg-border" />
             {visibleTurns.map((turn) => (
-              <TurnTimelineItem
-                active={selectedTurnId === turn.id}
-                error={turnErrorById?.[turn.id]?.message}
-                key={turn.id}
-                loadStatus={turnStatusById?.[turn.id]}
-                text={text}
-                turn={turn}
-                onSelect={() => onSelectTurn(turn.id)}
-              />
+              <div key={turn.id}>
+                <TurnTimelineItem
+                  active={selectedTurnId === turn.id}
+                  error={turnErrorById?.[turn.id]?.message}
+                  loadStatus={turnStatusById?.[turn.id]}
+                  sourceRef={curatedRefByTurnId?.get(turn.id)}
+                  text={text}
+                  turn={turn}
+                  undoPlanned={undoPlannedTurnIds?.has(turn.id) ?? false}
+                  onSelect={() => onSelectTurn(turn.id)}
+                />
+                {curatedMode ? (
+                  <CuratedTurnControls
+                    turn={turn}
+                    onMove={onMoveCuratedTurn}
+                    onToggle={onToggleCuratedTurn}
+                  />
+                ) : null}
+              </div>
             ))}
+            {curatedMode && hiddenTurns.length ? (
+              <HiddenTurns turns={hiddenTurns} onToggle={onToggleCuratedTurn} />
+            ) : null}
           </div>
         )}
       </div>
@@ -110,15 +137,19 @@ function TurnTimelineItem({
   active,
   error,
   loadStatus,
+  sourceRef,
   text,
   turn,
+  undoPlanned,
   onSelect,
 }: {
   active: boolean;
   error?: string | null;
   loadStatus?: AsyncStatus;
+  sourceRef?: CuratedTurnRef;
   text: V2Copy;
   turn: SessionTurn;
+  undoPlanned?: boolean;
   onSelect: () => void;
 }) {
   const stats = fileStats(turn.changedFiles);
@@ -128,6 +159,7 @@ function TurnTimelineItem({
       className={cn(
         "relative ml-4 w-[calc(100%-1rem)] rounded-lg border bg-background p-3 text-left transition-colors",
         active ? "border-accent bg-accent/5 shadow-[0_0_0_1px_hsl(var(--accent)/0.12)]" : "border-border hover:bg-muted",
+        undoPlanned && "opacity-60",
       )}
       onClick={onSelect}
       type="button"
@@ -140,6 +172,9 @@ function TurnTimelineItem({
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold">Turn {turn.index.toString().padStart(2, "0")}</span>
             {hasRisk ? <AlertTriangle className="h-3.5 w-3.5 text-warning" /> : null}
+            {sourceRef ? (
+              <span className="rounded border border-warning/30 bg-warning/10 px-1.5 py-0.5 text-[10px] text-warning">from {sourceRef.sourceSessionTitle ?? sourceRef.sourceSessionId}</span>
+            ) : null}
           </div>
           <p className="mt-1 line-clamp-2 text-sm font-medium">{turn.userMessageSummary || turn.assistantMessageSummary}</p>
         </div>
@@ -147,6 +182,7 @@ function TurnTimelineItem({
           <StatusBadge tone={turnTone(turn.status)}>{turn.status}</StatusBadge>
           {loadStatus === "loading" ? <StatusBadge tone="primary">loading</StatusBadge> : null}
           {loadStatus === "error" ? <StatusBadge tone="danger">error</StatusBadge> : null}
+          {undoPlanned ? <StatusBadge tone="warning">Undo planned</StatusBadge> : null}
         </div>
       </div>
       {error ? <p className="mt-2 line-clamp-2 text-xs text-danger">{error}</p> : null}
@@ -157,6 +193,41 @@ function TurnTimelineItem({
         <span className="text-right">{turn.commands.length} {text.workspace.timeline.commands}</span>
       </div>
     </button>
+  );
+}
+
+function CuratedTurnControls({
+  turn,
+  onMove,
+  onToggle,
+}: {
+  turn: SessionTurn;
+  onMove?: (turnId: string, direction: -1 | 1) => void;
+  onToggle?: (turnId: string) => void;
+}) {
+  return (
+    <div className="ml-4 mt-1 flex items-center gap-1 rounded-md border border-border bg-subtle px-2 py-1 text-[11px] text-muted-foreground">
+      <button className="hover:text-foreground" onClick={() => onMove?.(turn.id, -1)} type="button">Move up</button>
+      <span className="text-border">|</span>
+      <button className="hover:text-foreground" onClick={() => onMove?.(turn.id, 1)} type="button">Move down</button>
+      <span className="text-border">|</span>
+      <button className="hover:text-warning" onClick={() => onToggle?.(turn.id)} type="button">Hide from view</button>
+    </div>
+  );
+}
+
+function HiddenTurns({ turns, onToggle }: { turns: SessionTurn[]; onToggle?: (turnId: string) => void }) {
+  return (
+    <div className="ml-4 rounded-lg border border-dashed border-border bg-subtle p-2 text-xs text-muted-foreground">
+      <div className="mb-2 font-medium">{turns.length} turns hidden</div>
+      <div className="space-y-1">
+        {turns.map((turn) => (
+          <button className="block w-full truncate rounded px-2 py-1 text-left hover:bg-muted hover:text-foreground" key={turn.id} onClick={() => onToggle?.(turn.id)} type="button">
+            Restore Turn {turn.index.toString().padStart(2, "0")} · {turn.userMessageSummary || turn.assistantMessageSummary}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

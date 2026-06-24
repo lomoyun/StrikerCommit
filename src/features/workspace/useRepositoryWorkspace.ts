@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { getFileDiff, getGitBranchLog, getGitVisualization, getRepositoryStatus } from "../../lib/tauri/repository";
+import { getFileDiff, getGitBranchLog, getGitVisualization, getRepositoryStatus, switchGitBranch as switchGitBranchCommand } from "../../lib/tauri/repository";
 import type { AppError, AsyncStatus, FileChange, FileDiff, GitCommitNode, GitVisualization, RepositoryStatus } from "../../types/contracts";
 
 const defaultRepositoryPath = "E:\\projects\\StrikerCommit";
@@ -23,6 +23,7 @@ interface RepositoryWorkspaceState {
   refreshRepository: (pathOverride?: string) => Promise<void>;
   selectFile: (change: FileChange) => Promise<void>;
   loadGitBranchLog: (branchName: string) => Promise<void>;
+  switchGitBranch: (branchName: string) => Promise<void>;
 }
 
 export function useRepositoryWorkspace(): RepositoryWorkspaceState {
@@ -128,6 +129,22 @@ export function useRepositoryWorkspace(): RepositoryWorkspaceState {
     }
   }, [gitBranchLogs, repositoryPath]);
 
+  const switchGitBranch = useCallback(async (branchName: string) => {
+    const targetPath = repositoryStatus?.path ?? repositoryPath;
+    setStatus("loading");
+    setError(null);
+
+    try {
+      await switchGitBranchCommand(targetPath, branchName);
+      await refreshRepository(targetPath);
+    } catch (cause) {
+      const appError = toAppError(cause);
+      setError(appError);
+      setStatus("error");
+      throw appError;
+    }
+  }, [refreshRepository, repositoryPath, repositoryStatus?.path]);
+
   return {
     repositoryPath,
     repositoryStatus,
@@ -145,6 +162,7 @@ export function useRepositoryWorkspace(): RepositoryWorkspaceState {
     refreshRepository,
     selectFile,
     loadGitBranchLog,
+    switchGitBranch,
   };
 }
 

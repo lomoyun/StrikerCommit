@@ -1,11 +1,11 @@
-import { ChevronDown, ChevronRight, Copy, FlaskConical, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, Copy, FlaskConical, Sparkles, Star } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
-import type { AsyncStatus, ReviewSessionInsight, SessionTurn } from "../../types/contracts";
+import type { AsyncStatus, ReviewSessionInsight, SessionTurn, TurnEvent } from "../../types/contracts";
 import { buildTurnEventGroups } from "./turnEventModel";
 import { scopedCleanup, scopedCommitCounts, scopedRisk } from "./turnScopeModel";
 import { riskTone } from "./workspaceSelectors";
@@ -35,6 +35,7 @@ interface InsightRailProps {
   onAnalyzeCleanup: () => void;
   onGenerateSummary: () => void;
   onPreview: (message: string) => void;
+  onSaveTurnEventToContext?: (turn: SessionTurn, event: TurnEvent, eventIndex: number) => void;
   onSuggestCommit: () => void;
 }
 
@@ -157,9 +158,27 @@ export function InsightRail(props: InsightRailProps) {
                     <span className="text-muted-foreground">{group.events.length}</span>
                   </div>
                   {group.events.slice(0, 2).map((event, index) => (
-                    <p className="line-clamp-3 whitespace-pre-wrap leading-5 text-muted-foreground" key={`${group.id}-${index}-${event.summary}`}>
-                      {event.excerpt}
-                    </p>
+                    <div className="rounded border border-transparent py-1" key={`${group.id}-${index}-${event.summary}`}>
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <span className="truncate text-[11px] text-muted-foreground">{event.summary || event.title}</span>
+                        {props.selectedTurn && props.onSaveTurnEventToContext ? (
+                          <button
+                            className="inline-flex h-6 shrink-0 items-center gap-1 rounded border border-border px-1.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                            onClick={() => {
+                              if (!props.selectedTurn) return;
+                              props.onSaveTurnEventToContext?.(props.selectedTurn, event, index);
+                            }}
+                            type="button"
+                          >
+                            <Star className="h-3 w-3" />
+                            Save
+                          </button>
+                        ) : null}
+                      </div>
+                      <p className="line-clamp-3 whitespace-pre-wrap leading-5 text-muted-foreground">
+                        {event.excerpt}
+                      </p>
+                    </div>
                   ))}
                 </div>
               ))}

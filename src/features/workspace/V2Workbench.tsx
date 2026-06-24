@@ -10,8 +10,10 @@ import type {
   ReviewSessionFileDiff,
   ReviewSessionInsight,
   ReviewSessionInsightScope,
+  SessionTurn,
+  TurnEvent,
 } from "../../types/contracts";
-import type { ReviewDecision } from "../../types/reviewSession";
+import type { ReviewDecision, ReviewFile } from "../../types/reviewSession";
 import type { SessionPreloadRequest } from "./useReviewSessions";
 import { FilesDrawer, Notice, TerminalPanel } from "./V2AuxiliaryPanels";
 import { ReviewWorkspace } from "./V2ReviewWorkspace";
@@ -19,13 +21,51 @@ import { SideRail } from "./V2SideRail";
 import { TopBar } from "./V2TopBar";
 import { WorkspaceChanges } from "./WorkspaceChanges";
 import { WorkspaceOverview } from "./WorkspaceOverview";
+import { buildCommitPlanDraft } from "./commitProposalModel";
+import {
+  addContextPackItem,
+  contextItemFromTurnEvent,
+  contextItemFromFile,
+  contextItemFromHumanNote,
+  contextItemFromTurn,
+  createContextPack,
+  moveContextPackItem,
+  recordContextItemFeedback,
+  removeContextPackItem,
+  type ContextItemFeedback,
+  type ContextPack,
+} from "./contextPackModel";
+import {
+  ensureCuratedReviewView,
+  moveCuratedTurn,
+  toggleCuratedTurn,
+  type CuratedReviewView,
+} from "./curatedReviewModel";
 import { WorkspaceSessionList } from "./WorkspaceSessionList";
 import { reviewSessionInsightScopeKey } from "./progressiveLoadingModel";
 import { usefulDroppedPaths } from "./projectDropModel";
+import {
+  decodeReviewContextSearch,
+  encodeReviewContextSearch,
+  mergeReviewContext,
+  parseStoredReviewContext,
+  reviewContextPreferenceKey,
+  reviewContextsEqual,
+  sanitizeReviewContext,
+  selectedTurnIdFromContext,
+  serializeReviewContext,
+  type ReviewContext,
+  type ReviewContextView,
+} from "./reviewContextModel";
 import type { ReviewDiffMode, ThemeMode, V2Data } from "./v2Model";
 import { selectedTurn } from "./workspaceSelectors";
 
-export type WorkspaceView = "overview" | "session" | "changes";
+export type WorkspaceView = ReviewContextView;
+const contextPackPreferenceKey = "adw.contextPack.current";
+const curatedEnabledPreferenceKey = "adw.curatedReview.enabled";
+const curatedRawPreferenceKey = "adw.curatedReview.showRaw";
+const curatedViewPreferenceKey = "adw.curatedReview.current";
+const undoPlannedPreferenceKey = "adw.undoPlannedTurnIds";
 
 export interface V2WorkbenchProps {
   activityDetailError?: string | null;
@@ -53,8 +93,10 @@ export interface V2WorkbenchProps {
   onThemeChange: (theme: ThemeMode) => void;
   onPathChange: (path: string) => void;
   onRefresh: () => void;
+  onRefreshRepository?: () => void;
   onSelectFile: (change: FileChange) => void;
   onLoadGitBranchLog?: (branchName: string) => void;
+  onSwitchGitBranch?: (branchName: string) => Promise<void> | void;
   onLoadTurn?: (reviewSessionId: string, turnId: string) => void;
   onLoadSessionFileDiff?: (reviewSessionId: string, filePath: string, turnId?: string) => void;
   onLoadInsight?: (scope: ReviewSessionInsightScope) => void;
@@ -79,31 +121,81 @@ export function V2Workbench(props: V2WorkbenchProps) {
   const [browserDropActive, setBrowserDropActive] = useState(false);
   const [diffMode, setDiffMode] = useState<ReviewDiffMode>("unified");
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [activeView, setActiveView] = useState<WorkspaceView>(() => initialWorkspaceView());
-  const [selectedTurnId, setSelectedTurnId] = useState<string>(() => window.localStorage.getItem("adw.selectedTurnId") ?? "all");
+  const [reviewContext, setReviewContext] = useState<ReviewContext>(() => initialReviewContext());
   const [terminalOpen, setTerminalOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [reviewScopeLabel, setReviewScopeLabel] = useState("Session scope");
   const [reviewScopePaths, setReviewScopePaths] = useState<string[] | null>(null);
   const [activeInsightScope, setActiveInsightScope] = useState<ReviewSessionInsightScope | null>(null);
+  const [contextPack, setContextPack] = useState<ContextPack>(() => readStoredContextPack());
+  const [curatedEnabled, setCuratedEnabled] = useState(() => readStoredBoolean(curatedEnabledPreferenceKey, false));
+  const [curatedView, setCuratedView] = useState<CuratedReviewView | null>(() => readStoredCuratedReviewView());
+  const [showRawSession, setShowRawSession] = useState(() => readStoredBoolean(curatedRawPreferenceKey, false));
+  const [undoPlannedTurnIds, setUndoPlannedTurnIds] = useState<Set<string>>(() => readStoredStringSet(undoPlannedPreferenceKey));
   const [decisions, setDecisions] = useState<Record<string, ReviewDecision>>({});
   const ensuredActivityId = useRef<string | null>(null);
+  const previousGitRefreshView = useRef<WorkspaceView | null>(null);
   const data = useMemo(() => applyDecisions(props.data, decisions), [decisions, props.data]);
+  const contextOptions = useMemo(() => reviewContextOptions(data), [data]);
+  const activeView = reviewContext.view;
+  const selectedCommitProposalId = reviewContext.commitProposalId ?? null;
+  const selectedTurnId = selectedTurnIdFromContext(reviewContext);
+  const selectedFilePath = reviewContext.filePath ?? null;
   const currentTurn = selectedTurn(data, selectedTurnId);
   const onEnsureActivityLoaded = props.onEnsureActivityLoaded;
   const onLoadInsight = props.onLoadInsight;
+  const onLoadActivity = props.onLoadActivity;
+  const onSelectActivity = props.onSelectActivity;
+  const onRefresh = props.onRefresh;
+  const onRefreshRepository = props.onRefreshRepository;
 
   useEffect(() => {
+    setReviewContext((current) => {
+      const next = sanitizeReviewContext(current, contextOptions);
+      return reviewContextsEqual(current, next) ? current : next;
+    });
+  }, [contextOptions]);
+
+  useEffect(() => {
+    if (data.mode === "demo") return;
+    const targetSessionId = reviewContext.sessionId;
+    if (!targetSessionId || targetSessionId === data.selectedActivityId) return;
+    if (!data.activities.some((activity) => activity.id === targetSessionId)) return;
+
+    onSelectActivity(targetSessionId);
+    ensuredActivityId.current = targetSessionId;
+    onLoadActivity(targetSessionId);
+  }, [data.activities, data.mode, data.selectedActivityId, onLoadActivity, onSelectActivity, reviewContext.sessionId]);
+
+  useEffect(() => {
+    window.localStorage.setItem(reviewContextPreferenceKey, serializeReviewContext(reviewContext));
     window.localStorage.setItem("adw.workspaceView", activeView);
-    persistWorkspaceView(activeView);
-  }, [activeView]);
+    window.localStorage.setItem("adw.selectedTurnId", selectedTurnId);
+    if (selectedFilePath) {
+      window.localStorage.setItem("adw.session.selectedFilePath", selectedFilePath);
+    }
+    persistReviewContext(reviewContext);
+  }, [activeView, reviewContext, selectedFilePath, selectedTurnId]);
 
   useEffect(() => {
-    window.localStorage.setItem("adw.selectedTurnId", selectedTurnId);
-    if (selectedTurnId !== "all" && !data.reviewSession.turns.some((turn) => turn.id === selectedTurnId)) {
-      setSelectedTurnId("all");
+    window.localStorage.setItem(contextPackPreferenceKey, JSON.stringify(contextPack));
+  }, [contextPack]);
+
+  useEffect(() => {
+    setCuratedView((current) => ensureCuratedReviewView(data.reviewSession, current));
+  }, [data.reviewSession]);
+
+  useEffect(() => {
+    window.localStorage.setItem(curatedEnabledPreferenceKey, String(curatedEnabled));
+    window.localStorage.setItem(curatedRawPreferenceKey, String(showRawSession));
+    if (curatedView) {
+      window.localStorage.setItem(curatedViewPreferenceKey, JSON.stringify(curatedView));
     }
-  }, [data.reviewSession.turns, selectedTurnId]);
+  }, [curatedEnabled, curatedView, showRawSession]);
+
+  useEffect(() => {
+    window.localStorage.setItem(undoPlannedPreferenceKey, JSON.stringify([...undoPlannedTurnIds]));
+  }, [undoPlannedTurnIds]);
 
   useEffect(() => {
     setReviewScopeLabel(currentTurn ? `Turn ${currentTurn.index}` : "Session scope");
@@ -118,6 +210,15 @@ export function V2Workbench(props: V2WorkbenchProps) {
     setActiveInsightScope(scope);
     onLoadInsight?.(scope);
   }, [activeView, currentTurn, data.reviewSession.id, data.selectedActivityId, onLoadInsight]);
+
+  useEffect(() => {
+    const previousView = previousGitRefreshView.current;
+    previousGitRefreshView.current = activeView;
+    if (!previousView || previousView === activeView) return;
+    if (!isGitRefreshView(activeView)) return;
+
+    (onRefreshRepository ?? onRefresh)();
+  }, [activeView, onRefresh, onRefreshRepository]);
 
   useEffect(() => {
     if (activeView !== "session" || !data.selectedActivityId) {
@@ -138,6 +239,7 @@ export function V2Workbench(props: V2WorkbenchProps) {
   }
 
   function selectFile(change: FileChange) {
+    setReviewContext((current) => mergeReviewContext(current, { filePath: change.path, sessionId: data.selectedActivityId ?? data.reviewSession.id }, contextOptions));
     props.onSelectFile(change);
     if (activeView === "session") {
       const scope: ReviewSessionInsightScope = {
@@ -152,7 +254,10 @@ export function V2Workbench(props: V2WorkbenchProps) {
   }
 
   function selectTurnInSession(turnId: string) {
-    setSelectedTurnId(turnId);
+    setReviewContext((current) => mergeReviewContext(current, {
+      sessionId: data.selectedActivityId ?? data.reviewSession.id,
+      turnId: turnId === "all" ? undefined : turnId,
+    }, contextOptions));
     const turn = data.reviewSession.turns.find((item) => item.id === turnId);
     const scope: ReviewSessionInsightScope = turn
       ? { kind: "turn", sessionId: data.reviewSession.id, turnId: turn.id }
@@ -161,7 +266,84 @@ export function V2Workbench(props: V2WorkbenchProps) {
     onLoadInsight?.(scope);
   }
 
+  function openSourceTurnInSession(turnId: string, file: FileChange) {
+    setReviewContext((current) => mergeReviewContext(current, {
+      filePath: file.path,
+      sessionId: data.selectedActivityId ?? data.reviewSession.id,
+      turnId,
+      view: "session",
+    }, contextOptions));
+    props.onSelectFile(file);
+    props.onLoadTurn?.(data.reviewSession.id, turnId);
+  }
+
+  function openCommitProposalInChanges(proposalId: string, file: FileChange) {
+    setReviewContext((current) => mergeReviewContext(current, {
+      commitProposalId: proposalId,
+      filePath: file.path,
+      sessionId: data.selectedActivityId ?? data.reviewSession.id,
+      view: "changes",
+    }, contextOptions));
+    props.onSelectFile(file);
+  }
+
+  function selectCommitProposalInChanges(proposalId: string, filePath?: string) {
+    setReviewContext((current) => mergeReviewContext(current, {
+      commitProposalId: proposalId,
+      filePath,
+      sessionId: data.selectedActivityId ?? data.reviewSession.id,
+      view: "changes",
+    }, contextOptions));
+  }
+
+  function saveTurnToContext(turn: SessionTurn) {
+    setContextPack((current) => addContextPackItem(current, contextItemFromTurn(data.reviewSession, turn)));
+  }
+
+  function saveTurnEventToContext(turn: SessionTurn, event: TurnEvent, eventIndex: number) {
+    setContextPack((current) => addContextPackItem(current, contextItemFromTurnEvent(data.reviewSession, turn, event, eventIndex)));
+  }
+
+  function saveFileToContext(file: ReviewFile, turn?: SessionTurn | null) {
+    setContextPack((current) => addContextPackItem(current, contextItemFromFile(data.reviewSession, file, turn)));
+  }
+
+  function addContextNote(note: string) {
+    setContextPack((current) => addContextPackItem(current, contextItemFromHumanNote(note)));
+  }
+
+  function recordContextFeedback(itemId: string, feedback: ContextItemFeedback) {
+    setContextPack((current) => recordContextItemFeedback(current, itemId, feedback));
+  }
+
+  function toggleCuratedMode() {
+    setCuratedEnabled((current) => !current);
+    setShowRawSession(false);
+    setCuratedView((current) => ensureCuratedReviewView(data.reviewSession, current));
+  }
+
+  function toggleCuratedRawSession() {
+    setShowRawSession((current) => !current);
+  }
+
+  function toggleTurnInCuratedView(turnId: string) {
+    setCuratedView((current) => toggleCuratedTurn(ensureCuratedReviewView(data.reviewSession, current), turnId));
+    if (selectedTurnId === turnId) {
+      setReviewContext((current) => mergeReviewContext(current, { turnId: undefined }, contextOptions));
+    }
+  }
+
+  function moveTurnInCuratedView(turnId: string, direction: -1 | 1) {
+    setCuratedView((current) => moveCuratedTurn(ensureCuratedReviewView(data.reviewSession, current), turnId, direction));
+  }
+
+  function markUndoPlanned(turnId: string) {
+    setUndoPlannedTurnIds((current) => new Set([...current, turnId]));
+    setNotice(`Undo planned for ${turnId}`);
+  }
+
   function selectActivityInSession(activityId: string) {
+    setReviewContext((current) => mergeReviewContext(current, { sessionId: activityId }, contextOptions));
     props.onSelectActivity(activityId);
     ensuredActivityId.current = activityId;
     props.onLoadActivity(activityId);
@@ -209,14 +391,16 @@ export function V2Workbench(props: V2WorkbenchProps) {
       onDragOver={handleBrowserDrag}
       onDrop={handleBrowserDrop}
     >
-      <TopBar {...props} activeView={activeView} data={data} onDrawerOpen={() => setDrawerOpen(true)} onViewChange={setActiveView} />
+      <TopBar {...props} activeView={activeView} data={data} onDrawerOpen={() => setDrawerOpen(true)} onViewChange={(view) => setReviewContext((current) => mergeReviewContext(current, { view }, contextOptions))} />
       <main className="min-h-0 flex-1 overflow-hidden border-y border-border">
         {activeView === "overview" ? (
           <WorkspaceOverview
             data={data}
+            selectedCommitProposalId={selectedCommitProposalId}
+            selectedFilePath={selectedFilePath}
             selectedTurnId={selectedTurnId}
             text={props.text}
-            onNavigate={setActiveView}
+            onNavigate={(context) => setReviewContext((current) => mergeReviewContext(current, context, contextOptions))}
             onSelectActivity={props.onSelectActivity}
             onSelectFile={selectFile}
             onSelectTurn={selectTurnInSession}
@@ -253,20 +437,34 @@ export function V2Workbench(props: V2WorkbenchProps) {
                 minSize: 620,
                 children: (
                   <ReviewWorkspace
+                    contextPack={contextPack}
+                    curatedEnabled={curatedEnabled}
+                    curatedView={curatedView}
                     data={data}
                     detailError={props.activityDetailError}
                     detailStatus={props.activityDetailStatus}
                     diffMode={diffMode}
+                    selectedFilePath={selectedFilePath}
                     selectedTurnId={selectedTurnId}
+                    selectedCommitProposalId={selectedCommitProposalId}
                     text={props.text}
                     turnErrorById={props.turnErrorById}
                     turnStatusById={props.turnStatusById}
+                    undoPlannedTurnIds={undoPlannedTurnIds}
+                    onAddContextNote={addContextNote}
+                    onCuratedModeToggle={toggleCuratedMode}
+                    onCuratedRawToggle={toggleCuratedRawSession}
                     onDecisionChange={changeDecision}
                     onDiffModeChange={setDiffMode}
                     onLoadFileDiff={props.onLoadSessionFileDiff}
                     onLoadTurn={props.onLoadTurn}
+                    onMoveContextItem={(itemId, direction) => setContextPack((current) => moveContextPackItem(current, itemId, direction))}
                     onPreloadResources={props.onPreloadSessionResources}
+                    onMarkUndoPlanned={markUndoPlanned}
                     onPreview={setNotice}
+                    onOpenCommitProposal={openCommitProposalInChanges}
+                    onRecordContextFeedback={recordContextFeedback}
+                    onRemoveContextItem={(itemId) => setContextPack((current) => removeContextPackItem(current, itemId))}
                     onRetryLoad={retrySelectedActivity}
                     sessionFileDiffByKey={props.sessionFileDiffByKey}
                     sessionFileDiffErrorByKey={props.sessionFileDiffErrorByKey}
@@ -275,8 +473,13 @@ export function V2Workbench(props: V2WorkbenchProps) {
                       setReviewScopeLabel(label);
                       setReviewScopePaths(paths);
                     }}
+                    onSaveFileToContext={saveFileToContext}
+                    onSaveTurnToContext={saveTurnToContext}
                     onSelectFile={selectFile}
                     onSelectTurn={selectTurnInSession}
+                    onToggleCuratedTurn={toggleTurnInCuratedView}
+                    onMoveCuratedTurn={moveTurnInCuratedView}
+                    showRawSession={showRawSession}
                   />
                 ),
               },
@@ -299,6 +502,7 @@ export function V2Workbench(props: V2WorkbenchProps) {
                     onAnalyzeCleanup={props.onAnalyzeCleanup}
                     onGenerateSummary={props.onGenerateSummary}
                     onPreview={setNotice}
+                    onSaveTurnEventToContext={saveTurnEventToContext}
                     onSuggestCommit={props.onSuggestCommit}
                   />
                 ),
@@ -310,13 +514,22 @@ export function V2Workbench(props: V2WorkbenchProps) {
 
         {activeView === "changes" ? (
           <WorkspaceChanges
+            branchLogError={props.gitBranchLogError}
+            branchLogs={props.gitBranchLogs}
+            branchLogStatus={props.gitBranchLogStatus}
             data={data}
             diffMode={diffMode}
+            selectedFilePath={selectedFilePath}
+            selectedCommitProposalId={selectedCommitProposalId}
             selectedTurnId={selectedTurnId}
             text={props.text}
             onDiffModeChange={setDiffMode}
+            onLoadBranchLog={props.onLoadGitBranchLog}
+            onOpenSourceTurn={openSourceTurnInSession}
             onPreview={setNotice}
+            onSelectCommitProposal={selectCommitProposalInChanges}
             onSelectFile={selectFile}
+            onSwitchGitBranch={props.onSwitchGitBranch}
           />
         ) : null}
       </main>
@@ -344,22 +557,109 @@ function ProjectDropOverlay() {
   );
 }
 
-function initialWorkspaceView(): WorkspaceView {
-  const params = new window.URLSearchParams(window.location.search);
-  const queryView = params.get("view");
-  if (isWorkspaceView(queryView)) return queryView;
-  const storedView = window.localStorage.getItem("adw.workspaceView");
-  return isWorkspaceView(storedView) ? storedView : "overview";
+function initialReviewContext(): ReviewContext {
+  const queryContext = decodeReviewContextSearch(window.location.search);
+  const storedContext = parseStoredReviewContext(window.localStorage.getItem(reviewContextPreferenceKey));
+  const legacyView = window.localStorage.getItem("adw.workspaceView");
+  const legacyTurnId = window.localStorage.getItem("adw.selectedTurnId");
+  const legacyFilePath = window.localStorage.getItem("adw.session.selectedFilePath") ?? window.localStorage.getItem("adw.selectedFilePath") ?? undefined;
+  return sanitizeReviewContext({
+    filePath: legacyFilePath,
+    turnId: legacyTurnId && legacyTurnId !== "all" ? legacyTurnId : undefined,
+    view: isWorkspaceView(legacyView) ? legacyView : "overview",
+    ...storedContext,
+    ...queryContext,
+  });
 }
 
-function persistWorkspaceView(view: WorkspaceView) {
+function persistReviewContext(context: ReviewContext) {
   const url = new window.URL(window.location.href);
-  url.searchParams.set("view", view);
+  const search = encodeReviewContextSearch(context, url.search);
+  url.search = search;
   window.history.replaceState(null, "", url);
 }
 
 function isWorkspaceView(value: string | null): value is WorkspaceView {
   return value === "overview" || value === "session" || value === "changes";
+}
+
+function isGitRefreshView(value: WorkspaceView) {
+  return value === "overview" || value === "changes";
+}
+
+function readStoredContextPack(): ContextPack {
+  try {
+    const raw = window.localStorage.getItem(contextPackPreferenceKey);
+    if (!raw) return createContextPack();
+    const value: unknown = JSON.parse(raw);
+    return isContextPack(value) ? value : createContextPack();
+  } catch {
+    return createContextPack();
+  }
+}
+
+function readStoredCuratedReviewView(): CuratedReviewView | null {
+  try {
+    const raw = window.localStorage.getItem(curatedViewPreferenceKey);
+    if (!raw) return null;
+    const value: unknown = JSON.parse(raw);
+    return isCuratedReviewView(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function readStoredBoolean(key: string, fallback: boolean) {
+  const value = window.localStorage.getItem(key);
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return fallback;
+}
+
+function readStoredStringSet(key: string) {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(key) ?? "[]");
+    return new Set(Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
+  } catch {
+    return new Set<string>();
+  }
+}
+
+function isContextPack(value: unknown): value is ContextPack {
+  if (!value || typeof value !== "object") return false;
+  const pack = value as Partial<ContextPack>;
+  return typeof pack.id === "string"
+    && typeof pack.title === "string"
+    && typeof pack.createdAt === "string"
+    && typeof pack.updatedAt === "string"
+    && Array.isArray(pack.items);
+}
+
+function isCuratedReviewView(value: unknown): value is CuratedReviewView {
+  if (!value || typeof value !== "object") return false;
+  const view = value as Partial<CuratedReviewView>;
+  return typeof view.id === "string"
+    && typeof view.baseSessionId === "string"
+    && typeof view.title === "string"
+    && typeof view.createdAt === "string"
+    && typeof view.updatedAt === "string"
+    && Array.isArray(view.turnRefs);
+}
+
+function reviewContextOptions(data: V2Data) {
+  if (data.mode === "demo") return {};
+  const commitDraft = buildCommitPlanDraft({
+    fallbackMessage: data.reviewSession.commitPlan.message,
+    files: data.reviewSession.reviewFiles,
+    riskAssessment: data.reviewSession.riskAssessment,
+    turns: data.reviewSession.turns,
+  });
+  return {
+    commitProposalIds: commitDraft.proposals.map((proposal) => proposal.id),
+    filePaths: data.reviewSession.reviewFiles.map((file) => file.path),
+    sessionIds: [data.reviewSession.id, data.selectedActivityId, ...data.activities.map((activity) => activity.id)].filter((value): value is string => Boolean(value)),
+    turnIds: data.reviewSession.turns.map((turn) => turn.id),
+  };
 }
 
 function applyDecisions(data: V2Data, decisions: Record<string, ReviewDecision>): V2Data {

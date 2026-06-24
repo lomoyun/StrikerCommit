@@ -62,8 +62,8 @@ export function nextPreloadTurnId(turns: SessionTurn[], selectedTurnId: string) 
   return index >= 0 ? actionableTurns[index + 1]?.id : actionableTurns[0]?.id;
 }
 
-export function canRequestProgressiveResource(status?: AsyncStatus) {
-  return status !== "loading" && status !== "success";
+export function canRequestProgressiveResource(status?: AsyncStatus, hasPayload = status === "success") {
+  return status !== "loading" && (status !== "success" || !hasPayload);
 }
 
 export function mergeTurnDetail<TTurn extends { id: string }>(turns: TTurn[], turnDetail: TTurn) {

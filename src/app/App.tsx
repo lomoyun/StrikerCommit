@@ -131,6 +131,11 @@ export function App() {
     await workspace.refreshRepository();
   }
 
+  async function switchGitBranch(branchName: string) {
+    await workspace.switchGitBranch(branchName);
+    void reviewSessions.refresh(workspace.repositoryPath);
+  }
+
   return (
     <V2Workbench
       activityDetailError={reviewSessions.detailError?.message}
@@ -164,7 +169,9 @@ export function App() {
         void tasks.refresh();
         void reviewSessions.refresh();
       }}
+      onRefreshRepository={() => void workspace.refreshRepository()}
       onLoadGitBranchLog={(branchName) => void workspace.loadGitBranchLog(branchName)}
+      onSwitchGitBranch={(branchName) => switchGitBranch(branchName)}
       onLoadTurn={(sessionId, turnId) => {
         if (!isBrowserPreview) void reviewSessions.loadTurn(sessionId, turnId);
       }}

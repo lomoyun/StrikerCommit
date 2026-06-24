@@ -8,7 +8,7 @@ import type { AsyncStatus, FileChange, FileDiff, SessionTurn } from "../../types
 import type { ReviewFile } from "../../types/reviewSession";
 import { buildSideBySideRows, lineBg, lineColor } from "./diffPresentation";
 import { diffSnapshotForPath, progressiveLoadState } from "./progressiveLoadingModel";
-import { diffForScope, diffSnapshotSource, visibleDiffSnapshotWarning } from "./scopedDiffModel";
+import { diffForScope, diffSnapshotSource, displayLinesForDiff, visibleDiffSnapshotWarning } from "./scopedDiffModel";
 import { fileStatusCode, fileStatusTone } from "./workspaceSelectors";
 import type { ReviewDiffMode, V2Data } from "./v2Model";
 
@@ -29,7 +29,7 @@ interface ScopedDiffPaneProps {
 
 export function ScopedDiffPane(props: ScopedDiffPaneProps) {
   const selectedDiff = props.sessionDiff ?? diffForScope(props.data.selectedDiff, props.files, props.selectedTurn, props.selectedFilePath);
-  const lines = selectedDiff?.hunks.flatMap((hunk) => [hunk.header, ...hunk.lines]) ?? [props.text.review.noDiff];
+  const lines = displayLinesForDiff(selectedDiff, props.text.review.noDiff);
   const selectedFile = props.files.find((file) => file.path === (props.selectedFilePath ?? selectedDiff?.path)) ?? props.files[0];
   const source = diffSnapshotSource(props.selectedTurn, selectedFile?.path);
   const diffLoadState = progressiveLoadState({
@@ -38,7 +38,7 @@ export function ScopedDiffPane(props: ScopedDiffPaneProps) {
     status: props.sessionDiffStatus,
   });
   const warning = diffLoadState.kind === "skipped" ? visibleDiffSnapshotWarning(props.selectedTurn, selectedFile?.path, props.sessionDiff) : undefined;
-  const diffText = selectedDiff?.hunks.flatMap((hunk) => [hunk.header, ...hunk.lines]).join("\n") ?? "";
+  const diffText = selectedDiff ? lines.join("\n") : "";
 
   return (
     <div className="grid h-full min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden bg-background text-xs text-foreground">

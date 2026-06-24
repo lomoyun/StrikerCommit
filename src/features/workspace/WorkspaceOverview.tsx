@@ -1,13 +1,9 @@
 import {
-  ArrowRight,
   CheckCircle2,
   ChevronDown,
   Clock3,
   FileCode2,
-  FilePlus2,
   FileText,
-  FileX2,
-  Folder,
   GitBranch,
   GitCommit,
   GitPullRequest,
@@ -18,7 +14,7 @@ import {
   Users,
   Workflow,
 } from "lucide-react";
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent } from "react";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { MetricCard } from "../../components/ui/MetricCard";
 import { StatusBadge } from "../../components/ui/StatusBadge";
@@ -27,11 +23,16 @@ import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { FileChange, FileChangeStatus } from "../../types/contracts";
 import type { ReviewFile } from "../../types/reviewSession";
 import { lineBg, lineColor } from "./diffPresentation";
+import { FactChainGraphPanel } from "./FactChainGraphPanel";
+import { buildFactChainGraph } from "./factChainModel";
+import { GitGraphMini } from "./GitContextPanels";
+import { buildCommitPlanDraft } from "./commitProposalModel";
+import type { PartialReviewContext } from "./reviewContextModel";
+import { groupTurnFiles } from "./turnFileGroupingModel";
 import {
   activityTone,
   fileStats,
   fileStatusCode,
-  fileStatusTone,
   filesForTurn,
   formatEpochDateTime,
   formatEpochTime,
@@ -39,32 +40,55 @@ import {
   projectName,
   riskTone,
   selectedTurn,
-  shortCommit,
-  sourceTurnsForFile,
   turnSuccessRate,
   turnTone,
 } from "./workspaceSelectors";
 import type { V2Data } from "./v2Model";
 
+const factChainHeightPreferenceKey = "adw.overview.factChainHeight";
+const factChainMinHeight = 160;
+const factChainMaxHeight = 520;
+
 interface WorkspaceOverviewProps {
   data: V2Data;
+  selectedCommitProposalId?: string | null;
+  selectedFilePath?: string | null;
   selectedTurnId: string;
   text: V2Copy;
-  onNavigate: (view: "overview" | "session" | "changes") => void;
+  onNavigate: (context: PartialReviewContext) => void;
   onSelectActivity: (activityId: string) => void;
   onSelectFile: (change: FileChange) => void;
   onSelectTurn: (turnId: string) => void;
 }
 
 export function WorkspaceOverview(props: WorkspaceOverviewProps) {
+  const [factChainHeight, setFactChainHeight] = useState(() => readFactChainHeight());
+  const resizeRef = useRef<{ startHeight: number; startY: number } | null>(null);
   const scopedTurn = selectedTurn(props.data, props.selectedTurnId);
+  const commitDraft = useMemo(() => buildCommitPlanDraft({
+    fallbackMessage: props.data.reviewSession.commitPlan.message,
+    files: props.data.reviewSession.reviewFiles,
+    riskAssessment: props.data.reviewSession.riskAssessment,
+    turns: props.data.reviewSession.turns,
+  }), [props.data.reviewSession.commitPlan.message, props.data.reviewSession.reviewFiles, props.data.reviewSession.riskAssessment, props.data.reviewSession.turns]);
+  const factGraph = useMemo(() => buildFactChainGraph({
+    branch: props.data.branch,
+    commitProposals: commitDraft.proposals,
+    headCommit: props.data.repositoryStatus.head,
+    repositoryPath: props.data.repositoryPath,
+    session: props.data.reviewSession,
+  }), [commitDraft.proposals, props.data.branch, props.data.repositoryPath, props.data.repositoryStatus.head, props.data.reviewSession]);
   const files = useMemo(
     () => filesForTurn(props.data.reviewSession.reviewFiles, props.data.reviewSession.turns, props.selectedTurnId),
     [props.data.reviewSession.reviewFiles, props.data.reviewSession.turns, props.selectedTurnId],
   );
 
+  useEffect(() => {
+    window.localStorage.setItem(factChainHeightPreferenceKey, String(factChainHeight));
+  }, [factChainHeight]);
+
   return (
-    <section className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_176px] gap-4 bg-background p-4">
+    <section className="grid h-full min-h-0 bg-background p-4" style={{ gridTemplateRows: `minmax(0,1fr) 8px ${factChainHeight}px` }}>
       <div className="grid min-h-0 grid-cols-[300px_minmax(0,1fr)_360px] gap-4">
         <GitOverviewPanel data={props.data} text={props.text} />
         <SessionFlowPanel
@@ -77,15 +101,64 @@ export function WorkspaceOverview(props: WorkspaceOverviewProps) {
         <FileImpactPanel
           data={props.data}
           files={files}
+          selectedFilePath={props.selectedFilePath}
           selectedTurnLabel={scopedTurn ? `Turn ${scopedTurn.index}` : props.text.review.scope.session}
           text={props.text}
           onNavigate={props.onNavigate}
           onSelectFile={props.onSelectFile}
         />
       </div>
-      <RelationshipOverview data={props.data} text={props.text} onNavigate={props.onNavigate} />
+      <button
+        aria-label="Resize Fact Chain"
+        className="group my-1 grid cursor-row-resize place-items-center rounded border-y border-transparent bg-background hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        onPointerDown={(event) => startFactChainResize(event, factChainHeight, resizeRef)}
+        onPointerMove={(event) => dragFactChainResize(event, resizeRef, setFactChainHeight)}
+        onPointerUp={(event) => stopFactChainResize(event, resizeRef)}
+        role="separator"
+        title="Resize Fact Chain"
+        type="button"
+      >
+        <span className="h-px w-12 rounded-full bg-border group-hover:bg-accent" />
+      </button>
+      <FactChainGraphPanel
+        graph={factGraph}
+        projectName={projectName(props.data.repositoryPath)}
+        selectedCommitProposalId={props.selectedCommitProposalId}
+        selectedFilePath={props.selectedFilePath}
+        selectedTurnId={props.selectedTurnId}
+        onNavigate={props.onNavigate}
+      />
     </section>
   );
+}
+
+function readFactChainHeight() {
+  const value = Number(window.localStorage.getItem(factChainHeightPreferenceKey));
+  return Number.isFinite(value) ? clamp(value, factChainMinHeight, factChainMaxHeight) : 176;
+}
+
+function startFactChainResize(event: PointerEvent<HTMLButtonElement>, height: number, resizeRef: MutableRefObject<{ startHeight: number; startY: number } | null>) {
+  event.currentTarget.setPointerCapture(event.pointerId);
+  resizeRef.current = { startHeight: height, startY: event.clientY };
+}
+
+function dragFactChainResize(
+  event: PointerEvent<HTMLButtonElement>,
+  resizeRef: MutableRefObject<{ startHeight: number; startY: number } | null>,
+  setHeight: (height: number) => void,
+) {
+  const dragState = resizeRef.current;
+  if (!dragState) return;
+  setHeight(clamp(dragState.startHeight + dragState.startY - event.clientY, factChainMinHeight, factChainMaxHeight));
+}
+
+function stopFactChainResize(event: PointerEvent<HTMLButtonElement>, resizeRef: MutableRefObject<{ startHeight: number; startY: number } | null>) {
+  event.currentTarget.releasePointerCapture(event.pointerId);
+  resizeRef.current = null;
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
 }
 
 function GitOverviewPanel({ data, text }: { data: V2Data; text: V2Copy }) {
@@ -114,6 +187,10 @@ function GitOverviewPanel({ data, text }: { data: V2Data; text: V2Copy }) {
             <span className="font-mono text-foreground">Ahead {git?.ahead ?? 0} / Behind {git?.behind ?? 0}</span>
           </div>
         </div>
+      </div>
+
+      <div className="mb-4">
+        <GitGraphMini git={git} limit={4} title="Git Graph" />
       </div>
 
       <div className="mb-4">
@@ -166,7 +243,9 @@ function SessionFlowPanel({
 }) {
   const [changedOnly, setChangedOnly] = useState(() => readBooleanPreference("adw.overview.changedOnly", false));
   const [sessionDetailOpen, setSessionDetailOpen] = useState(() => readBooleanPreference("adw.overview.sessionDetailOpen", true));
-  const visibleTurns = changedOnly ? data.reviewSession.turns.filter((turn) => turn.changedFiles.length) : data.reviewSession.turns;
+  const visibleTurns = (changedOnly ? data.reviewSession.turns.filter((turn) => turn.changedFiles.length) : data.reviewSession.turns)
+    .slice()
+    .sort((first, second) => second.index - first.index);
 
   useEffect(() => {
     window.localStorage.setItem("adw.overview.changedOnly", String(changedOnly));
@@ -344,6 +423,7 @@ function summaryToneClass(tone: "primary" | "success" | "warning" | "danger") {
 function FileImpactPanel({
   data,
   files,
+  selectedFilePath,
   selectedTurnLabel,
   text,
   onNavigate,
@@ -351,31 +431,26 @@ function FileImpactPanel({
 }: {
   data: V2Data;
   files: ReviewFile[];
+  selectedFilePath?: string | null;
   selectedTurnLabel: string;
   text: V2Copy;
-  onNavigate: (view: "overview" | "session" | "changes") => void;
+  onNavigate: (context: PartialReviewContext) => void;
   onSelectFile: (change: FileChange) => void;
 }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | FileChangeStatus>("all");
-  const [collapsedDirectories, setCollapsedDirectories] = useState<Set<string>>(() => readCollapsedDirectories());
   const visibleFiles = files.filter((file) => {
     const normalized = query.trim().toLowerCase();
     const matchesQuery = !normalized || file.path.toLowerCase().includes(normalized);
     const matchesStatus = status === "all" || file.status === status;
     return matchesQuery && matchesStatus;
   });
-  const fileTree = useMemo(() => buildFileTree(visibleFiles), [visibleFiles]);
+  const fileGroups = useMemo(() => groupTurnFiles(visibleFiles), [visibleFiles]);
   const diffLines = data.selectedDiff?.hunks.flatMap((hunk) => [hunk.header, ...hunk.lines]).slice(0, 12) ?? [];
-  const toggleDirectory = (path: string) => {
-    setCollapsedDirectories((current) => {
-      const next = new Set(current);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      window.localStorage.setItem("adw.overview.collapsedFileDirs", JSON.stringify([...next]));
-      return next;
-    });
-  };
+  function openGroup(file: ReviewFile) {
+    onSelectFile(file);
+    onNavigate({ filePath: file.path, view: "changes" });
+  }
 
   return (
     <aside className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_244px] overflow-hidden rounded-xl border border-border bg-panel shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
@@ -385,7 +460,11 @@ function FileImpactPanel({
             <h2 className="text-base font-semibold">{text.workspace.overview.fileImpact}</h2>
             <p className="mt-1 text-xs text-muted-foreground">{selectedTurnLabel}</p>
           </div>
-          <button className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-muted" onClick={() => onNavigate("changes")} type="button">
+          <button
+            className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
+            onClick={() => onNavigate({ filePath: selectedFilePath ?? data.selectedDiff?.path, view: "changes" })}
+            type="button"
+          >
             {text.workspace.overview.openFullDiff}
           </button>
         </div>
@@ -409,20 +488,14 @@ function FileImpactPanel({
       </div>
       <div className="workspace-scrollbar min-h-0 overflow-auto p-3">
         {!visibleFiles.length ? <EmptyState title={text.workspace.overview.noFiles} /> : null}
-        <div className="space-y-2">
-          {fileTree.files.map((file) => (
-            <FileTreeFile data={data} file={file} key={file.path} selectedPath={data.selectedDiff?.path} text={text} onSelectFile={onSelectFile} />
-          ))}
-          {fileTree.children.map((directory) => (
-            <FileTreeDirectory
-              collapsedDirectories={collapsedDirectories}
-              data={data}
-              directory={directory}
-              key={directory.path}
-              selectedPath={data.selectedDiff?.path}
-              text={text}
-              onSelectFile={onSelectFile}
-              onToggleDirectory={toggleDirectory}
+        <div className="grid gap-2">
+          {fileGroups.map((group) => (
+            <FileImpactGroupCard
+              active={group.files.some((file) => file.path === selectedFilePath)}
+              files={group.files}
+              key={group.id}
+              label={group.label}
+              onOpen={() => openGroup(group.files[0])}
             />
           ))}
         </div>
@@ -448,167 +521,36 @@ function FileImpactPanel({
   );
 }
 
-function readCollapsedDirectories() {
-  try {
-    const value = JSON.parse(window.localStorage.getItem("adw.overview.collapsedFileDirs") ?? "[]");
-    if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
-      return new Set<string>(value);
-    }
-  } catch {
-    // Ignore invalid local UI preference values.
-  }
-  return new Set<string>();
-}
-
-interface FileTreeDirectoryNode {
-  children: FileTreeDirectoryNode[];
-  files: ReviewFile[];
-  name: string;
-  path: string;
-}
-
-function buildFileTree(files: ReviewFile[]): FileTreeDirectoryNode {
-  const root: FileTreeDirectoryNode = { children: [], files: [], name: "", path: "" };
-  files.forEach((file) => {
-    const segments = file.path.split(/[\\/]/).filter(Boolean);
-    const filename = segments.pop();
-    if (!filename) {
-      root.files.push(file);
-      return;
-    }
-    let directory = root;
-    segments.forEach((segment) => {
-      const path = directory.path ? `${directory.path}/${segment}` : segment;
-      let child = directory.children.find((item) => item.path === path);
-      if (!child) {
-        child = { children: [], files: [], name: segment, path };
-        directory.children.push(child);
-      }
-      directory = child;
-    });
-    directory.files.push(file);
-  });
-  sortDirectory(root);
-  return root;
-}
-
-function sortDirectory(directory: FileTreeDirectoryNode) {
-  directory.children.sort((left, right) => left.name.localeCompare(right.name));
-  directory.files.sort((left, right) => left.path.localeCompare(right.path));
-  directory.children.forEach(sortDirectory);
-}
-
-function FileTreeDirectory({
-  collapsedDirectories,
-  data,
-  depth = 0,
-  directory,
-  selectedPath,
-  text,
-  onSelectFile,
-  onToggleDirectory,
-}: {
-  collapsedDirectories: Set<string>;
-  data: V2Data;
-  depth?: number;
-  directory: FileTreeDirectoryNode;
-  selectedPath?: string;
-  text: V2Copy;
-  onSelectFile: (change: FileChange) => void;
-  onToggleDirectory: (path: string) => void;
-}) {
-  const fileCount = countDirectoryFiles(directory);
-  const collapsed = collapsedDirectories.has(directory.path);
-  return (
-    <div>
-      <button
-        aria-expanded={!collapsed}
-        className="flex h-7 w-full items-center gap-2 rounded-md px-1 text-left text-xs font-semibold text-foreground hover:bg-muted"
-        onClick={() => onToggleDirectory(directory.path)}
-        style={{ paddingLeft: `${depth * 12 + 4}px` }}
-        type="button"
-      >
-        <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", collapsed ? "-rotate-90" : "")} />
-        <Folder className="h-4 w-4 text-accent" />
-        <span className="truncate">{directory.name}</span>
-        <span className="text-muted-foreground">{fileCount}</span>
-      </button>
-      {!collapsed ? (
-        <div className="space-y-1">
-          {directory.files.map((file) => (
-            <FileTreeFile data={data} depth={depth + 1} file={file} key={file.path} selectedPath={selectedPath} text={text} onSelectFile={onSelectFile} />
-          ))}
-          {directory.children.map((child) => (
-            <FileTreeDirectory
-              collapsedDirectories={collapsedDirectories}
-              data={data}
-              depth={depth + 1}
-              directory={child}
-              key={child.path}
-              selectedPath={selectedPath}
-              text={text}
-              onSelectFile={onSelectFile}
-              onToggleDirectory={onToggleDirectory}
-            />
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function FileTreeFile({
-  data,
-  depth = 0,
-  file,
-  selectedPath,
-  text,
-  onSelectFile,
-}: {
-  data: V2Data;
-  depth?: number;
-  file: ReviewFile;
-  selectedPath?: string;
-  text: V2Copy;
-  onSelectFile: (change: FileChange) => void;
-}) {
-  const turns = sourceTurnsForFile(data.reviewSession.turns, file.path);
-  const selected = selectedPath === file.path;
+function FileImpactGroupCard({ active, files, label, onOpen }: { active?: boolean; files: ReviewFile[]; label: string; onOpen: () => void }) {
+  const stats = fileStats(files);
+  const samples = files.slice(0, 3);
   return (
     <button
       className={cn(
-        "grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-md border px-2 py-2 text-left text-xs",
-        selected ? "border-accent bg-accent/10" : "border-transparent bg-background hover:border-border hover:bg-muted",
+        "w-full rounded-lg border p-3 text-left text-xs",
+        active ? "border-accent bg-accent/10" : "border-border bg-background hover:bg-muted",
       )}
-      onClick={() => onSelectFile(file)}
-      style={{ paddingLeft: `${depth * 12 + 8}px` }}
+      onClick={onOpen}
       type="button"
     >
-      <span className="min-w-0">
-        <span className="flex min-w-0 items-center gap-2">
-          <FileStatusIcon status={file.status} />
-          <span className="truncate font-mono text-foreground">{fileName(file.path)}</span>
-        </span>
-        <span className="mt-1 block truncate text-muted-foreground">{turns.length ? `Turn ${turns.map((turn) => turn.index).join(", ")}` : text.workspace.files.source}</span>
+      <span className="mb-2 flex items-center justify-between gap-2">
+        <span className="font-semibold text-foreground">{label}</span>
+        <StatusBadge dot={false} tone={stats.deleted ? "danger" : stats.untracked ? "warning" : "primary"}>{stats.total}</StatusBadge>
       </span>
-      <span className="flex shrink-0 items-center gap-2">
-        <StatusBadge dot={false} tone={fileStatusTone(file.status)}>{localizedFileStatus(text, file.status)}</StatusBadge>
-        <span className="font-mono"><span className="text-success">+{file.additions}</span> <span className="text-danger">-{file.deletions}</span></span>
-        <span className="w-4 text-right font-mono text-muted-foreground">{fileStatusCode(file.status)}</span>
+      <span className="mb-2 block font-mono text-[11px]">
+        <span className="text-success">+{stats.additions}</span> <span className="text-danger">-{stats.deletions}</span>
+      </span>
+      <span className="space-y-1">
+        {samples.map((file) => (
+          <span className="grid grid-cols-[minmax(0,1fr)_auto] gap-2" key={file.path}>
+            <span className="truncate font-mono text-muted-foreground">{fileName(file.path)}</span>
+            <span className="font-mono text-muted-foreground">{fileStatusCode(file.status)}</span>
+          </span>
+        ))}
+        {files.length > samples.length ? <span className="block text-muted-foreground">+{files.length - samples.length} more files</span> : null}
       </span>
     </button>
   );
-}
-
-function FileStatusIcon({ status }: { status: FileChangeStatus }) {
-  if (status === "added") return <FilePlus2 className="h-3.5 w-3.5 shrink-0 text-success" />;
-  if (status === "untracked") return <FilePlus2 className="h-3.5 w-3.5 shrink-0 text-warning" />;
-  if (status === "deleted") return <FileX2 className="h-3.5 w-3.5 shrink-0 text-danger" />;
-  return <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />;
-}
-
-function countDirectoryFiles(directory: FileTreeDirectoryNode): number {
-  return directory.files.length + directory.children.reduce((total, child) => total + countDirectoryFiles(child), 0);
 }
 
 function fileName(path: string) {
@@ -639,90 +581,3 @@ function readBooleanPreference(key: string, fallback: boolean) {
   return fallback;
 }
 
-function RelationshipOverview({ data, text, onNavigate }: { data: V2Data; text: V2Copy; onNavigate: (view: "overview" | "session" | "changes") => void }) {
-  const stats = fileStats(data.repositoryStatus.changes);
-  const turnCounts = data.reviewSession.turns.reduce((counts, turn) => {
-    counts.total += 1;
-    if (turn.status === "failed") counts.failed += 1;
-    else if (turn.status === "planned") counts.waiting += 1;
-    else counts.success += 1;
-    return counts;
-  }, { failed: 0, success: 0, total: 0, waiting: 0 });
-  const nodes: RelationshipNodeConfig[] = [
-    {
-      icon: <GitBranch className="h-6 w-6" />,
-      lines: [data.branch, shortCommit(data.repositoryStatus.head), data.repositoryStatus.isDirty ? text.top.dirty : text.top.clean],
-      onClick: () => onNavigate("overview"),
-      title: text.workspace.relationship.git,
-      tone: data.repositoryStatus.isDirty ? "warning" : "success",
-    },
-    {
-      icon: <Users className="h-6 w-6" />,
-      lines: [`${data.activities.length} total`, `${data.activities.filter((item) => item.status === "Reviewing").length} active`, `${data.activities.filter((item) => item.status === "Committed").length} done`],
-      onClick: () => onNavigate("session"),
-      title: text.workspace.relationship.session,
-      tone: "primary",
-    },
-    {
-      icon: <Workflow className="h-6 w-6" />,
-      lines: [`${turnCounts.total} total`, `${turnCounts.success} success`, `${turnCounts.failed} failed`, `${turnCounts.waiting} waiting`],
-      onClick: () => onNavigate("session"),
-      title: text.workspace.relationship.turn,
-      tone: turnCounts.failed ? "warning" : "purple",
-    },
-    {
-      icon: <FileText className="h-6 w-6" />,
-      lines: [`${stats.total} total`, `${stats.modified} modified`, `${stats.added} added / ${stats.deleted} deleted`, `${stats.untracked} untracked`],
-      onClick: () => onNavigate("changes"),
-      title: text.workspace.relationship.file,
-      tone: stats.total ? "warning" : "success",
-    },
-  ];
-
-  return (
-    <div className="workspace-scrollbar h-full min-h-0 overflow-auto rounded-xl border border-border bg-panel p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-      <div className="mb-3 flex items-center gap-2">
-        <ShieldAlert className="h-4 w-4 text-accent" />
-        <h2 className="text-base font-semibold">{text.workspace.overview.relationship}</h2>
-        <span className="text-xs text-muted-foreground">{projectName(data.repositoryPath)}</span>
-      </div>
-      <div className="grid grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] items-stretch gap-3">
-        {nodes.map((node, index) => (
-          <Fragment key={node.title}>
-            <RelationshipNode node={node} />
-            {index < nodes.length - 1 ? <ArrowRight className="mt-12 h-4 w-4 text-muted-foreground" /> : null}
-          </Fragment>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-interface RelationshipNodeConfig {
-  icon: ReactNode;
-  lines: string[];
-  onClick: () => void;
-  title: string;
-  tone: "primary" | "purple" | "success" | "warning";
-}
-
-function RelationshipNode({ node }: { node: RelationshipNodeConfig }) {
-  const toneClass = {
-    primary: "border-accent/30 bg-accent/10 text-accent",
-    purple: "border-violet-500/30 bg-violet-500/10 text-violet-500",
-    success: "border-success/30 bg-success/10 text-success",
-    warning: "border-warning/30 bg-warning/10 text-warning",
-  }[node.tone];
-
-  return (
-    <button className="grid grid-cols-[40px_minmax(0,1fr)] gap-3 rounded-lg border border-border bg-background p-3 text-left hover:border-accent hover:bg-accent/5" onClick={node.onClick} type="button">
-      <span className={cn("grid h-10 w-10 place-items-center rounded-lg border", toneClass)}>{node.icon}</span>
-      <span className="min-w-0">
-        <span className="mb-2 block text-sm font-semibold">{node.title}</span>
-        <span className="space-y-1 text-xs text-muted-foreground">
-          {node.lines.map((line, index) => <span className="block truncate" key={`${line}-${index}`}>{line}</span>)}
-        </span>
-      </span>
-    </button>
-  );
-}

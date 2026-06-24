@@ -1,27 +1,45 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckSquare, Plus, RefreshCw } from "lucide-react";
+import { CheckSquare, ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
 import { ResizableColumns } from "../../components/layout/ResizableColumns";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { AppError, AsyncStatus, FileChange, FileDiff, ReviewSessionFileDiff, SessionTurn } from "../../types/contracts";
-import type { ReviewDecision, ReviewFile, ReviewFileGroup } from "../../types/reviewSession";
+import type { ReviewDecision, ReviewFile } from "../../types/reviewSession";
 import { ScopedDiffPane } from "./V2ScopedDiffPane";
 import { TurnScopePanel } from "./V2TurnScopePanel";
+import { buildCommitPlanDraft, type CommitProposal } from "./commitProposalModel";
+import { ContextPackDock } from "./ContextPackDock";
+import type { ContextItemFeedback, ContextPack } from "./contextPackModel";
+import {
+  curatedDisclosure,
+  curatedDownstreamDisclosure,
+  curatedRefByTurnId,
+  curatedReviewSummary,
+  visibleCuratedTurns,
+  type CuratedReviewView,
+} from "./curatedReviewModel";
+import { evidenceLabel } from "./evidenceModel";
 import { filesForScope, reasonForTurnFile, TurnTimeline } from "./V2TurnTimeline";
+import { GitBindingPanel } from "./GitBindingPanel";
+import { buildLatestTurnUndoPlan, undoPlanCommandText, type LatestTurnUndoPlan } from "./latestTurnUndoModel";
 import { nextPreloadTurnId, reviewSessionFileDiffKey } from "./progressiveLoadingModel";
+import { fileExtensionLabel, groupTurnFiles } from "./turnFileGroupingModel";
 import { fileStats, formatDuration, formatEpochTime, riskTone, sessionTone, shortCommit } from "./workspaceSelectors";
 import type { ReviewDiffMode, V2Data } from "./v2Model";
 import type { SessionPreloadRequest } from "./useReviewSessions";
 
-const selectedSessionFilePreferenceKey = "adw.session.selectedFilePath";
-
 interface ReviewWorkspaceProps {
+  contextPack: ContextPack;
+  curatedEnabled: boolean;
+  curatedView: CuratedReviewView | null;
   data: V2Data;
   detailError?: string | null;
   detailStatus?: AsyncStatus;
   diffMode: ReviewDiffMode;
+  selectedCommitProposalId?: string | null;
   selectedTurnId: string;
+  selectedFilePath?: string | null;
   sessionDiff?: FileDiff | null;
   sessionDiffError?: string | null;
   sessionDiffStatus?: AsyncStatus;
@@ -31,27 +49,57 @@ interface ReviewWorkspaceProps {
   text: V2Copy;
   turnErrorById?: Record<string, AppError | null>;
   turnStatusById?: Record<string, AsyncStatus>;
+  undoPlannedTurnIds: Set<string>;
+  showRawSession: boolean;
+  onAddContextNote: (note: string) => void;
+  onCuratedModeToggle: () => void;
+  onCuratedRawToggle: () => void;
   onDecisionChange: (path: string, decision: ReviewDecision) => void;
   onDiffModeChange: (mode: ReviewDiffMode) => void;
   onLoadTurn?: (reviewSessionId: string, turnId: string) => void;
   onLoadFileDiff?: (reviewSessionId: string, filePath: string, turnId?: string) => void;
+  onMoveContextItem: (itemId: string, direction: -1 | 1) => void;
+  onMoveCuratedTurn: (turnId: string, direction: -1 | 1) => void;
+  onMarkUndoPlanned: (turnId: string) => void;
   onPreloadResources?: (request: SessionPreloadRequest) => void;
   onPreview: (message: string) => void;
+  onOpenCommitProposal: (proposalId: string, file: FileChange) => void;
+  onRecordContextFeedback: (itemId: string, feedback: ContextItemFeedback) => void;
+  onRemoveContextItem: (itemId: string) => void;
   onRetryLoad?: () => void;
+  onSaveFileToContext: (file: ReviewFile, turn?: SessionTurn | null) => void;
+  onSaveTurnToContext: (turn: SessionTurn) => void;
   onScopeChange?: (label: string, paths: string[] | null) => void;
   onSelectFile: (change: FileChange) => void;
   onSelectTurn: (turnId: string) => void;
+  onToggleCuratedTurn: (turnId: string) => void;
 }
 
 export function ReviewWorkspace(props: ReviewWorkspaceProps) {
   const onScopeChange = props.onScopeChange;
+  const [undoPanelOpen, setUndoPanelOpen] = useState(false);
+  const timelineTurns = useMemo(() => (
+    props.curatedEnabled && props.curatedView
+      ? visibleCuratedTurns(props.data.reviewSession.turns, props.curatedView, props.showRawSession)
+      : props.data.reviewSession.turns
+  ), [props.curatedEnabled, props.curatedView, props.data.reviewSession.turns, props.showRawSession]);
+  const scopedSessionFiles = useMemo(() => {
+    if (!props.curatedEnabled || !props.curatedView || props.showRawSession) {
+      return props.data.reviewSession.reviewFiles;
+    }
+    const paths = new Set(timelineTurns.flatMap((turn) => turn.changedFiles.map((file) => file.path)));
+    return props.data.reviewSession.reviewFiles.filter((file) => paths.has(file.path));
+  }, [props.curatedEnabled, props.curatedView, props.data.reviewSession.reviewFiles, props.showRawSession, timelineTurns]);
   const reviewFiles = useMemo(
-    () => filesForScope(props.data.reviewSession.reviewFiles, props.data.reviewSession.turns, props.selectedTurnId),
-    [props.data.reviewSession.reviewFiles, props.data.reviewSession.turns, props.selectedTurnId],
+    () => filesForScope(scopedSessionFiles, timelineTurns, props.selectedTurnId),
+    [props.selectedTurnId, scopedSessionFiles, timelineTurns],
   );
   const selectedTurn = props.data.reviewSession.turns.find((turn) => turn.id === props.selectedTurnId) ?? null;
-  const [selectedFilePath, setSelectedFilePath] = useState<string | null>(() => window.localStorage.getItem(selectedSessionFilePreferenceKey));
-  const activeFilePath = reviewFiles.some((file) => file.path === selectedFilePath) ? selectedFilePath : reviewFiles[0]?.path ?? null;
+  const undoPlan = useMemo(() => buildLatestTurnUndoPlan({
+    selectedTurnId: props.selectedTurnId,
+    turns: props.data.reviewSession.turns,
+  }), [props.data.reviewSession.turns, props.selectedTurnId]);
+  const activeFilePath = reviewFiles.some((file) => file.path === props.selectedFilePath) ? props.selectedFilePath ?? null : reviewFiles[0]?.path ?? null;
   const activeDiffKey = activeFilePath ? reviewSessionFileDiffKey(props.data.reviewSession.id, activeFilePath, props.selectedTurnId === "all" ? undefined : props.selectedTurnId) : null;
   const activeSessionDiff = activeDiffKey ? props.sessionFileDiffByKey?.[activeDiffKey]?.diff ?? props.sessionDiff : props.sessionDiff;
   const activeSessionDiffStatus = activeDiffKey ? props.sessionFileDiffStatusByKey?.[activeDiffKey] ?? props.sessionDiffStatus : props.sessionDiffStatus;
@@ -59,9 +107,22 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
   const reviewSessionId = props.data.reviewSession.id;
   const scopedTurnId = props.selectedTurnId === "all" ? undefined : props.selectedTurnId;
   const nextTurnId = useMemo(
-    () => nextPreloadTurnId(props.data.reviewSession.turns, props.selectedTurnId),
-    [props.data.reviewSession.turns, props.selectedTurnId],
+    () => nextPreloadTurnId(timelineTurns, props.selectedTurnId),
+    [props.selectedTurnId, timelineTurns],
   );
+  const curatedRefs = useMemo(() => (props.curatedView ? curatedRefByTurnId(props.curatedView) : undefined), [props.curatedView]);
+  const hiddenCuratedTurns = useMemo(() => {
+    if (!props.curatedEnabled || !props.curatedView || props.showRawSession) return [];
+    const hiddenIds = new Set(props.curatedView.turnRefs.filter((ref) => !ref.included).map((ref) => ref.turnId));
+    return props.data.reviewSession.turns.filter((turn) => hiddenIds.has(turn.id));
+  }, [props.curatedEnabled, props.curatedView, props.data.reviewSession.turns, props.showRawSession]);
+  const commitDraft = useMemo(() => buildCommitPlanDraft({
+    fallbackMessage: props.data.reviewSession.commitPlan.message,
+    files: props.data.reviewSession.reviewFiles,
+    riskAssessment: props.data.reviewSession.riskAssessment,
+    turns: props.data.reviewSession.turns,
+  }), [props.data.reviewSession.commitPlan.message, props.data.reviewSession.reviewFiles, props.data.reviewSession.riskAssessment, props.data.reviewSession.turns]);
+  const proposalByFile = useMemo(() => proposalMapByFile(commitDraft.proposals), [commitDraft.proposals]);
   const onLoadFileDiff = props.onLoadFileDiff;
   const onPreloadResources = props.onPreloadResources;
   const selectedTurnStatus = selectedTurn ? props.turnStatusById?.[selectedTurn.id] : undefined;
@@ -74,7 +135,6 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
   }
 
   function selectReviewFile(change: FileChange) {
-    setSelectedFilePath(change.path);
     props.onSelectFile(change);
     props.onLoadFileDiff?.(
       reviewSessionId,
@@ -89,11 +149,6 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
       selectedTurn ? selectedTurn.changedFiles.map((file) => file.path) : null,
     );
   }, [onScopeChange, selectedTurn]);
-
-  useEffect(() => {
-    if (!activeFilePath) return;
-    window.localStorage.setItem(selectedSessionFilePreferenceKey, activeFilePath);
-  }, [activeFilePath]);
 
   useEffect(() => {
     if (!activeFilePath) return;
@@ -116,6 +171,20 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
       <div>
         <ReviewHeader data={props.data} text={props.text} />
         <DetailLoadNotice error={props.detailError} status={props.detailStatus} onRetry={props.onRetryLoad} />
+        <CuratedReviewBanner
+          enabled={props.curatedEnabled}
+          showRawSession={props.showRawSession}
+          view={props.curatedView}
+          onRawToggle={props.onCuratedRawToggle}
+          onToggle={props.onCuratedModeToggle}
+        />
+        <ContextPackDock
+          pack={props.contextPack}
+          onAddNote={props.onAddContextNote}
+          onMoveItem={props.onMoveContextItem}
+          onRecordFeedback={props.onRecordContextFeedback}
+          onRemoveItem={props.onRemoveContextItem}
+        />
       </div>
       <ResizableColumns
         panels={[
@@ -127,12 +196,18 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
             maxSize: 360,
             children: (
               <TurnTimeline
+                curatedMode={props.curatedEnabled && Boolean(props.curatedView) && !props.showRawSession}
+                curatedRefByTurnId={curatedRefs}
+                hiddenTurns={hiddenCuratedTurns}
                 selectedTurnId={props.selectedTurnId}
                 text={props.text}
                 turnErrorById={props.turnErrorById}
                 turnStatusById={props.turnStatusById}
-                turns={props.data.reviewSession.turns}
+                turns={timelineTurns}
+                undoPlannedTurnIds={props.undoPlannedTurnIds}
+                onMoveCuratedTurn={props.onMoveCuratedTurn}
                 onSelectTurn={selectTurn}
+                onToggleCuratedTurn={props.onToggleCuratedTurn}
               />
             ),
           },
@@ -148,16 +223,21 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
                 commitPlan={props.data.reviewSession.commitPlan}
                 files={reviewFiles}
                 riskAssessment={props.data.reviewSession.riskAssessment}
+                selectedFilePath={activeFilePath}
+                selectedCommitProposalId={props.selectedCommitProposalId}
                 selectedTurn={selectedTurn}
                 selectedTurnError={selectedTurnError}
                 selectedTurnStatus={selectedTurnStatus}
                 text={props.text}
                 onDecisionChange={props.onDecisionChange}
+                onOpenCommitProposal={props.onOpenCommitProposal}
                 onRetryTurn={() => {
                   if (!selectedTurn) return;
                   props.onLoadTurn?.(reviewSessionId, selectedTurn.id);
                 }}
+                onSaveFileToContext={props.onSaveFileToContext}
                 onSelectFile={selectReviewFile}
+                proposalByFile={proposalByFile}
               />
             ),
           },
@@ -168,24 +248,48 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
             minSize: 300,
             children: (
               <div className="grid h-full min-h-0 grid-rows-[38px_minmax(0,1fr)] overflow-hidden">
-                <ReviewToolbar diffMode={props.diffMode} fileCount={reviewFiles.length} stats={stats} text={props.text} onDiffModeChange={props.onDiffModeChange} />
-                <ScopedDiffPane
-                  data={props.data}
+                <ReviewToolbar
                   diffMode={props.diffMode}
-                  files={reviewFiles}
+                  fileCount={reviewFiles.length}
                   selectedTurn={selectedTurn}
-                  selectedFilePath={activeFilePath}
-                  sessionDiff={activeSessionDiff}
-                  sessionDiffError={activeSessionDiffError}
-                  sessionDiffStatus={activeSessionDiffStatus}
+                  stats={stats}
                   text={props.text}
-                  onPreview={props.onPreview}
-                  onRetryDiff={() => {
-                    if (!activeFilePath) return;
-                    onLoadFileDiff?.(reviewSessionId, activeFilePath, scopedTurnId);
-                  }}
-                  onSelectFile={selectReviewFile}
+                  undoPlan={undoPlan}
+                  onDiffModeChange={props.onDiffModeChange}
+                  onOpenUndoPlan={() => setUndoPanelOpen(true)}
+                  onSaveTurnToContext={props.onSaveTurnToContext}
                 />
+                <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
+                  {undoPanelOpen ? (
+                    <UndoPlanPanel
+                      plan={undoPlan}
+                      onClose={() => setUndoPanelOpen(false)}
+                      onMarkPlanned={() => {
+                        if (undoPlan.selectedTurnId) {
+                          props.onMarkUndoPlanned(undoPlan.selectedTurnId);
+                        }
+                      }}
+                      onPreview={props.onPreview}
+                    />
+                  ) : null}
+                  <ScopedDiffPane
+                    data={props.data}
+                    diffMode={props.diffMode}
+                    files={reviewFiles}
+                    selectedTurn={selectedTurn}
+                    selectedFilePath={activeFilePath}
+                    sessionDiff={activeSessionDiff}
+                    sessionDiffError={activeSessionDiffError}
+                    sessionDiffStatus={activeSessionDiffStatus}
+                    text={props.text}
+                    onPreview={props.onPreview}
+                    onRetryDiff={() => {
+                      if (!activeFilePath) return;
+                      onLoadFileDiff?.(reviewSessionId, activeFilePath, scopedTurnId);
+                    }}
+                    onSelectFile={selectReviewFile}
+                  />
+                </div>
               </div>
             ),
           },
@@ -211,6 +315,50 @@ function DetailLoadNotice({ error, status, onRetry }: { error?: string | null; s
         ) : null}
       </div>
       {status === "loading" ? <ShellLoadingSkeleton /> : null}
+    </div>
+  );
+}
+
+function CuratedReviewBanner({
+  enabled,
+  showRawSession,
+  view,
+  onRawToggle,
+  onToggle,
+}: {
+  enabled: boolean;
+  showRawSession: boolean;
+  view: CuratedReviewView | null;
+  onRawToggle: () => void;
+  onToggle: () => void;
+}) {
+  if (!enabled) {
+    return (
+      <div className="flex items-center justify-between gap-3 border-b border-border bg-panel px-4 py-2 text-xs">
+        <span className="text-muted-foreground">Raw Session view · original turns are shown without curation.</span>
+        <button className="h-7 rounded-md border border-border px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onToggle} type="button">
+          Create curated view
+        </button>
+      </div>
+    );
+  }
+
+  if (!view) return null;
+  const summary = curatedReviewSummary(view);
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-border bg-accent/5 px-4 py-2 text-xs">
+      <StatusBadge dot={false} tone="primary">{curatedDisclosure(view)}</StatusBadge>
+      {summary.edited ? <StatusBadge dot={false} tone="warning">edited</StatusBadge> : <StatusBadge dot={false} tone="neutral">raw order</StatusBadge>}
+      {summary.hiddenCount ? <span className="text-muted-foreground">{summary.hiddenCount} turns hidden</span> : null}
+      <span className="text-muted-foreground">{curatedDownstreamDisclosure(view)}</span>
+      <div className="ml-auto flex items-center gap-1">
+        <button className="h-7 rounded-md border border-border px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onRawToggle} type="button">
+          {showRawSession ? "Back to curated" : "View raw session"}
+        </button>
+        <button className="h-7 rounded-md border border-border px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onToggle} type="button">
+          Exit curated
+        </button>
+      </div>
     </div>
   );
 }
@@ -245,6 +393,7 @@ function ReviewHeader({ data, text }: { data: V2Data; text: V2Copy }) {
           <HeaderMetric label={text.top.head} value={shortCommit(session.currentSnapshot.headCommit)} mono />
           <HeaderMetric label={text.workspace.sessionHeader.files} value={`${stats.total} · +${stats.additions} -${stats.deletions}`} />
         </div>
+        <GitBindingPanel branches={data.gitVisualization?.branches} className="mt-2" session={session} />
       </div>
       <div className="flex items-start gap-2">
         <StatusBadge tone={riskTone(session.riskAssessment.level)}>{data.riskLabel}</StatusBadge>
@@ -263,18 +412,93 @@ function HeaderMetric({ label, mono, value }: { label: string; mono?: boolean; v
   );
 }
 
+function UndoPlanPanel({
+  plan,
+  onClose,
+  onMarkPlanned,
+  onPreview,
+}: {
+  plan: LatestTurnUndoPlan;
+  onClose: () => void;
+  onMarkPlanned: () => void;
+  onPreview: (message: string) => void;
+}) {
+  const commandText = undoPlanCommandText(plan);
+  return (
+    <section className="border-b border-warning/30 bg-warning/10 px-4 py-3 text-xs">
+      <div className="mb-2 flex items-start justify-between gap-3">
+        <div>
+          <div className="font-semibold text-foreground">Undo command plan · {plan.turnLabel ?? "selected Turn"}</div>
+          <p className="mt-1 text-muted-foreground">StrikerCommit only generates commands. Execute them manually in your terminal after review.</p>
+        </div>
+        <button className="h-7 rounded-md border border-border px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onClose} type="button">
+          Close
+        </button>
+      </div>
+      {plan.blockedReasons.length ? (
+        <div className="rounded-md border border-danger/30 bg-danger/10 p-2 text-danger">
+          {plan.blockedReasons.map((reason) => <p key={reason}>{reason}</p>)}
+        </div>
+      ) : (
+        <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_260px]">
+          <pre className="workspace-scrollbar max-h-40 overflow-auto rounded-md border border-border bg-background p-3 font-mono text-[11px] leading-5 text-foreground">{commandText}</pre>
+          <div className="space-y-2">
+            <div className="rounded-md border border-border bg-background p-2">
+              <div className="mb-1 font-medium">Impact files</div>
+              {plan.files.map((file) => (
+                <div className="flex items-center justify-between gap-2 text-muted-foreground" key={file.path}>
+                  <span className="truncate font-mono">{file.path}</span>
+                  <span>{file.commandKind}</span>
+                </div>
+              ))}
+            </div>
+            <div className="rounded-md border border-border bg-background p-2 text-muted-foreground">
+              Recovery: <span className="font-mono text-foreground">{plan.recoveryCommand}</span>
+            </div>
+          </div>
+        </div>
+      )}
+      {plan.warnings.map((warning) => <p className="mt-2 text-muted-foreground" key={warning}>- {warning}</p>)}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          className="h-7 rounded-md border border-border bg-background px-2 text-xs hover:bg-muted"
+          disabled={!commandText}
+          onClick={() => {
+            void window.navigator.clipboard?.writeText(commandText);
+            onPreview("Undo commands copied");
+          }}
+          type="button"
+        >
+          Copy commands
+        </button>
+        <button className="h-7 rounded-md border border-border bg-background px-2 text-xs hover:bg-muted" disabled={plan.eligibility !== "eligible"} onClick={onMarkPlanned} type="button">
+          Mark Undo planned
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function ReviewToolbar({
   diffMode,
   fileCount,
+  selectedTurn,
   stats,
   text,
+  undoPlan,
   onDiffModeChange,
+  onOpenUndoPlan,
+  onSaveTurnToContext,
 }: {
   diffMode: ReviewDiffMode;
   fileCount: number;
+  selectedTurn: SessionTurn | null;
   stats: { additions: number; deletions: number };
   text: V2Copy;
+  undoPlan: LatestTurnUndoPlan;
   onDiffModeChange: (mode: ReviewDiffMode) => void;
+  onOpenUndoPlan: () => void;
+  onSaveTurnToContext: (turn: SessionTurn) => void;
 }) {
   return (
     <div className="flex items-center justify-between border-b border-border bg-panel px-4 text-xs">
@@ -282,9 +506,30 @@ function ReviewToolbar({
         <span>{text.review.files} <span className="rounded-full bg-muted px-1.5">{fileCount}</span></span>
         <span>{text.review.changes} <span className="text-accent">+{stats.additions}</span> <span className="text-red-400">-{stats.deletions}</span></span>
       </div>
-      <div className="inline-flex rounded-md border border-border bg-panel p-0.5">
-        <button className={diffButton(diffMode === "unified")} onClick={() => onDiffModeChange("unified")} type="button">{text.review.unified}</button>
-        <button className={diffButton(diffMode === "sideBySide")} onClick={() => onDiffModeChange("sideBySide")} type="button">{text.review.sideBySide}</button>
+      <div className="flex items-center gap-2">
+        {selectedTurn ? (
+          <button className="h-7 rounded-md border border-border px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => onSaveTurnToContext(selectedTurn)} type="button">
+            Save turn
+          </button>
+        ) : null}
+        {selectedTurn ? (
+          <button
+            className={cn(
+              "h-7 rounded-md border px-2 text-xs",
+              undoPlan.eligibility === "eligible" ? "border-warning/40 bg-warning/10 text-warning hover:bg-warning/15" : "border-border text-muted-foreground opacity-60",
+            )}
+            disabled={undoPlan.eligibility !== "eligible"}
+            onClick={onOpenUndoPlan}
+            title={undoPlan.eligibility === "eligible" ? "Generate copyable Git undo commands" : "not the latest turn"}
+            type="button"
+          >
+            {undoPlan.eligibility === "eligible" ? "Undo latest turn..." : "not latest turn"}
+          </button>
+        ) : null}
+        <div className="inline-flex rounded-md border border-border bg-panel p-0.5">
+          <button className={diffButton(diffMode === "unified")} onClick={() => onDiffModeChange("unified")} type="button">{text.review.unified}</button>
+          <button className={diffButton(diffMode === "sideBySide")} onClick={() => onDiffModeChange("sideBySide")} type="button">{text.review.sideBySide}</button>
+        </div>
       </div>
     </div>
   );
@@ -295,27 +540,42 @@ function FileGroups({
   commitPlan,
   files,
   riskAssessment,
+  selectedFilePath,
+  selectedCommitProposalId,
   selectedTurn,
   selectedTurnError,
   selectedTurnStatus,
   text,
   onDecisionChange,
+  onOpenCommitProposal,
   onRetryTurn,
+  onSaveFileToContext,
   onSelectFile,
+  proposalByFile,
 }: {
   cleanup: V2Data["cleanup"];
   commitPlan: V2Data["reviewSession"]["commitPlan"];
   files: ReviewFile[];
   riskAssessment: V2Data["reviewSession"]["riskAssessment"];
+  selectedFilePath?: string | null;
+  selectedCommitProposalId?: string | null;
   selectedTurn: SessionTurn | null;
   selectedTurnError?: string | null;
   selectedTurnStatus?: AsyncStatus;
   text: V2Copy;
   onDecisionChange: (path: string, decision: ReviewDecision) => void;
+  onOpenCommitProposal: (proposalId: string, file: FileChange) => void;
   onRetryTurn?: () => void;
+  onSaveFileToContext: (file: ReviewFile, turn?: SessionTurn | null) => void;
   onSelectFile: (change: FileChange) => void;
+  proposalByFile: Map<string, CommitProposal>;
 }) {
-  const groups = groupReviewFiles(files);
+  const groups = groupTurnFiles(files);
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+  function toggleGroup(groupId: string) {
+    setCollapsedGroups((current) => (current.includes(groupId) ? current.filter((id) => id !== groupId) : [...current, groupId]));
+  }
+
   return (
     <aside className="workspace-scrollbar h-full min-h-0 overflow-auto border-r border-border bg-subtle p-3">
       <TurnScopePanel
@@ -336,28 +596,25 @@ function FileGroups({
       ) : null}
       {groups.map((group) => (
         <div className="mb-5" key={group.id}>
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-xs font-semibold text-foreground">{text.review.groups[group.id]} ({group.files.length})</h3>
-            <Plus className="h-3.5 w-3.5 text-muted-foreground" />
-          </div>
-          <div className="space-y-1">
+          <button className="mb-2 flex w-full items-center justify-between rounded px-1 py-1 text-xs hover:bg-muted" onClick={() => toggleGroup(group.id)} type="button">
+            <span className="font-semibold text-foreground">{group.label} ({group.files.length})</span>
+            {collapsedGroups.includes(group.id) ? <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+          </button>
+          <div className={cn("space-y-1", collapsedGroups.includes(group.id) && "hidden")}>
             {group.files.map((file) => (
-              <div className="rounded-md border border-border bg-background px-1.5 py-1 hover:bg-muted" key={file.path}>
-                <button className="grid w-full grid-cols-[18px_minmax(0,1fr)_auto_auto] items-center gap-2 text-left text-xs" onClick={() => onSelectFile(file)} type="button">
-                  <CheckSquare className="h-3.5 w-3.5 text-accent" />
-                  <span className="truncate font-mono">{shortPath(file.path)}</span>
-                  <span className="text-accent">+{file.additions}</span>
-                  <span className="text-red-400">-{file.deletions}</span>
-                </button>
-                {selectedTurn ? <p className="mt-1 truncate text-[11px] text-muted-foreground">{reasonForTurnFile(selectedTurn, file.path)}</p> : null}
-                <select
-                  className="mt-1 h-6 w-full rounded border border-border bg-background px-1 text-[11px] text-muted-foreground outline-none"
-                  onChange={(event) => onDecisionChange(file.path, event.target.value as ReviewDecision)}
-                  value={file.decision}
-                >
-                  {decisionOptions.map((decision) => <option key={decision} value={decision}>{text.review.decisions[decision]}</option>)}
-                </select>
-              </div>
+              <SessionFileCard
+                file={file}
+                key={file.path}
+                proposal={proposalByFile.get(file.path)}
+                proposalSelected={selectedCommitProposalId === proposalByFile.get(file.path)?.id}
+                selected={selectedFilePath === file.path}
+                selectedTurn={selectedTurn}
+                text={text}
+                onDecisionChange={onDecisionChange}
+                onOpenCommitProposal={onOpenCommitProposal}
+                onSaveFileToContext={onSaveFileToContext}
+                onSelectFile={onSelectFile}
+              />
             ))}
             {!group.files.length ? <p className="px-1.5 py-1 text-xs text-muted-foreground">{text.drawer.empty}</p> : null}
           </div>
@@ -367,23 +624,80 @@ function FileGroups({
   );
 }
 
+function SessionFileCard({
+  file,
+  proposal,
+  proposalSelected,
+  selected,
+  selectedTurn,
+  text,
+  onDecisionChange,
+  onOpenCommitProposal,
+  onSaveFileToContext,
+  onSelectFile,
+}: {
+  file: ReviewFile;
+  proposal?: CommitProposal;
+  proposalSelected?: boolean;
+  selected?: boolean;
+  selectedTurn: SessionTurn | null;
+  text: V2Copy;
+  onDecisionChange: (path: string, decision: ReviewDecision) => void;
+  onOpenCommitProposal: (proposalId: string, file: FileChange) => void;
+  onSaveFileToContext: (file: ReviewFile, turn?: SessionTurn | null) => void;
+  onSelectFile: (change: FileChange) => void;
+}) {
+  return (
+    <div className={cn("rounded-md border px-1.5 py-1 hover:bg-muted", selected ? "border-accent bg-accent/10" : "border-border bg-background")}>
+      <button className="grid w-full grid-cols-[18px_minmax(0,1fr)_auto_auto_auto] items-center gap-2 text-left text-xs" onClick={() => onSelectFile(file)} type="button">
+        <CheckSquare className="h-3.5 w-3.5 text-accent" />
+        <span className="truncate font-mono">{shortPath(file.path)}</span>
+        <span className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">{fileExtensionLabel(file.path)}</span>
+        <span className="text-accent">+{file.additions}</span>
+        <span className="text-red-400">-{file.deletions}</span>
+      </button>
+      {selectedTurn ? <p className="mt-1 truncate text-[11px] text-muted-foreground">{reasonForTurnFile(selectedTurn, file.path)}</p> : null}
+      {proposal ? (
+        <button
+          className={cn(
+            "mt-1 flex h-6 w-full items-center justify-between gap-2 rounded border px-2 text-left text-[11px]",
+            proposalSelected ? "border-accent bg-accent/10 text-accent" : "border-border bg-subtle text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+          onClick={() => onOpenCommitProposal(proposal.id, file)}
+          type="button"
+        >
+          <span className="truncate">{proposal.message}</span>
+          <span className="shrink-0">{evidenceLabel(proposal.evidenceLevel)}</span>
+        </button>
+      ) : null}
+      <button
+        className="mt-1 h-6 w-full rounded border border-border bg-subtle px-2 text-left text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+        onClick={() => onSaveFileToContext(file, selectedTurn)}
+        type="button"
+      >
+        Save file to context
+      </button>
+      <select
+        className="mt-1 h-6 w-full rounded border border-border bg-background px-1 text-[11px] text-muted-foreground outline-none"
+        onChange={(event) => onDecisionChange(file.path, event.target.value as ReviewDecision)}
+        value={file.decision}
+      >
+        {decisionOptions.map((decision) => <option key={decision} value={decision}>{text.review.decisions[decision]}</option>)}
+      </select>
+    </div>
+  );
+}
+
+function proposalMapByFile(proposals: CommitProposal[]) {
+  const map = new Map<string, CommitProposal>();
+  proposals.forEach((proposal) => proposal.files.forEach((path) => map.set(path, proposal)));
+  return map;
+}
+
 const decisionOptions: ReviewDecision[] = ["pending", "keep", "stage_candidate", "ignore", "delete_candidate", "exclude_from_commit"];
 
 function diffButton(active: boolean) {
   return cn("h-7 rounded px-3", active ? "bg-muted text-foreground" : "text-muted-foreground");
-}
-
-function groupReviewFiles(files: ReviewFile[]) {
-  const groupOrder: Array<{ id: keyof V2Copy["review"]["groups"]; group: ReviewFileGroup }> = [
-    { id: "taskFiles", group: "task" },
-    { id: "relatedFiles", group: "related" },
-    { id: "debugFiles", group: "debug" },
-    { id: "tempFiles", group: "temp" },
-  ];
-  return groupOrder.map((item) => ({
-    id: item.id,
-    files: files.filter((file) => file.group === item.group),
-  }));
 }
 
 function shortPath(path: string) {

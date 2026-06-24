@@ -11,6 +11,13 @@ export function diffForScope(selectedDiff: FileDiff | null, files: ReviewFile[],
   return files.some((file) => file.path === selectedDiff.path) ? selectedDiff : null;
 }
 
+export function displayLinesForDiff(diff: FileDiff | null | undefined, fallback: string) {
+  if (!diff) return [fallback];
+  const lines = diff.hunks.flatMap((hunk) => [hunk.header, ...hunk.lines]);
+  if (lines.length) return lines;
+  return [diff.warning ?? fallback];
+}
+
 export function snapshotDiffForPath(turn: SessionTurn | null | undefined, path: string) {
   return turn?.changedFiles.find((file) => file.path === path)?.diffSnapshot?.diff ?? null;
 }

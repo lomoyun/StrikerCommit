@@ -1,13 +1,30 @@
-import { FileClock, FileCode2, GitCommitHorizontal, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Copy, FileClock, FileCode2, GitCommitHorizontal, Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { ResizableColumns } from "../../components/layout/ResizableColumns";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { StatusBadge } from "../../components/ui/StatusBadge";
+import { StatusBadge, type StatusTone } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
-import type { FileChange } from "../../types/contracts";
+import type { AppError, AsyncStatus, FileChange, GitCommitNode } from "../../types/contracts";
 import type { ReviewFile } from "../../types/reviewSession";
+import {
+  applyCommitPlanAdjustments,
+  buildCommitPlanDraft,
+  commitPlanCommands,
+  commitProposalCommands,
+  commitProposalText,
+  type CommitPlanDraft,
+  type CommitProposal,
+  type CommitProposalConfidence,
+  type EvidenceLevel,
+  type ExcludedFileProposal,
+} from "./commitProposalModel";
+import { evidenceLabel } from "./evidenceModel";
+import { GitBindingPanel } from "./GitBindingPanel";
+import { GitTreePanel } from "./GitContextPanels";
 import { ScopedDiffPane } from "./V2ScopedDiffPane";
+import { fileExtensionLabel, groupTurnFiles } from "./turnFileGroupingModel";
 import {
   fileStats,
   fileStatusCode,
@@ -18,48 +35,121 @@ import {
 import type { ReviewDiffMode, V2Data } from "./v2Model";
 
 interface WorkspaceChangesProps {
+  branchLogError?: AppError | null;
+  branchLogs?: Record<string, GitCommitNode[]>;
+  branchLogStatus?: AsyncStatus;
   data: V2Data;
   diffMode: ReviewDiffMode;
+  selectedCommitProposalId?: string | null;
+  selectedFilePath?: string | null;
   selectedTurnId: string;
   text: V2Copy;
   onDiffModeChange: (mode: ReviewDiffMode) => void;
+  onLoadBranchLog?: (branchName: string) => void;
+  onOpenSourceTurn: (turnId: string, file: FileChange) => void;
   onPreview: (message: string) => void;
+  onSelectCommitProposal: (proposalId: string, filePath?: string) => void;
   onSelectFile: (change: FileChange) => void;
+  onSwitchGitBranch?: (branchName: string) => Promise<void> | void;
 }
 
 export function WorkspaceChanges(props: WorkspaceChangesProps) {
   const [query, setQuery] = useState("");
   const files = props.data.reviewSession.reviewFiles;
   const selectedTurn = props.data.reviewSession.turns.find((turn) => turn.id === props.selectedTurnId) ?? null;
+  const scopedFiles = useMemo(() => {
+    if (!selectedTurn) return files;
+    const paths = new Set(selectedTurn.changedFiles.map((file) => file.path));
+    return files.filter((file) => paths.has(file.path));
+  }, [files, selectedTurn]);
   const visibleFiles = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    return files.filter((file) => !normalized || file.path.toLowerCase().includes(normalized));
-  }, [files, query]);
+    return scopedFiles.filter((file) => !normalized || file.path.toLowerCase().includes(normalized));
+  }, [scopedFiles, query]);
 
   return (
-    <section className="grid h-full min-h-0 grid-cols-[320px_minmax(0,1fr)_340px] bg-background">
-      <ChangeFileTree
-        data={props.data}
-        files={visibleFiles}
-        query={query}
-        text={props.text}
-        onQueryChange={setQuery}
-        onSelectFile={props.onSelectFile}
-      />
-      <div className="grid h-full min-h-0 grid-rows-[38px_minmax(0,1fr)] overflow-hidden border-r border-border">
-        <ChangesToolbar diffMode={props.diffMode} fileCount={visibleFiles.length} stats={fileStats(visibleFiles)} text={props.text} onDiffModeChange={props.onDiffModeChange} />
-        <ScopedDiffPane
-          data={props.data}
-          diffMode={props.diffMode}
-          files={visibleFiles}
-          selectedTurn={selectedTurn}
-          text={props.text}
-          onPreview={props.onPreview}
-          onSelectFile={props.onSelectFile}
-        />
-      </div>
-      <CommitPanel data={props.data} text={props.text} onPreview={props.onPreview} />
-    </section>
+    <ResizableColumns
+      className="bg-background"
+      panels={[
+        {
+          id: "files",
+          label: props.text.workspace.changes.title,
+          defaultSize: 300,
+          minSize: 240,
+          maxSize: 420,
+          children: (
+            <ChangeFileTree
+              data={props.data}
+              files={visibleFiles}
+              query={query}
+              selectedFilePath={props.selectedFilePath}
+              text={props.text}
+              onQueryChange={setQuery}
+              onOpenSourceTurn={props.onOpenSourceTurn}
+              onSelectFile={props.onSelectFile}
+            />
+          ),
+        },
+        {
+          id: "commit",
+          label: props.text.workspace.changes.commitPanel,
+          defaultSize: 320,
+          minSize: 280,
+          maxSize: 440,
+          children: (
+            <CommitPanel
+              data={props.data}
+              selectedCommitProposalId={props.selectedCommitProposalId}
+              text={props.text}
+              onOpenSourceTurn={props.onOpenSourceTurn}
+              onPreview={props.onPreview}
+              onSelectCommitProposal={props.onSelectCommitProposal}
+              onSelectFile={props.onSelectFile}
+            />
+          ),
+        },
+        {
+          id: "diff",
+          label: "Diff",
+          defaultSize: 760,
+          minSize: 520,
+          children: (
+            <div className="grid h-full min-h-0 grid-rows-[38px_minmax(0,1fr)] overflow-hidden border-r border-border">
+              <ChangesToolbar diffMode={props.diffMode} fileCount={visibleFiles.length} stats={fileStats(visibleFiles)} text={props.text} onDiffModeChange={props.onDiffModeChange} />
+              <ScopedDiffPane
+                data={props.data}
+                diffMode={props.diffMode}
+                files={visibleFiles}
+                selectedFilePath={props.selectedFilePath}
+                selectedTurn={selectedTurn}
+                text={props.text}
+                onPreview={props.onPreview}
+                onSelectFile={props.onSelectFile}
+              />
+            </div>
+          ),
+        },
+        {
+          id: "git-tree",
+          label: "Git Tree",
+          defaultSize: 340,
+          minSize: 280,
+          maxSize: 520,
+          children: (
+            <GitTreePanel
+              branchLogError={props.branchLogError}
+              branchLogs={props.branchLogs}
+              branchLogStatus={props.branchLogStatus}
+              git={props.data.gitVisualization}
+              onLoadBranchLog={props.onLoadBranchLog}
+              onPreview={props.onPreview}
+              onSwitchBranch={props.onSwitchGitBranch}
+            />
+          ),
+        },
+      ]}
+      storageKey="adw.changes.columns"
+    />
   );
 }
 
@@ -67,22 +157,26 @@ function ChangeFileTree({
   data,
   files,
   query,
+  selectedFilePath,
   text,
   onQueryChange,
+  onOpenSourceTurn,
   onSelectFile,
 }: {
   data: V2Data;
   files: ReviewFile[];
   query: string;
+  selectedFilePath?: string | null;
   text: V2Copy;
   onQueryChange: (query: string) => void;
+  onOpenSourceTurn: (turnId: string, file: FileChange) => void;
   onSelectFile: (change: FileChange) => void;
 }) {
-  const groups = [
-    { id: "unstaged", title: text.workspace.changes.unstaged, files: files.filter((file) => file.status !== "untracked") },
-    { id: "untracked", title: text.workspace.changes.untracked, files: files.filter((file) => file.status === "untracked") },
-    { id: "conflicts", title: text.workspace.changes.conflicts, files: [] as ReviewFile[] },
-  ];
+  const groups = groupTurnFiles(files);
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+  function toggleGroup(groupId: string) {
+    setCollapsedGroups((current) => (current.includes(groupId) ? current.filter((id) => id !== groupId) : [...current, groupId]));
+  }
 
   return (
     <aside className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden border-r border-border bg-panel">
@@ -96,40 +190,123 @@ function ChangeFileTree({
       <div className="workspace-scrollbar min-h-0 overflow-auto p-3">
         {!files.length ? <EmptyState title={text.workspace.overview.noFiles} /> : null}
         {groups.map((group) => (
-          <section className="mb-4" key={group.id}>
-            <div className="mb-2 flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground">{group.title}</span>
-              <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">{group.files.length}</span>
-            </div>
-            <div className="space-y-1">
-              {group.files.map((file) => (
-                <FileTreeItem data={data} file={file} key={file.path} text={text} onSelect={() => onSelectFile(file)} />
-              ))}
-              {!group.files.length ? <div className="rounded-md border border-border bg-background px-3 py-2 text-xs text-muted-foreground">{text.drawer.empty}</div> : null}
-            </div>
-          </section>
+          <ChangeGroup
+            collapsed={collapsedGroups.includes(group.id)}
+            data={data}
+            files={group.files}
+            key={group.id}
+            label={group.label}
+            selectedFilePath={selectedFilePath}
+            text={text}
+            onOpenSourceTurn={onOpenSourceTurn}
+            onSelectFile={onSelectFile}
+            onToggle={() => toggleGroup(group.id)}
+          />
         ))}
       </div>
     </aside>
   );
 }
 
-function FileTreeItem({ data, file, text, onSelect }: { data: V2Data; file: ReviewFile; text: V2Copy; onSelect: () => void }) {
-  const turns = sourceTurnsForFile(data.reviewSession.turns, file.path);
+function ChangeGroup({
+  collapsed,
+  data,
+  files,
+  label,
+  selectedFilePath,
+  text,
+  onSelectFile,
+  onOpenSourceTurn,
+  onToggle,
+}: {
+  collapsed: boolean;
+  data: V2Data;
+  files: ReviewFile[];
+  label: string;
+  selectedFilePath?: string | null;
+  text: V2Copy;
+  onSelectFile: (change: FileChange) => void;
+  onOpenSourceTurn: (turnId: string, file: FileChange) => void;
+  onToggle: () => void;
+}) {
   return (
-    <button className="w-full rounded-lg border border-border bg-background p-2 text-left text-xs hover:bg-muted" onClick={onSelect} type="button">
-      <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate font-mono text-foreground">{file.path}</span>
-        <StatusBadge className="h-5 px-1.5 text-[11px]" dot={false} tone={fileStatusTone(file.status)}>{fileStatusCode(file.status)}</StatusBadge>
+    <section className="mb-4 min-w-0">
+      <button className="mb-2 flex w-full items-center justify-between rounded px-1 py-1 text-xs hover:bg-muted" onClick={onToggle} type="button">
+        <span className="font-semibold text-foreground">{label}</span>
+        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+          <span className="rounded bg-muted px-1.5 py-0.5">{files.length}</span>
+          {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+        </span>
+      </button>
+      <div className={cn("space-y-1", collapsed && "hidden")}>
+        {files.map((file) => (
+          <FileTreeItem
+            data={data}
+            file={file}
+            key={file.path}
+            selected={selectedFilePath === file.path}
+            text={text}
+            onOpenSourceTurn={onOpenSourceTurn}
+            onSelect={() => onSelectFile(file)}
+          />
+        ))}
       </div>
+    </section>
+  );
+}
+
+function FileTreeItem({
+  data,
+  file,
+  selected,
+  text,
+  onOpenSourceTurn,
+  onSelect,
+}: {
+  data: V2Data;
+  file: ReviewFile;
+  selected?: boolean;
+  text: V2Copy;
+  onOpenSourceTurn: (turnId: string, file: FileChange) => void;
+  onSelect: () => void;
+}) {
+  const turns = sourceTurnsForFile(data.reviewSession.turns, file.path);
+  const visibleTurns = turns.slice(0, 2);
+  const overflowCount = Math.max(turns.length - visibleTurns.length, 0);
+  return (
+    <div className={cn("w-full rounded-lg border p-2 text-xs hover:bg-muted", selected ? "border-accent bg-accent/10" : "border-border bg-background")}>
+      <button className="flex w-full items-center justify-between gap-2 text-left" onClick={onSelect} type="button">
+        <span className="min-w-0 truncate font-mono text-foreground">{file.path}</span>
+        <span className="inline-flex shrink-0 items-center gap-1">
+          <span className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">{fileExtensionLabel(file.path)}</span>
+          <StatusBadge className="h-5 px-1.5 text-[11px]" dot={false} tone={fileStatusTone(file.status)}>{fileStatusCode(file.status)}</StatusBadge>
+        </span>
+      </button>
       <div className="mt-2 flex items-center justify-between gap-2 text-muted-foreground">
-        <span className="inline-flex min-w-0 items-center gap-1">
+        <span className="inline-flex min-w-0 items-center gap-1.5">
           <FileClock className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{turns.length ? `Turn ${turns.map((turn) => turn.index).join(", ")}` : text.workspace.changes.sourceTurn}</span>
+          {visibleTurns.length ? (
+            <span className="inline-flex min-w-0 flex-wrap gap-1">
+              {visibleTurns.map((turn) => (
+                <button
+                  className="rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[11px] leading-none text-accent hover:border-accent hover:bg-accent/15"
+                  key={turn.id}
+                  onClick={() => onOpenSourceTurn(turn.id, file)}
+                  title={`Open Turn ${turn.index} in Session`}
+                  type="button"
+                >
+                  Turn {turn.index}
+                </button>
+              ))}
+              {overflowCount ? <span className="rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] leading-none">+{overflowCount}</span> : null}
+            </span>
+          ) : (
+            <span className="truncate">{text.workspace.changes.sourceTurn}</span>
+          )}
         </span>
         <span><span className="text-success">+{file.additions}</span> <span className="text-danger">-{file.deletions}</span></span>
       </div>
-    </button>
+    </div>
   );
 }
 
@@ -161,15 +338,67 @@ function ChangesToolbar({
   );
 }
 
-function CommitPanel({ data, text, onPreview }: { data: V2Data; text: V2Copy; onPreview: (message: string) => void }) {
+function CommitPanel({
+  data,
+  selectedCommitProposalId,
+  text,
+  onOpenSourceTurn,
+  onPreview,
+  onSelectCommitProposal,
+  onSelectFile,
+}: {
+  data: V2Data;
+  selectedCommitProposalId?: string | null;
+  text: V2Copy;
+  onOpenSourceTurn: (turnId: string, file: FileChange) => void;
+  onPreview: (message: string) => void;
+  onSelectCommitProposal: (proposalId: string, filePath?: string) => void;
+  onSelectFile: (change: FileChange) => void;
+}) {
   const plan = data.reviewSession.commitPlan;
   const stats = fileStats(data.reviewSession.reviewFiles);
+  const baseDraft = useMemo(() => buildCommitPlanDraft({
+    fallbackMessage: plan.message,
+    files: data.reviewSession.reviewFiles,
+    riskAssessment: data.reviewSession.riskAssessment,
+    turns: data.reviewSession.turns,
+  }), [data.reviewSession.reviewFiles, data.reviewSession.riskAssessment, data.reviewSession.turns, plan.message]);
+  const [manuallyExcludedPaths, setManuallyExcludedPaths] = useState<string[]>([]);
+  const [manuallyIncludedPaths, setManuallyIncludedPaths] = useState<string[]>([]);
+  const [messageOverrides, setMessageOverrides] = useState<Record<string, string>>({});
+  const draft = useMemo(() => applyCommitPlanAdjustments(baseDraft, {
+    manuallyExcludedPaths,
+    manuallyIncludedPaths,
+    messageOverrides,
+  }), [baseDraft, manuallyExcludedPaths, manuallyIncludedPaths, messageOverrides]);
+  const filesByPath = useMemo(() => new Map(data.reviewSession.reviewFiles.map((file) => [file.path, file])), [data.reviewSession.reviewFiles]);
+
+  function includeFile(path: string) {
+    setManuallyIncludedPaths((current) => addUnique(current, path));
+    setManuallyExcludedPaths((current) => current.filter((item) => item !== path));
+  }
+
+  function excludeFile(path: string) {
+    setManuallyExcludedPaths((current) => addUnique(current, path));
+    setManuallyIncludedPaths((current) => current.filter((item) => item !== path));
+  }
+
+  function changeMessage(proposalId: string, message: string) {
+    setMessageOverrides((current) => ({ ...current, [proposalId]: message }));
+  }
+
+  function selectProposalFile(proposalId: string, file: ReviewFile) {
+    onSelectCommitProposal(proposalId, file.path);
+    onSelectFile(file);
+  }
+
   return (
-    <aside className="workspace-scrollbar h-full min-h-0 overflow-auto bg-panel p-4 text-xs">
+    <aside className="workspace-scrollbar h-full min-h-0 overflow-auto border-r border-border bg-panel p-4 text-xs">
       <div className="mb-4 flex items-center gap-2">
         <GitCommitHorizontal className="h-4 w-4 text-accent" />
         <h2 className="text-base font-semibold">{text.workspace.changes.commitPanel}</h2>
       </div>
+      <GitBindingPanel branches={data.gitVisualization?.branches} className="mb-4" session={data.reviewSession} />
       <section className="mb-4 rounded-lg border border-border bg-background p-3">
         <div className="mb-2 flex items-center justify-between">
           <span className="font-semibold">{text.insight.aiSummary}</span>
@@ -187,26 +416,198 @@ function CommitPanel({ data, text, onPreview }: { data: V2Data; text: V2Copy; on
         {data.reviewSession.riskAssessment.reasons.map((item) => <p className="leading-5 text-muted-foreground" key={`${item.type}-${item.message}`}>- {item.message}</p>)}
         {!data.reviewSession.riskAssessment.reasons.length ? <p className="text-muted-foreground">{text.workspace.state.noRisk}</p> : null}
       </section>
-      <section className="rounded-lg border border-border bg-background p-3">
-        <h3 className="mb-2 font-semibold">{text.workspace.changes.message}</h3>
-        <textarea className="min-h-20 w-full resize-none rounded-md border border-border bg-panel p-2 font-mono text-xs outline-none focus:ring-2 focus:ring-accent" readOnly value={plan.message || text.empty.noCommit} />
-        <div className="mt-3 grid grid-cols-2 gap-2 rounded-md border border-border bg-subtle p-2 text-muted-foreground">
+      <section className="mb-4 rounded-lg border border-border bg-background p-3">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h3 className="font-semibold">Commit Proposals</h3>
+          <Button onClick={() => copyText(commitPlanCommands(draft), onPreview)} size="sm" variant="outline"><Copy className="h-3.5 w-3.5" />All commands</Button>
+        </div>
+        <div className="mb-3 grid grid-cols-2 gap-2 rounded-md border border-border bg-subtle p-2 text-muted-foreground">
           <span>{stats.total} {text.review.files}</span>
           <span><span className="text-success">+{stats.additions}</span> <span className="text-danger">-{stats.deletions}</span></span>
           <span>{plan.recommendedFiles.length} {text.commitRail.included}</span>
           <span>{plan.excludedFiles.length} {text.commitRail.excluded}</span>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <Button onClick={() => onPreview(text.danger.commit)} size="sm">{text.actions.preview}</Button>
-          <Button onClick={() => copyText(plan.message, onPreview)} size="sm" variant="outline">{text.review.copy}</Button>
+        <div className="space-y-3">
+          {!draft.proposals.length ? <EmptyState title={text.empty.noCommit} /> : null}
+          {draft.proposals.map((proposal) => (
+            <CommitProposalCard
+              filesByPath={filesByPath}
+              key={proposal.id}
+              proposal={proposal}
+              selected={selectedCommitProposalId === proposal.id}
+              text={text}
+              turns={data.reviewSession.turns}
+              onCopy={onPreview}
+              onExcludeFile={excludeFile}
+              onMessageChange={changeMessage}
+              onOpenSourceTurn={onOpenSourceTurn}
+              onSelectFile={(file) => selectProposalFile(proposal.id, file)}
+            />
+          ))}
         </div>
       </section>
+      <ExcludedFilesSection draft={draft} filesByPath={filesByPath} text={text} onIncludeFile={includeFile} />
     </aside>
+  );
+}
+
+function CommitProposalCard({
+  filesByPath,
+  proposal,
+  selected,
+  text,
+  turns,
+  onCopy,
+  onExcludeFile,
+  onMessageChange,
+  onOpenSourceTurn,
+  onSelectFile,
+}: {
+  filesByPath: Map<string, ReviewFile>;
+  proposal: CommitProposal;
+  selected?: boolean;
+  text: V2Copy;
+  turns: V2Data["reviewSession"]["turns"];
+  onCopy: (message: string) => void;
+  onExcludeFile: (path: string) => void;
+  onMessageChange: (proposalId: string, message: string) => void;
+  onOpenSourceTurn: (turnId: string, file: FileChange) => void;
+  onSelectFile: (file: ReviewFile) => void;
+}) {
+  const firstFile = proposal.files.map((path) => filesByPath.get(path)).find(Boolean);
+  return (
+    <article className={cn("rounded-md border bg-panel p-3", selected ? "border-accent shadow-[0_0_0_1px_hsl(var(--accent)/0.12)]" : "border-border")}>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <StatusBadge tone={proposalTypeTone(proposal.type)}>{proposal.type}</StatusBadge>
+        <StatusBadge dot={false} tone={confidenceTone(proposal.confidence)}>{proposal.confidence}</StatusBadge>
+        <StatusBadge dot={false} tone={evidenceTone(proposal.evidenceLevel)}>{evidenceLabel(proposal.evidenceLevel)}</StatusBadge>
+      </div>
+      <textarea
+        className="mb-2 min-h-14 w-full resize-none rounded-md border border-border bg-background p-2 font-mono text-xs outline-none focus:ring-2 focus:ring-accent"
+        onChange={(event) => onMessageChange(proposal.id, event.target.value)}
+        value={proposal.message}
+      />
+      <p className="mb-2 leading-5 text-muted-foreground">{proposal.reason}</p>
+      <SourceTurnLine anchorFile={firstFile} sourceTurnIds={proposal.sourceTurnIds} turns={turns} onOpenSourceTurn={onOpenSourceTurn} />
+      <div className="mt-2 space-y-1">
+        {proposal.files.map((path) => (
+          <ProposalFileRow file={filesByPath.get(path)} key={path} path={path} text={text} onExclude={() => onExcludeFile(path)} onSelectFile={onSelectFile} />
+        ))}
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        <Button onClick={() => copyText(proposal.message, onCopy)} size="sm" variant="outline">{text.review.copy}</Button>
+        <Button onClick={() => copyText(commitProposalText(proposal), onCopy)} size="sm" variant="outline">Copy plan</Button>
+        <Button onClick={() => copyText(commitProposalCommands(proposal), onCopy)} size="sm" variant="outline">Commands</Button>
+      </div>
+    </article>
+  );
+}
+
+function ProposalFileRow({ file, path, text, onExclude, onSelectFile }: { file?: ReviewFile; path: string; text: V2Copy; onExclude: () => void; onSelectFile: (file: ReviewFile) => void }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded border border-border bg-background px-2 py-1.5">
+      <button className="truncate text-left font-mono text-[11px] text-foreground hover:text-accent" disabled={!file} onClick={() => file && onSelectFile(file)} type="button">{path}</button>
+      {file ? <span className="font-mono text-[11px]"><span className="text-success">+{file.additions}</span> <span className="text-danger">-{file.deletions}</span></span> : null}
+      <Button onClick={onExclude} size="sm" variant="ghost">{text.commitRail.excluded}</Button>
+    </div>
+  );
+}
+
+function ExcludedFilesSection({ draft, filesByPath, text, onIncludeFile }: { draft: CommitPlanDraft; filesByPath: Map<string, ReviewFile>; text: V2Copy; onIncludeFile: (path: string) => void }) {
+  return (
+    <section className="rounded-lg border border-border bg-background p-3">
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="font-semibold">{text.commitRail.excluded}</h3>
+        <StatusBadge dot={false} tone={draft.excludedFiles.length ? "warning" : "success"}>{draft.excludedFiles.length}</StatusBadge>
+      </div>
+      {!draft.excludedFiles.length ? <p className="text-muted-foreground">{text.workspace.state.noRisk}</p> : null}
+      <div className="space-y-2">
+        {draft.excludedFiles.map((file) => (
+          <ExcludedFileRow file={file} key={file.path} reviewFile={filesByPath.get(file.path)} onIncludeFile={onIncludeFile} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ExcludedFileRow({ file, reviewFile, onIncludeFile }: { file: ExcludedFileProposal; reviewFile?: ReviewFile; onIncludeFile: (path: string) => void }) {
+  return (
+    <div className="rounded-md border border-border bg-panel p-2">
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <span className="min-w-0 truncate font-mono text-[11px] text-foreground">{file.path}</span>
+        <StatusBadge className="h-5 px-1.5 text-[11px]" dot={false} tone={evidenceTone(file.evidenceLevel)}>{evidenceLabel(file.evidenceLevel)}</StatusBadge>
+      </div>
+      <p className="mb-2 leading-5 text-muted-foreground">{file.reason}</p>
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-[11px] text-muted-foreground">
+          <span className="text-success">+{reviewFile?.additions ?? 0}</span> <span className="text-danger">-{reviewFile?.deletions ?? 0}</span>
+        </span>
+        <Button onClick={() => onIncludeFile(file.path)} size="sm" variant="outline">Include</Button>
+      </div>
+    </div>
+  );
+}
+
+function SourceTurnLine({
+  anchorFile,
+  sourceTurnIds,
+  turns,
+  onOpenSourceTurn,
+}: {
+  anchorFile?: ReviewFile;
+  sourceTurnIds: string[];
+  turns: V2Data["reviewSession"]["turns"];
+  onOpenSourceTurn: (turnId: string, file: FileChange) => void;
+}) {
+  if (!sourceTurnIds.length) return <p className="text-[11px] text-muted-foreground">Source: current scan</p>;
+  return (
+    <div className="flex flex-wrap gap-1 text-[11px] text-muted-foreground">
+      <span>Source</span>
+      {sourceTurnIds.map((id) => {
+        const turn = turns.find((item) => item.id === id);
+        return (
+          <button
+            className="rounded border border-border bg-background px-1.5 py-0.5 hover:border-accent hover:text-accent"
+            disabled={!anchorFile}
+            key={id}
+            onClick={() => anchorFile && onOpenSourceTurn(id, anchorFile)}
+            type="button"
+          >
+            Turn {turn?.index ?? id}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
 function diffButton(active: boolean) {
   return cn("h-7 rounded px-3", active ? "bg-muted text-foreground" : "text-muted-foreground");
+}
+
+function addUnique(items: string[], item: string) {
+  return items.includes(item) ? items : [...items, item];
+}
+
+function proposalTypeTone(type: CommitProposal["type"]): StatusTone {
+  if (type === "feat") return "primary";
+  if (type === "fix") return "warning";
+  if (type === "test") return "success";
+  if (type === "docs") return "purple";
+  return "neutral";
+}
+
+function confidenceTone(confidence: CommitProposalConfidence): StatusTone {
+  if (confidence === "high") return "success";
+  if (confidence === "medium") return "warning";
+  return "muted";
+}
+
+function evidenceTone(level: EvidenceLevel): StatusTone {
+  if (level === "known" || level === "captured") return "success";
+  if (level === "assigned") return "primary";
+  if (level === "inferred") return "warning";
+  return "muted";
 }
 
 async function copyText(value: string, onPreview: (message: string) => void) {
