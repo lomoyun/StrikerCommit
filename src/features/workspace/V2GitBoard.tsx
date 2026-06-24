@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, GitBranch, Search } from "lucide-react";
 import { cn } from "../../lib/formatting/cn";
+import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { AppError, AsyncStatus, FileChange, GitBranchRef, GitCommitNode, GitVisualization } from "../../types/contracts";
 import type { V2Data } from "./v2Model";
 
@@ -9,11 +10,12 @@ interface GitBoardProps {
   branchLogs?: Record<string, GitCommitNode[]>;
   branchLogStatus?: AsyncStatus;
   branchLogError?: AppError | null;
+  text: V2Copy;
   onLoadBranchLog?: (branchName: string) => void;
   onSelectFile: (change: FileChange) => void;
 }
 
-export function GitBoard({ branchLogError, branchLogs, branchLogStatus = "idle", data, onLoadBranchLog }: GitBoardProps) {
+export function GitBoard({ branchLogError, branchLogs, branchLogStatus = "idle", data, text, onLoadBranchLog }: GitBoardProps) {
   const git = data.gitVisualization;
   const [selectedBranch, setSelectedBranch] = useState<string | null>(() => git ? initialBranch(git) : null);
 
@@ -34,34 +36,35 @@ export function GitBoard({ branchLogError, branchLogs, branchLogStatus = "idle",
   if (!git) {
     return (
       <section className="flex min-w-0 items-center justify-center bg-background p-8 text-sm text-muted-foreground">
-        Open a Git repository and refresh to load the Git log.
+        {text.gitBoard.openToLoadLog}
       </section>
     );
   }
 
   return (
     <section className="grid min-w-0 grid-rows-[40px_minmax(0,1fr)] bg-background">
-      <GitTabs />
+      <GitTabs text={text} />
       <div className="grid min-h-0 grid-cols-[300px_minmax(0,1fr)]">
-        <BranchSidebar git={git} selectedBranch={selectedBranch} onSelectBranch={setSelectedBranch} />
+        <BranchSidebar git={git} selectedBranch={selectedBranch} text={text} onSelectBranch={setSelectedBranch} />
         <LogWorkspace
           branchLogError={branchLogError}
           branchLogStatus={branchLogStatus}
           branchLogs={branchLogs}
           git={git}
           selectedBranch={selectedBranch}
+          text={text}
         />
       </div>
     </section>
   );
 }
 
-function GitTabs() {
+function GitTabs({ text }: { text: V2Copy }) {
   return (
     <div className="flex items-center border-b border-border bg-panel text-xs">
-      <span className="flex h-full items-center border-r border-border px-4 font-semibold text-foreground">Git</span>
-      <span className="flex h-full items-center border-r border-border border-b-2 border-accent px-4 text-foreground">Log</span>
-      <span className="flex h-full items-center border-r border-border px-4 text-muted-foreground">Console</span>
+      <span className="flex h-full items-center border-r border-border px-4 font-semibold text-foreground">{text.gitBoard.tabGit}</span>
+      <span className="flex h-full items-center border-r border-border border-b-2 border-accent px-4 text-foreground">{text.gitBoard.tabLog}</span>
+      <span className="flex h-full items-center border-r border-border px-4 text-muted-foreground">{text.gitBoard.tabConsole}</span>
     </div>
   );
 }
@@ -69,10 +72,12 @@ function GitTabs() {
 function BranchSidebar({
   git,
   selectedBranch,
+  text,
   onSelectBranch,
 }: {
   git: GitVisualization;
   selectedBranch: string | null;
+  text: V2Copy;
   onSelectBranch: (branch: string) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -85,26 +90,28 @@ function BranchSidebar({
         <input
           className="h-7 min-w-0 flex-1 bg-transparent outline-none"
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search branches"
+          placeholder={text.gitBoard.searchBranches}
           value={query}
         />
       </div>
       <div className="min-h-0 overflow-auto p-2">
         {!branches.length ? (
           <p className="rounded border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
-            No branches loaded. Refresh the repository or open a Git project.
+            {text.gitBoard.noBranchesLoaded}
           </p>
         ) : null}
         <BranchGroup
           branches={branches.filter((branch) => !branch.isRemote)}
           selectedBranch={selectedBranch}
-          title="Local"
+          text={text}
+          title={text.gitBoard.local}
           onSelect={onSelectBranch}
         />
         <BranchGroup
           branches={branches.filter((branch) => branch.isRemote)}
           selectedBranch={selectedBranch}
-          title="Remote"
+          text={text}
+          title={text.gitBoard.remote}
           onSelect={onSelectBranch}
         />
       </div>
@@ -115,11 +122,13 @@ function BranchSidebar({
 function BranchGroup({
   branches,
   selectedBranch,
+  text,
   title,
   onSelect,
 }: {
   branches: GitBranchRef[];
   selectedBranch: string | null;
+  text: V2Copy;
   title: string;
   onSelect: (name: string) => void;
 }) {
@@ -145,10 +154,10 @@ function BranchGroup({
             >
               <GitBranch className="h-3.5 w-3.5" />
               <span className="truncate font-mono">{stripRemotePrefix(branch.name)}</span>
-              {branch.isCurrent ? <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] text-accent">current</span> : null}
+              {branch.isCurrent ? <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] text-accent">{text.gitBoard.current}</span> : null}
             </button>
           ))}
-          {!branches.length ? <p className="px-2 py-1 text-xs text-muted-foreground">No branches.</p> : null}
+          {!branches.length ? <p className="px-2 py-1 text-xs text-muted-foreground">{text.gitBoard.noBranches}</p> : null}
         </div>
       ) : null}
     </div>
@@ -161,12 +170,14 @@ function LogWorkspace({
   branchLogStatus,
   git,
   selectedBranch,
+  text,
 }: {
   branchLogError?: AppError | null;
   branchLogs?: Record<string, GitCommitNode[]>;
   branchLogStatus: AsyncStatus;
   git: GitVisualization;
   selectedBranch: string | null;
+  text: V2Copy;
 }) {
   const [query, setQuery] = useState("");
   const selected = git.branches.find((branch) => branch.name === selectedBranch) ?? git.branches[0] ?? null;
@@ -178,15 +189,15 @@ function LogWorkspace({
 
   return (
     <section className="grid min-h-0 grid-rows-[40px_34px_minmax(0,1fr)]">
-      <LogToolbar query={query} selected={selected} onQueryChange={setQuery} />
-      <LogHeader />
+      <LogToolbar query={query} selected={selected} text={text} onQueryChange={setQuery} />
+      <LogHeader text={text} />
       <div className="min-h-0 overflow-auto">
-        {isLoading ? <p className="p-4 text-xs text-muted-foreground">Loading branch line...</p> : null}
+        {isLoading ? <p className="p-4 text-xs text-muted-foreground">{text.gitBoard.loadingBranchLine}</p> : null}
         {branchLogError ? <p className="m-3 rounded border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">{branchLogError.message}</p> : null}
         {commits.map((commit, index) => (
           <CommitRow commit={commit} commits={commits} index={index} key={commit.hash} selectedBranch={selected?.name ?? null} />
         ))}
-        {!commits.length && !isLoading ? <p className="p-4 text-xs text-muted-foreground">Select a branch line to inspect commits.</p> : null}
+        {!commits.length && !isLoading ? <p className="p-4 text-xs text-muted-foreground">{text.gitBoard.selectBranchLine}</p> : null}
       </div>
     </section>
   );
@@ -195,22 +206,24 @@ function LogWorkspace({
 function LogToolbar({
   query,
   selected,
+  text,
   onQueryChange,
 }: {
   query: string;
   selected: GitBranchRef | null;
+  text: V2Copy;
   onQueryChange: (value: string) => void;
 }) {
   return (
     <div className="flex min-w-0 items-center gap-2 border-b border-border bg-panel px-2 text-xs">
       <div className="flex h-7 w-56 items-center gap-2 rounded border border-border bg-background px-2 text-muted-foreground">
         <Search className="h-3.5 w-3.5" />
-        <input className="min-w-0 flex-1 bg-transparent outline-none" onChange={(event) => onQueryChange(event.target.value)} placeholder="Text or hash" value={query} />
+        <input className="min-w-0 flex-1 bg-transparent outline-none" onChange={(event) => onQueryChange(event.target.value)} placeholder={text.gitBoard.textOrHash} value={query} />
       </div>
-      <FilterButton label="Branch" value={selected?.name ?? "none"} />
-      <FilterButton label="User" />
-      <FilterButton label="Date" />
-      <FilterButton label="Paths" />
+      <FilterButton label={text.gitBoard.filterBranch} value={selected?.name ?? text.gitBoard.none} />
+      <FilterButton label={text.gitBoard.filterUser} />
+      <FilterButton label={text.gitBoard.filterDate} />
+      <FilterButton label={text.gitBoard.filterPaths} />
     </div>
   );
 }
@@ -225,13 +238,13 @@ function FilterButton({ label, value }: { label: string; value?: string }) {
   );
 }
 
-function LogHeader() {
+function LogHeader({ text }: { text: V2Copy }) {
   return (
     <div className="grid grid-cols-[92px_minmax(0,1fr)_220px_150px] border-b border-border bg-background px-3 text-[11px] text-muted-foreground">
-      <span className="flex items-center">Graph</span>
-      <span className="flex items-center">Commit</span>
-      <span className="flex items-center">Author</span>
-      <span className="flex items-center justify-end">Time</span>
+      <span className="flex items-center">{text.gitBoard.headerGraph}</span>
+      <span className="flex items-center">{text.gitBoard.headerCommit}</span>
+      <span className="flex items-center">{text.gitBoard.headerAuthor}</span>
+      <span className="flex items-center justify-end">{text.gitBoard.headerTime}</span>
     </div>
   );
 }

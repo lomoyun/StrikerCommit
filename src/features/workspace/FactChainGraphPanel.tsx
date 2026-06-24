@@ -2,6 +2,7 @@ import { FileText, GitBranch, GitCommit, GitPullRequest, ShieldAlert, Users, Wor
 import type { ReactNode } from "react";
 import { StatusBadge, type StatusTone } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
+import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { PartialReviewContext } from "./reviewContextModel";
 import type { FactChainGraph } from "./factChainModel";
 import type { FactChainGraphViewColumn, FactChainGraphViewNode } from "./factChainGraphPresenter";
@@ -13,6 +14,7 @@ interface FactChainGraphPanelProps {
   selectedCommitProposalId?: string | null;
   selectedFilePath?: string | null;
   selectedTurnId: string;
+  text: V2Copy;
   onNavigate: (context: PartialReviewContext) => void;
 }
 
@@ -22,6 +24,7 @@ export function FactChainGraphPanel({
   selectedCommitProposalId,
   selectedFilePath,
   selectedTurnId,
+  text,
   onNavigate,
 }: FactChainGraphPanelProps) {
   const view = buildFactChainGraphView(graph, {
@@ -34,14 +37,14 @@ export function FactChainGraphPanel({
     <div className="workspace-scrollbar h-full min-h-0 overflow-auto rounded-xl border border-border bg-panel p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <ShieldAlert className="h-4 w-4 text-accent" />
-        <h2 className="text-base font-semibold">Fact Chain</h2>
+        <h2 className="text-base font-semibold">{text.factChain.title}</h2>
         <span className="text-xs text-muted-foreground">{projectName}</span>
-        <span className="ml-auto text-xs text-muted-foreground">Git to Session to Turn to File to Commit / Proposal</span>
+        <span className="ml-auto text-xs text-muted-foreground">{text.factChain.subtitle}</span>
       </div>
-      <EvidenceLegend />
+      <EvidenceLegend text={text} />
       <div className="mt-3 grid min-w-[1080px] grid-cols-[1fr_44px_1fr_44px_1fr_44px_1fr_44px_1fr] items-stretch gap-2">
         {view.columns.map((column) => (
-          <ColumnBlock column={column} key={column.id} onNavigate={onNavigate} />
+          <ColumnBlock column={column} key={column.id} text={text} onNavigate={onNavigate} />
         )).flatMap((column, index, columns) => (
           index < columns.length - 1
             ? [column, <EdgeBundleBlock active={view.edgeBundles[index]?.active} dimmed={view.edgeBundles[index]?.dimmed} key={`edge-${index}`} label={view.edgeBundles[index]?.label} />]
@@ -52,7 +55,7 @@ export function FactChainGraphPanel({
   );
 }
 
-function ColumnBlock({ column, onNavigate }: { column: FactChainGraphViewColumn; onNavigate: (context: PartialReviewContext) => void }) {
+function ColumnBlock({ column, text, onNavigate }: { column: FactChainGraphViewColumn; text: V2Copy; onNavigate: (context: PartialReviewContext) => void }) {
   const groups = column.id === "file" ? fileLaneGroups(column.nodes) : [{ id: "all", label: column.label, nodes: column.nodes }];
   return (
     <section className="min-w-0 rounded-lg border border-border bg-subtle/60 p-2">
@@ -73,7 +76,7 @@ function ColumnBlock({ column, onNavigate }: { column: FactChainGraphViewColumn;
               {group.nodes.map((node) => <GraphNodeButton key={node.id} node={node} onNavigate={onNavigate} />)}
             </div>
           </details>
-        )) : <div className="rounded-md border border-dashed border-border p-3 text-xs text-muted-foreground">No facts</div>}
+        )) : <div className="rounded-md border border-dashed border-border p-3 text-xs text-muted-foreground">{text.factChain.noFacts}</div>}
       </div>
     </section>
   );
@@ -113,13 +116,13 @@ function EdgeBundleBlock({ active, dimmed, label }: { active?: boolean; dimmed?:
   );
 }
 
-function EvidenceLegend() {
+function EvidenceLegend({ text }: { text: V2Copy }) {
   const items: Array<{ label: string; className: string }> = [
-    { label: "Captured", className: "border-accent" },
-    { label: "Scanned", className: "border-muted-foreground border-t" },
-    { label: "Assigned", className: "border-warning border-dashed" },
-    { label: "Inferred", className: "border-muted-foreground border-dotted" },
-    { label: "Known", className: "border-success border-t-2" },
+    { label: text.models.evidence.captured.label, className: "border-accent" },
+    { label: text.models.evidence.scanned.label, className: "border-muted-foreground border-t" },
+    { label: text.models.evidence.assigned.label, className: "border-warning border-dashed" },
+    { label: text.models.evidence.inferred.label, className: "border-muted-foreground border-dotted" },
+    { label: text.models.evidence.known.label, className: "border-success border-t-2" },
   ];
   return (
     <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">

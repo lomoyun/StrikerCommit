@@ -2,18 +2,20 @@ import { ArrowDown, ArrowUp, Copy, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
+import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { ContextItemFeedback, ContextPack } from "./contextPackModel";
 import { contextPackSummary, seedPromptFromContextPack, serializeContextPackAsAgentsSnippet, serializeContextPackAsContext } from "./contextPackModel";
 
 interface ContextPackDockProps {
   pack: ContextPack;
+  text: V2Copy;
   onAddNote: (note: string) => void;
   onMoveItem: (itemId: string, direction: -1 | 1) => void;
   onRecordFeedback: (itemId: string, feedback: ContextItemFeedback) => void;
   onRemoveItem: (itemId: string) => void;
 }
 
-export function ContextPackDock({ pack, onAddNote, onMoveItem, onRecordFeedback, onRemoveItem }: ContextPackDockProps) {
+export function ContextPackDock({ pack, text, onAddNote, onMoveItem, onRecordFeedback, onRemoveItem }: ContextPackDockProps) {
   const [note, setNote] = useState("");
   const summary = contextPackSummary(pack);
 
@@ -28,14 +30,14 @@ export function ContextPackDock({ pack, onAddNote, onMoveItem, onRecordFeedback,
     <section className="border-b border-border bg-panel px-4 py-2">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <Sparkles className="h-4 w-4 text-accent" />
-        <h2 className="text-sm font-semibold">Context Pack</h2>
+        <h2 className="text-sm font-semibold">{text.contextPack.title}</h2>
         <span className="text-xs text-muted-foreground">
-          {summary.itemCount} items · {summary.sessionCount} sessions · {summary.revertedCount} reverted · {summary.staleCount} stale
+          {summary.itemCount} {text.contextPack.summaryItems} · {summary.sessionCount} {text.contextPack.summarySessions} · {summary.revertedCount} {text.contextPack.summaryReverted} · {summary.staleCount} {text.contextPack.summaryStale}
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-1">
-          <CopyButton label="Copy context" value={serializeContextPackAsContext(pack)} />
-          <CopyButton label="AGENTS.md" value={serializeContextPackAsAgentsSnippet(pack)} />
-          <CopyButton label="Seed" value={seedPromptFromContextPack(pack)} />
+          <CopyButton label={text.contextPack.copyContext} value={serializeContextPackAsContext(pack)} />
+          <CopyButton label={text.contextPack.agentsMd} value={serializeContextPackAsAgentsSnippet(pack)} />
+          <CopyButton label={text.contextPack.seed} value={seedPromptFromContextPack(pack)} />
         </div>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_220px] gap-3">
@@ -47,7 +49,7 @@ export function ContextPackDock({ pack, onAddNote, onMoveItem, onRecordFeedback,
                   <p className="truncate text-xs font-semibold">{item.title}</p>
                   <p className="truncate text-[11px] text-muted-foreground">{item.source.label}</p>
                 </div>
-                <button className="text-muted-foreground hover:text-danger" onClick={() => onRemoveItem(item.id)} title="Remove" type="button">
+                <button className="text-muted-foreground hover:text-danger" onClick={() => onRemoveItem(item.id)} title={text.contextPack.remove} type="button">
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -59,10 +61,10 @@ export function ContextPackDock({ pack, onAddNote, onMoveItem, onRecordFeedback,
                   {item.feedback ? <StatusBadge className="h-5 px-1.5" dot={false} tone={feedbackTone(item.feedback)}>{item.feedback}</StatusBadge> : null}
                 </div>
                 <div className="flex items-center gap-1">
-                  <button className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" disabled={index === 0} onClick={() => onMoveItem(item.id, -1)} title="Move left" type="button">
+                  <button className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" disabled={index === 0} onClick={() => onMoveItem(item.id, -1)} title={text.contextPack.moveLeft} type="button">
                     <ArrowUp className="h-3.5 w-3.5" />
                   </button>
-                  <button className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" disabled={index === pack.items.length - 1} onClick={() => onMoveItem(item.id, 1)} title="Move right" type="button">
+                  <button className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" disabled={index === pack.items.length - 1} onClick={() => onMoveItem(item.id, 1)} title={text.contextPack.moveRight} type="button">
                     <ArrowDown className="h-3.5 w-3.5" />
                   </button>
                 </div>
@@ -85,7 +87,7 @@ export function ContextPackDock({ pack, onAddNote, onMoveItem, onRecordFeedback,
             </article>
           )) : (
             <div className="flex h-[96px] min-w-[280px] items-center rounded-md border border-dashed border-border px-3 text-xs text-muted-foreground">
-              Save a Turn, prompt trace, file diff, or human note into this pack.
+              {text.contextPack.emptyHint}
             </div>
           )}
         </div>
@@ -96,12 +98,12 @@ export function ContextPackDock({ pack, onAddNote, onMoveItem, onRecordFeedback,
             onKeyDown={(event) => {
               if (event.key === "Enter") submitNote();
             }}
-            placeholder="Add human note"
+            placeholder={text.contextPack.addNotePlaceholder}
             value={note}
           />
           <button className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2 text-xs hover:bg-muted" onClick={submitNote} type="button">
             <Plus className="h-3.5 w-3.5" />
-            Add
+            {text.contextPack.add}
           </button>
         </div>
       </div>
