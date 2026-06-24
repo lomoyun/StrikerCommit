@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/shared/contracts.md", "reason": "Verify documented Codex contracts match the source of truth"}
+{"file": ".trellis/spec/guides/index.md", "reason": "Verify new guide docs are registered consistently with existing index style"}
+{"file": ".trellis/workflow.md", "reason": "Verify workflow-adaptation.md claims match actual workflow-state blocks and platform markers"}
+{"file": ".pi/extensions/trellis/index.ts", "reason": "Verify platform-integration.md and workflow-adaptation.md claims match actual extension behavior"}
+{"file": ".pi/skills/trellis-meta/references/platform-files/platform-map.md", "reason": "Verify new docs stay consistent with the existing platform matrix"}

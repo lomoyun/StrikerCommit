@@ -1,0 +1,8 @@
+{"file": ".trellis/spec/shared/contracts.md", "reason": "Codex/TurnEvent/ReviewSession data contracts this task documents and cross-references"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Codex↔Pi is a cross-platform/cross-layer boundary; checklist applies to platform-template consistency"}
+{"file": ".trellis/spec/guides/index.md", "reason": "Guides layer index — new project-capabilities.md and codex-features.md land here"}
+{"file": ".trellis/workflow.md", "reason": "Source of workflow-state blocks and platform markers (codex-inline vs Pi sub-agent) being documented"}
+{"file": ".trellis/config.yaml", "reason": "codex.dispatch_mode config being documented in workflow-adaptation.md"}
+{"file": ".pi/extensions/trellis/index.ts", "reason": "Pi extension being audited (D1) and contrasted with Codex hooks (B2)"}
+{"file": ".pi/skills/trellis-meta/references/platform-files/platform-map.md", "reason": "Existing platform matrix the new codex-to-pi docs extend"}
+{"file": ".pi/skills/trellis-meta/references/local-architecture/context-injection.md", "reason": "Context injection model both Codex and Pi share; basis for integration comparison"}
