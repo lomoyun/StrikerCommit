@@ -22,6 +22,7 @@ Frontend owns presentation, interaction state, and user confirmation flows. It m
 | [State Management](./state-management.md) | Workspace state categories and ownership |
 | [Type Safety](./type-safety.md) | TypeScript and IPC model rules |
 | [Quality Guidelines](./quality-guidelines.md) | Frontend verification, UX, and forbidden patterns |
+| [Glossary](./glossary.md) | UI terminology tiers (zh/en) and dictionary consistency rules |
 
 ## Workbench Screen Contract
 

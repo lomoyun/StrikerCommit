@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
 const compiledModel = join(".tmp", "review-session-test", "src", "features", "workspace", "v2Model.js");
@@ -36,3 +36,18 @@ await writeFile(
 const compiledFactChainGraphPresenter = join(".tmp", "review-session-test", "src", "features", "workspace", "factChainGraphPresenter.js");
 const factChainGraphPresenterSource = await readFile(compiledFactChainGraphPresenter, "utf8");
 await writeFile(compiledFactChainGraphPresenter, factChainGraphPresenterSource.replaceAll('from "./factChainModel";', 'from "./factChainModel.js";'));
+
+// The workspace models import the i18n dictionaries from a parent directory
+// ("../../lib/i18n/v2CopyEn"). tsc does not emit ".js" extensions, so Node ESM
+// resolution fails. Rewrite those imports across every compiled model.
+const compiledWorkspaceDir = join(".tmp", "review-session-test", "src", "features", "workspace");
+for (const file of await readdir(compiledWorkspaceDir)) {
+  if (!file.endsWith(".js")) continue;
+  const compiledPath = join(compiledWorkspaceDir, file);
+  const compiledSource = await readFile(compiledPath, "utf8");
+  if (!compiledSource.includes('from "../../lib/i18n/v2CopyEn"')) continue;
+  await writeFile(
+    compiledPath,
+    compiledSource.replaceAll('from "../../lib/i18n/v2CopyEn"', 'from "../../lib/i18n/v2CopyEn.js"'),
+  );
+}
