@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "验证 evidence 文案走共享 helper、不直显 raw 内部值；Props/Composition 与组件 i18n 接入是否合规"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Forbidden patterns 清单（hard-coded display logic）+ review checklist 验证空/错/加载态文案已本地化"}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "验证 V2Copy 类型扩展、字典结构、as const 类型推导未破坏类型安全"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "验证三视图文案与 Workbench Screen Contract 一致"}

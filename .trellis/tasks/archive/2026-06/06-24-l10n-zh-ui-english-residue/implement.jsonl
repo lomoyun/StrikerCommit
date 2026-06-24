@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Attribution Evidence Language convention (evidence level labels/descriptions, do-not-render-raw-internal-values rule) + Props/Composition + component conventions; directly governs evidenceModel抽离 and GitBindingPanel枚举显隐"}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "扩展 V2Copy 类型字典结构时需遵循的 TypeScript/类型规则（as const、Record 类型、IPC 边界）"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Forbidden patterns（hard-coded display logic）、review checklist、loading/empty/error 状态要求；本任务消除硬编码英文文案需对齐"}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "language 属 UI preference 状态；文案字典是展示层，需与状态归属约定一致"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "Workbench 三视图边界（Overview/Session/Changes）+ Required Reading By Task 路由"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "model 文案表抽离到共享 v2CopyZh/v2CopyEn 字典涉及 DRY/复用判定"}
