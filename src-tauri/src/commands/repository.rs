@@ -18,6 +18,11 @@ pub fn get_git_branch_log(path: String, branch_name: String) -> Result<GitBranch
 }
 
 #[tauri::command]
+pub fn switch_git_branch(path: String, branch_name: String) -> Result<GitVisualization, AppError> {
+    repository::branch::switch_git_branch(path, branch_name)
+}
+
+#[tauri::command]
 pub fn get_file_diff(path: String, file_path: String) -> Result<FileDiff, AppError> {
     repository::diff::get_file_diff(path, file_path)
 }

@@ -42,6 +42,7 @@ pub fn run() {
             commands::repository::get_git_branch_log,
             commands::repository::get_git_visualization,
             commands::repository::get_repository_status,
+            commands::repository::switch_git_branch,
             commands::tasks::list_task_snapshots,
             commands::tasks::list_tasks
         ])
