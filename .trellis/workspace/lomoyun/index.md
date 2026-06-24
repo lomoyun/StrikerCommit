@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 9
+- **Total Sessions**: 10
 - **Last Active**: 2026-06-24
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~311 | Active |
+| `journal-1.md` | ~347 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 10 | 2026-06-24 | L10n zh UI English Residue | `31aa223`, `2448436`, `dfda864`, `8e1c350` | `lomoyun` |
 | 9 | 2026-06-24 | Codex to Pi Knowledge Sync | `fa6e2e4` | `lomoyun` |
 | 8 | 2026-06-22 | Session Progressive Loading V2 | `83989f6`, `9fbef08`, `3fcc603` | `lomoyun` |
 | 7 | 2026-06-11 | Persisted Activity Review Restore | `a0d45f8` | `feat-mdm-supplement-query` |

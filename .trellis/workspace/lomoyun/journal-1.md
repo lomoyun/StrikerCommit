@@ -309,3 +309,39 @@ Implemented the manual Activity user flow with Start Activity, Capture Snapshot,
 ### Next Steps
 
 - None - task complete
+
+
+## Session 10: L10n zh UI English Residue
+
+**Date**: 2026-06-24
+**Task**: L10n zh UI English Residue
+**Branch**: `lomoyun`
+
+### Summary
+
+消除 V2 工作区中文界面英文残留：建术语表 glossary.md（A/B/C 三档），补全 v2CopyZh 字典漏翻并新增 models.* 命名空间，把 11 个 model 文件的英文 UI 文案抽离到字典（逻辑/文案分离），5 个未接 i18n 组件接入 v2CopyZh，11 个已接 i18n 组件的硬编码英文替换走字典，并加 activityStatusLabel/riskLabelText/turnEventGroupTitle helper 处理 model 英文数据透传。零硬编码英文残留（A/C 档专名 + evidence label + 状态枚举保留）。typecheck/lint/test 全绿。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `31aa223` | (see git log) |
+| `2448436` | (see git log) |
+| `dfda864` | (see git log) |
+| `8e1c350` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
