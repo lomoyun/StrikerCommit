@@ -276,3 +276,36 @@ Implemented the manual Activity user flow with Start Activity, Capture Snapshot,
 ### Next Steps
 
 - None - task complete
+
+
+## Session 9: Codex to Pi Knowledge Sync
+
+**Date**: 2026-06-24
+**Task**: Codex to Pi Knowledge Sync
+**Branch**: `lomoyun`
+
+### Summary
+
+把 Codex 时期积累的项目知识桥接到 Pi：产出项目能力地图(project-capabilities)、Codex 特性架构(codex-features)、codex-to-pi 适配文档集(workflow-adaptation/platform-integration/runtime-migration/task-conventions/README 索引)。审查 Pi 扩展(index.ts)与 agent 定义(trellis-implement/check/research.md)，结论无需改动。完成 C2 交叉引用(contracts.md/codex-features.md)与 B3 workflow-state 校验，npm run lint 通过。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `fa6e2e4` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

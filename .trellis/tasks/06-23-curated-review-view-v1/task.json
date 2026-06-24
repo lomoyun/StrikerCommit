@@ -1,0 +1,33 @@
+{
+  "id": "curated-review-view-v1",
+  "name": "curated-review-view-v1",
+  "title": "Curated Review View v1",
+  "description": "",
+  "status": "completed",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "lomoyun",
+  "assignee": "lomoyun",
+  "createdAt": "2026-06-23",
+  "completedAt": "2026-06-23",
+  "branch": null,
+  "base_branch": "lomoyun",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "06-23-curated-view-data-model",
+    "06-23-curated-turn-inclusion-editor",
+    "06-23-curated-source-badges",
+    "06-23-curated-raw-session-toggle",
+    "06-23-curated-downstream-disclosure",
+    "06-23-curated-view-persistence-draft"
+  ],
+  "parent": "06-23-fact-chain-workbench-extensions",
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}

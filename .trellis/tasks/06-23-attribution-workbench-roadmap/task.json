@@ -1,0 +1,33 @@
+{
+  "id": "attribution-workbench-roadmap",
+  "name": "attribution-workbench-roadmap",
+  "title": "Attribution Workbench Roadmap",
+  "description": "",
+  "status": "completed",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "lomoyun",
+  "assignee": "lomoyun",
+  "createdAt": "2026-06-23",
+  "completedAt": "2026-06-23",
+  "branch": null,
+  "base_branch": "lomoyun",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "06-23-attribution-review-context",
+    "06-23-attribution-clickable-links",
+    "06-23-attribution-commit-proposals",
+    "06-23-attribution-evidence-language",
+    "06-23-attribution-overview-navigator",
+    "06-23-attribution-persistence-boundaries"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}

@@ -1,0 +1,8 @@
+{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": "docs/attribution-workbench-roadmap.md", "reason": "Product direction, task split, and pre-execution validation gate"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "Frontend workbench contract and required reading"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Workbench component and interaction conventions"}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "Frontend state ownership and persistence rules"}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "TypeScript and contract safety rules"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Frontend validation expectations"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "Code reuse and duplication checks"}

@@ -1,0 +1,33 @@
+{
+  "id": "latest-turn-undo-plan-v1",
+  "name": "latest-turn-undo-plan-v1",
+  "title": "Latest Turn Undo Plan v1",
+  "description": "",
+  "status": "completed",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "lomoyun",
+  "assignee": "lomoyun",
+  "createdAt": "2026-06-23",
+  "completedAt": "2026-06-23",
+  "branch": null,
+  "base_branch": "lomoyun",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "06-23-latest-turn-eligibility-gate",
+    "06-23-undo-impact-audit",
+    "06-23-undo-git-command-generator",
+    "06-23-undo-confirmation-ui",
+    "06-23-undo-soft-state-restore",
+    "06-23-undo-safety-tests"
+  ],
+  "parent": "06-23-fact-chain-workbench-extensions",
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}
