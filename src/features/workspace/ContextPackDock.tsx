@@ -31,7 +31,7 @@ export function ContextPackDock({ pack, text, onAddNote, onMoveItem, onRecordFee
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <Sparkles className="h-4 w-4 text-accent" />
         <h2 className="text-sm font-semibold">{text.contextPack.title}</h2>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs font-mono text-muted-foreground">
           {summary.itemCount} {text.contextPack.summaryItems} · {summary.sessionCount} {text.contextPack.summarySessions} · {summary.revertedCount} {text.contextPack.summaryReverted} · {summary.staleCount} {text.contextPack.summaryStale}
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-1">

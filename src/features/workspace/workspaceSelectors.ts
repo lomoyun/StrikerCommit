@@ -3,6 +3,7 @@ import type { RiskLevel, ReviewFile, ReviewSessionStatus } from "../../types/rev
 import type { StatusTone } from "../../components/ui/StatusBadge";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { ActivityCard, V2Data } from "./v2Model";
+import type { TurnFileGroupId } from "./turnFileGroupingModel";
 
 export interface FileStats {
   additions: number;
@@ -95,7 +96,7 @@ export function sessionTone(status: ReviewSessionStatus | string): StatusTone {
 export function turnTone(status: SessionTurn["status"] | string): StatusTone {
   if (status === "failed") return "danger";
   if (status === "tested" || status === "completed") return "success";
-  if (status === "edited") return "primary";
+  if (status === "edited") return "amber";
   if (status === "planned") return "warning";
   return "neutral";
 }
@@ -166,4 +167,20 @@ export function riskLabelText(level: RiskLevel | string | undefined, text: V2Cop
   if (level === "high") return labels.riskHigh;
   if (level === "medium") return labels.riskMedium;
   return labels.riskLow;
+}
+
+// Map a turn file group to a semantic tone for visual-color cues on the group
+// header (dot / border). Mirrors the user-feedback 5.2 semantic mapping:
+//   task/agent-produced (core) -> accent (primary, 青绿, Agent semantic)
+//   tests                      -> success (green, verified semantic)
+//   human-relation (config/docs)-> amber (人工关联)
+//   debug/suggest-delete       -> danger (珊瑚红, risk/exclude semantic)
+//   temp/generated/data/other  -> muted/neutral (无语义, quiet)
+export function groupTone(id: TurnFileGroupId): StatusTone {
+  if (id === "core") return "primary";
+  if (id === "tests") return "success";
+  if (id === "config" || id === "docs") return "amber";
+  if (id === "debug") return "danger";
+  if (id === "temp" || id === "generated" || id === "data") return "muted";
+  return "neutral";
 }

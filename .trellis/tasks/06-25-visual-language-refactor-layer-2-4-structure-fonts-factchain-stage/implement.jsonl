@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Layer 2 去框/明度分层/选中态/StatusBadge 语义规则、卡片 radius≤8px、不靠颜色单独表达状态——视觉改动的直接约束源"}
+{"file": ".trellis/spec/frontend/glossary.md", "reason": "A/B/C 术语档 + evidence label 固定 taxonomy;Layer 4 Fact Chain glow 与 evidence 色绑定,改视觉不能破坏术语一致性"}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "选中态 reviewContext(filePath/turnId/sessionId)持久化与 sanitize;Layer 2 选中视觉改 --selected 但数据流不变,需确认不破坏持久化"}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "IPC 边界;本任务纯前端不动 contract,但 FactChain/evidence/reviewFile 字段(turnCount/sourceTurnIds/evidenceLevel)是 glow 触发数据来源,需对照"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "前端验证标准与 forbidden patterns"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "选中态样式(--selected+侧线)跨多视图复用,需抽共享类而非逐处复制;改 token/常量前先搜"}

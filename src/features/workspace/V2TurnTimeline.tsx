@@ -76,7 +76,7 @@ export function TurnTimeline({
           ["risk", text.workspace.timeline.riskOnly],
         ] as Array<[TurnFilter, string]>).map(([value, label]) => (
           <button
-            className={cn("h-7 rounded-md px-2 text-xs", filter === value ? "bg-accent/10 text-accent" : "text-muted-foreground hover:bg-muted hover:text-foreground")}
+            className={cn("h-7 rounded-md px-2 text-xs", filter === value ? "bg-selected text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}
             key={value}
             onClick={() => setFilter(value)}
             type="button"
@@ -89,7 +89,7 @@ export function TurnTimeline({
         <button
           className={cn(
             "mb-3 flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs",
-            selectedTurnId === "all" ? "border-accent bg-accent/5" : "border-border bg-background hover:bg-muted",
+            selectedTurnId === "all" ? "border-border bg-selected" : "border-border bg-background hover:bg-muted",
           )}
           onClick={() => onSelectTurn("all")}
           type="button"
@@ -159,7 +159,7 @@ function TurnTimelineItem({
     <button
       className={cn(
         "relative ml-4 w-[calc(100%-1rem)] rounded-lg border bg-background p-3 text-left transition-colors",
-        active ? "border-accent bg-accent/5 shadow-[0_0_0_1px_hsl(var(--accent)/0.12)]" : "border-border hover:bg-muted",
+        active ? "border-border bg-selected border-l-2 border-l-accent" : "border-border hover:bg-muted",
         undoPlanned && "opacity-60",
       )}
       onClick={onSelect}
@@ -190,7 +190,7 @@ function TurnTimelineItem({
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1"><FileCode2 className="h-3.5 w-3.5" /> {turn.changedFiles.length} {text.workspace.timeline.files}</span>
         <span className="inline-flex items-center justify-end gap-1"><Clock3 className="h-3.5 w-3.5" /> {formatEpochTime(turn.startedAt)}</span>
-        <span><span className="text-success">+{stats.additions}</span> <span className="text-danger">-{stats.deletions}</span></span>
+        <span className="font-mono"><span className="text-success">+{stats.additions}</span> <span className="text-danger">-{stats.deletions}</span></span>
         <span className="text-right">{turn.commands.length} {text.workspace.timeline.commands}</span>
       </div>
     </button>
@@ -237,7 +237,7 @@ function HiddenTurns({ text, turns, onToggle }: { text: V2Copy; turns: SessionTu
 function turnIcon(status: SessionTurn["status"], hasRisk: boolean) {
   if (hasRisk) return <AlertTriangle className="h-2.5 w-2.5 text-warning" />;
   if (status === "completed" || status === "tested") return <CheckCircle2 className="h-2.5 w-2.5 text-success" />;
-  if (status === "edited") return <Circle className="h-2.5 w-2.5 fill-accent text-accent" />;
+  if (status === "edited") return <Circle className="h-2.5 w-2.5 fill-amber text-amber" />;
   if (status === "failed") return <Circle className="h-2.5 w-2.5 fill-danger text-danger" />;
   return <Circle className="h-2.5 w-2.5 text-tertiary-foreground" />;
 }
@@ -257,6 +257,6 @@ export function reasonForTurnFile(turn: SessionTurn, path: string): string | und
 export function turnStatusClass(status: string) {
   if (status === "failed") return "text-danger";
   if (status === "tested" || status === "completed") return "text-success";
-  if (status === "edited") return "text-accent";
+  if (status === "edited") return "text-amber";
   return "text-muted-foreground";
 }

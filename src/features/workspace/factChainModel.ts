@@ -90,7 +90,7 @@ export interface EvidenceEdgeStyle {
   description: string;
   label: string;
   lineStyle: "solid" | "thin" | "dashed" | "dotted" | "strong";
-  tone: "neutral" | "success" | "warning" | "danger" | "accent";
+  tone: "neutral" | "success" | "warning" | "danger" | "accent" | "amber";
 }
 
 export type FactChainPersistenceOwner = "frontendPreference" | "backendWorkspace" | "backendEvidence" | "derivedDraft";
@@ -209,7 +209,7 @@ const edgeStyles: Record<EvidenceLevel, EvidenceEdgeStyle> = {
     description: evidenceCopy.assigned.description,
     label: evidenceLabel("assigned"),
     lineStyle: "dashed",
-    tone: "warning",
+    tone: "amber",
   },
   captured: {
     description: evidenceCopy.captured.description,

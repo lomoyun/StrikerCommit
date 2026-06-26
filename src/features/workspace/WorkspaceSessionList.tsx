@@ -1,6 +1,7 @@
 import { Camera, GitBranch, Search, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { LoadingSkeleton } from "../../components/ui/LoadingSkeleton";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { Button } from "../../components/ui/Button";
 import { cn } from "../../lib/formatting/cn";
@@ -79,8 +80,8 @@ export function WorkspaceSessionList({
       </div>
       <div className="workspace-scrollbar min-h-0 overflow-auto p-2">
         {activityStatus === "loading" ? (
-          <div className="mb-2 rounded-md border border-accent/30 bg-accent/10 px-3 py-2 text-xs text-accent">
-            {text.workspace.state.loading} {text.review.sessionLabel}...
+          <div className="space-y-2">
+            <LoadingSkeleton rows={4} />
           </div>
         ) : null}
         {activityError ? <div className="mb-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">{activityError}</div> : null}
@@ -115,11 +116,14 @@ function SessionListItem({
   text: V2Copy;
   onSelect: () => void;
 }) {
+  const isEmpty = activity.turnCount === 0 && activity.fileCount === 0;
+  const hasDeltas = activity.additions > 0 || activity.deletions > 0;
   return (
     <button
       className={cn(
         "w-full rounded-lg border bg-background p-3 text-left transition-colors",
-        active ? "border-accent bg-accent/5 shadow-[inset_3px_0_0_hsl(var(--accent))]" : "border-border hover:bg-muted/70",
+        active ? "border-border bg-selected border-l-2 border-l-accent" : "border-border hover:bg-muted/70",
+        isEmpty ? "opacity-60" : "",
       )}
       onClick={onSelect}
       type="button"
@@ -129,6 +133,9 @@ function SessionListItem({
           <div className="flex min-w-0 items-center gap-2">
             <span className="shrink-0 text-xs text-muted-foreground">{activity.time}</span>
             <span className="truncate text-sm font-semibold">{activity.title}</span>
+            {isEmpty ? (
+              <span className="shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground">{text.workspace.sessions.emptyBadge}</span>
+            ) : null}
           </div>
           <div className="mt-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <GitBranch className="h-3.5 w-3.5 shrink-0" />
@@ -138,12 +145,18 @@ function SessionListItem({
         <StatusBadge tone={activityTone(activity.status)}>{activityStatusLabel(activity.status, text)}</StatusBadge>
       </div>
       <div className="mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="truncate">
-          {activity.fileCount} {text.workspace.sessions.files} · {activity.turnCount} {text.workspace.sessions.turns} · {shortCommit(activity.headCommit)}
-        </span>
-        <span className="shrink-0">
-          <span className="text-success">+{activity.additions}</span> <span className="text-danger">-{activity.deletions}</span>
-        </span>
+        {isEmpty ? (
+          <span className="truncate">{text.workspace.sessions.emptyActivity}</span>
+        ) : (
+          <span className="truncate font-mono">
+            {activity.fileCount} {text.workspace.sessions.files} · {activity.turnCount} {text.workspace.sessions.turns} · {shortCommit(activity.headCommit)}
+          </span>
+        )}
+        {hasDeltas ? (
+          <span className="shrink-0 font-mono">
+            <span className="text-success">+{activity.additions}</span> <span className="text-danger">-{activity.deletions}</span>
+          </span>
+        ) : null}
       </div>
       <p className="mt-2 line-clamp-1 text-xs text-muted-foreground">{activity.source}</p>
     </button>

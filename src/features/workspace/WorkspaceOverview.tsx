@@ -23,7 +23,7 @@ import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { FileChange, FileChangeStatus } from "../../types/contracts";
 import type { ReviewFile } from "../../types/reviewSession";
 import { lineBg, lineColor } from "./diffPresentation";
-import { FactChainGraphPanel } from "./FactChainGraphPanel";
+import { FactChainGraphPanel, type FactChainGlowRequest } from "./FactChainGraphPanel";
 import { buildFactChainGraph } from "./factChainModel";
 import { GitGraphMini } from "./GitContextPanels";
 import { buildCommitPlanDraft } from "./commitProposalModel";
@@ -57,6 +57,7 @@ interface WorkspaceOverviewProps {
   selectedFilePath?: string | null;
   selectedTurnId: string;
   text: V2Copy;
+  factChainGlow?: FactChainGlowRequest | null;
   onNavigate: (context: PartialReviewContext) => void;
   onSelectActivity: (activityId: string) => void;
   onSelectFile: (change: FileChange) => void;
@@ -67,6 +68,7 @@ export function WorkspaceOverview(props: WorkspaceOverviewProps) {
   const [factChainHeight, setFactChainHeight] = useState(() => readFactChainHeight());
   const resizeRef = useRef<{ startHeight: number; startY: number } | null>(null);
   const scopedTurn = selectedTurn(props.data, props.selectedTurnId);
+  const hasFactChainData = props.data.reviewSession.turns.length > 0;
   const commitDraft = useMemo(() => buildCommitPlanDraft({
     fallbackMessage: props.data.reviewSession.commitPlan.message,
     files: props.data.reviewSession.reviewFiles,
@@ -90,47 +92,68 @@ export function WorkspaceOverview(props: WorkspaceOverviewProps) {
   }, [factChainHeight]);
 
   return (
-    <section className="grid h-full min-h-0 bg-background p-4" style={{ gridTemplateRows: `minmax(0,1fr) 8px ${factChainHeight}px` }}>
-      <div className="grid min-h-0 grid-cols-[300px_minmax(0,1fr)_360px] gap-4">
-        <GitOverviewPanel data={props.data} text={props.text} />
-        <SessionFlowPanel
-          data={props.data}
-          selectedTurnId={props.selectedTurnId}
-          text={props.text}
-          onSelectActivity={props.onSelectActivity}
-          onSelectTurn={props.onSelectTurn}
-        />
-        <FileImpactPanel
-          data={props.data}
-          files={files}
-          selectedFilePath={props.selectedFilePath}
-          selectedTurnLabel={scopedTurn ? `Turn ${scopedTurn.index}` : props.text.review.scope.session}
-          text={props.text}
-          onNavigate={props.onNavigate}
-          onSelectFile={props.onSelectFile}
-        />
-      </div>
-      <button
-        aria-label={props.text.workspace.overview.resizeFactChain}
-        className="group my-1 grid cursor-row-resize place-items-center rounded border-y border-transparent bg-background hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        onPointerDown={(event) => startFactChainResize(event, factChainHeight, resizeRef)}
-        onPointerMove={(event) => dragFactChainResize(event, resizeRef, setFactChainHeight)}
-        onPointerUp={(event) => stopFactChainResize(event, resizeRef)}
-        role="separator"
-        title={props.text.workspace.overview.resizeFactChain}
-        type="button"
-      >
-        <span className="h-px w-12 rounded-full bg-border group-hover:bg-accent" />
-      </button>
-      <FactChainGraphPanel
-        graph={factGraph}
-        projectName={projectName(props.data.repositoryPath)}
-        selectedCommitProposalId={props.selectedCommitProposalId}
-        selectedFilePath={props.selectedFilePath}
-        selectedTurnId={props.selectedTurnId}
-        text={props.text}
-        onNavigate={props.onNavigate}
-      />
+    <section className="grid h-full min-h-0 bg-background p-4" style={{ gridTemplateRows: hasFactChainData ? `minmax(220px, 45%) 8px minmax(0,1fr)` : `minmax(0,1fr)` }}>
+      {hasFactChainData ? (
+        <>
+          <FactChainGraphPanel
+            graph={factGraph}
+            projectName={projectName(props.data.repositoryPath)}
+            selectedCommitProposalId={props.selectedCommitProposalId}
+            selectedFilePath={props.selectedFilePath}
+            selectedTurnId={props.selectedTurnId}
+            text={props.text}
+            factChainGlow={props.factChainGlow}
+            onNavigate={props.onNavigate}
+          />
+          <button
+            aria-label={props.text.workspace.overview.resizeFactChain}
+            className="group my-1 grid cursor-row-resize place-items-center rounded border-y border-transparent bg-background hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            onPointerDown={(event) => startFactChainResize(event, factChainHeight, resizeRef)}
+            onPointerMove={(event) => dragFactChainResize(event, resizeRef, setFactChainHeight)}
+            onPointerUp={(event) => stopFactChainResize(event, resizeRef)}
+            role="separator"
+            title={props.text.workspace.overview.resizeFactChain}
+            type="button"
+          >
+            <span className="h-px w-12 rounded-full bg-border group-hover:bg-accent" />
+          </button>
+          <div className="grid min-h-0 grid-cols-[300px_minmax(0,1fr)_360px] gap-4">
+            <GitOverviewPanel data={props.data} text={props.text} />
+            <SessionFlowPanel
+              data={props.data}
+              selectedTurnId={props.selectedTurnId}
+              text={props.text}
+              onSelectActivity={props.onSelectActivity}
+              onSelectTurn={props.onSelectTurn}
+            />
+            <FileImpactPanel
+              data={props.data}
+              files={files}
+              selectedFilePath={props.selectedFilePath}
+              selectedTurnLabel={scopedTurn ? `Turn ${scopedTurn.index}` : props.text.review.scope.session}
+              text={props.text}
+              onNavigate={props.onNavigate}
+              onSelectFile={props.onSelectFile}
+            />
+          </div>
+        </>
+      ) : (
+        <div className="grid min-h-0 grid-cols-[300px_minmax(0,1fr)_360px] gap-4">
+          <GitOverviewPanel data={props.data} text={props.text} />
+          <SessionFlowPanel
+            data={props.data}
+            selectedTurnId={props.selectedTurnId}
+            text={props.text}
+            onSelectActivity={props.onSelectActivity}
+            onSelectTurn={props.onSelectTurn}
+          />
+          <EmptyState
+            className="m-0 h-full"
+            description={props.text.workspace.overview.factChainEmptyDesc}
+            title={props.text.workspace.overview.factChainEmptyTitle}
+          />
+        </div>
+      )}
     </section>
   );
 }
@@ -274,7 +297,7 @@ function SessionFlowPanel({
           <button
             className={cn(
               "inline-flex h-8 items-center gap-1.5 rounded-md border px-2 text-xs",
-              changedOnly ? "border-accent bg-accent/10 text-accent" : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+              changedOnly ? "border-border bg-selected text-foreground" : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
             onClick={() => setChangedOnly(!changedOnly)}
             type="button"
@@ -291,7 +314,7 @@ function SessionFlowPanel({
           const active = activity.id === data.selectedActivityId || (!data.selectedActivityId && index === 0);
           const expanded = active && sessionDetailOpen;
           return (
-            <section className={cn("rounded-xl border bg-background", active ? "border-accent shadow-[0_0_0_1px_hsl(var(--accent)/0.18)]" : "border-border")} key={activity.id}>
+            <section className={cn("rounded-xl border bg-background", active ? "border-border bg-selected border-l-2 border-l-accent" : "border-border")} key={activity.id}>
               <button className="grid w-full grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 p-3 text-left" onClick={() => onSelectActivity(activity.id)} type="button">
                 <span className={cn("grid h-8 w-8 place-items-center rounded-full text-xs font-semibold", active ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground")}>{index + 1}</span>
                 <span className="min-w-0">
@@ -299,12 +322,12 @@ function SessionFlowPanel({
                     <span className="truncate text-sm font-semibold">{activity.title}</span>
                     <StatusBadge tone={activityTone(activity.status)}>{activityStatusLabel(activity.status, text)}</StatusBadge>
                   </span>
-                  <span className="mt-1 block truncate text-xs text-muted-foreground">
+                  <span className="mt-1 block truncate text-xs font-mono text-muted-foreground">
                     {activity.time} / {activity.turnCount} turns / {activity.fileCount} files / +{activity.additions} -{activity.deletions}
                   </span>
                 </span>
                 <span className="text-right text-xs text-muted-foreground">
-                  <span className="block">{turnSuccessRate(data.reviewSession.turns)}%</span>
+                  <span className="block font-mono">{turnSuccessRate(data.reviewSession.turns)}%</span>
                   <span className="mt-0.5 block">{text.workspace.overview.success}</span>
                 </span>
               </button>
@@ -317,12 +340,12 @@ function SessionFlowPanel({
                     </div>
                     <div className="space-y-2 text-xs text-muted-foreground">
                       <div className="flex justify-between gap-2"><span>{text.workspace.sessionHeader.branch}</span><span className="truncate font-mono text-foreground">{activity.branch}</span></div>
-                      <div className="flex justify-between gap-2"><span>{text.workspace.sessionHeader.files}</span><span className="text-foreground">{activity.fileCount}</span></div>
-                      <div className="flex justify-between gap-2"><span>{text.workspace.sessionHeader.turns}</span><span className="text-foreground">{activity.turnCount}</span></div>
+                      <div className="flex justify-between gap-2"><span>{text.workspace.sessionHeader.files}</span><span className="font-mono text-foreground">{activity.fileCount}</span></div>
+                      <div className="flex justify-between gap-2"><span>{text.workspace.sessionHeader.turns}</span><span className="font-mono text-foreground">{activity.turnCount}</span></div>
                       <div className="flex justify-between gap-2"><span>{text.workspace.sessionHeader.risk}</span><span className={riskTextClass(data)}>{riskLabelText(data.reviewSession.riskAssessment.level, text)}</span></div>
                     </div>
                     <button
-                      className={cn("mt-3 w-full rounded-md border px-2 py-1.5 text-xs", selectedTurnId === "all" ? "border-accent bg-accent/10 text-accent" : "border-border text-muted-foreground hover:bg-muted")}
+                      className={cn("mt-3 w-full rounded-md border px-2 py-1.5 text-xs", selectedTurnId === "all" ? "border-border bg-selected text-foreground" : "border-border text-muted-foreground hover:bg-muted")}
                       onClick={() => onSelectTurn("all")}
                       type="button"
                     >
@@ -337,7 +360,7 @@ function SessionFlowPanel({
                         <button
                           className={cn(
                             "relative grid w-full grid-cols-[minmax(0,1fr)_auto] gap-3 rounded-lg border p-3 text-left",
-                            selectedTurnId === turn.id ? "border-accent bg-accent/5 shadow-[0_0_0_1px_hsl(var(--accent)/0.12)]" : "border-border bg-subtle hover:bg-muted",
+                            selectedTurnId === turn.id ? "border-border bg-selected border-l-2 border-l-accent" : "border-border bg-subtle hover:bg-muted",
                           )}
                           key={turn.id}
                           onClick={() => onSelectTurn(turn.id)}
@@ -351,11 +374,11 @@ function SessionFlowPanel({
                             </div>
                             <div className="truncate text-sm">{turn.userMessageSummary || turn.assistantMessageSummary}</div>
                             <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
-                              <span>{turn.changedFiles.length} files</span>
+                              <span className="font-mono">{turn.changedFiles.length} files</span>
                               <span>{formatEpochTime(turn.startedAt)}</span>
                             </div>
                           </div>
-                          <div className="self-end text-right text-xs">
+                          <div className="self-end text-right text-xs font-mono">
                             <div><span className="text-success">+{stats.additions}</span> <span className="text-danger">-{stats.deletions}</span></div>
                             <div className="mt-1 text-muted-foreground">{turn.commands.length} {text.workspace.timeline.commands}</div>
                           </div>
@@ -386,10 +409,10 @@ function TurnFlowSummary({ data, text }: { data: V2Data; text: V2Copy }) {
   }, { completed: 0, failed: 0, total: 0, waiting: 0 });
   const f = text.workspace.overview.flowSummary;
   const items = [
-    { icon: <Workflow className="h-4 w-4" />, label: f.turn, value: f.total.replace("{count}", String(turnCounts.total)), detail: f.doneFailed.replace("{done}", String(turnCounts.completed)).replace("{failed}", String(turnCounts.failed)), tone: "primary" as const },
-    { icon: <FileText className="h-4 w-4" />, label: f.files, value: f.changed.replace("{count}", String(stats.total)), detail: f.addedDeleted.replace("{added}", String(stats.added)).replace("{deleted}", String(stats.deleted)), tone: "warning" as const },
-    { icon: <CheckCircle2 className="h-4 w-4" />, label: f.lines, value: `+${stats.additions} -${stats.deletions}`, detail: f.modifiedUntracked.replace("{modified}", String(stats.modified)).replace("{untracked}", String(stats.untracked)), tone: "success" as const },
-    { icon: <ShieldAlert className="h-4 w-4" />, label: text.workspace.sessionHeader.risk, value: riskLabelText(data.reviewSession.riskAssessment.level, text), detail: `${data.reviewSession.riskAssessment.reasons.length} ${text.workspace.overview.reasonsUnit}`, tone: riskTone(data.reviewSession.riskAssessment.level) as "success" | "warning" | "danger" },
+    { icon: <Workflow className="h-4 w-4" />, label: f.turn, mono: false, value: f.total.replace("{count}", String(turnCounts.total)), detail: f.doneFailed.replace("{done}", String(turnCounts.completed)).replace("{failed}", String(turnCounts.failed)), tone: "primary" as const },
+    { icon: <FileText className="h-4 w-4" />, label: f.files, mono: false, value: f.changed.replace("{count}", String(stats.total)), detail: f.addedDeleted.replace("{added}", String(stats.added)).replace("{deleted}", String(stats.deleted)), tone: "warning" as const },
+    { icon: <CheckCircle2 className="h-4 w-4" />, label: f.lines, mono: true, value: `+${stats.additions} -${stats.deletions}`, detail: f.modifiedUntracked.replace("{modified}", String(stats.modified)).replace("{untracked}", String(stats.untracked)), tone: "success" as const },
+    { icon: <ShieldAlert className="h-4 w-4" />, label: text.workspace.sessionHeader.risk, mono: false, value: riskLabelText(data.reviewSession.riskAssessment.level, text), detail: `${data.reviewSession.riskAssessment.reasons.length} ${text.workspace.overview.reasonsUnit}`, tone: riskTone(data.reviewSession.riskAssessment.level) as "success" | "warning" | "danger" },
   ];
 
   return (
@@ -403,12 +426,12 @@ function TurnFlowSummary({ data, text }: { data: V2Data; text: V2Copy }) {
       </div>
       <div className="grid grid-cols-4 gap-2">
         {items.map((item) => (
-          <div className="rounded-lg border border-border bg-background p-3" key={item.label}>
+          <div className="rounded-md bg-subtle p-3" key={item.label}>
             <div className={cn("mb-2 flex items-center gap-2 text-xs", summaryToneClass(item.tone))}>
               {item.icon}
               <span>{item.label}</span>
             </div>
-            <div className="truncate text-sm font-semibold">{item.value}</div>
+            <div className={cn("truncate text-sm font-semibold", item.mono && "font-mono")}>{item.value}</div>
             <div className="mt-1 truncate text-xs text-muted-foreground">{item.detail}</div>
           </div>
         ))}
@@ -480,7 +503,7 @@ function FileImpactPanel({
         <div className="flex flex-wrap gap-1">
           {(["all", "added", "modified", "deleted", "renamed", "untracked"] as const).map((item) => (
             <button
-              className={cn("rounded-md px-2 py-1 text-xs", status === item ? "bg-accent/10 text-accent" : "text-muted-foreground hover:bg-muted")}
+              className={cn("rounded-md px-2 py-1 text-xs", status === item ? "bg-selected text-foreground" : "text-muted-foreground hover:bg-muted")}
               key={item}
               onClick={() => setStatus(item)}
               type="button"
@@ -533,7 +556,7 @@ function FileImpactGroupCard({ active, files, label, text, onOpen }: { active?: 
     <button
       className={cn(
         "w-full rounded-lg border p-3 text-left text-xs",
-        active ? "border-accent bg-accent/10" : "border-border bg-background hover:bg-muted",
+        active ? "border-border bg-selected border-l-2 border-l-accent" : "border-border bg-background hover:bg-muted",
       )}
       onClick={onOpen}
       type="button"

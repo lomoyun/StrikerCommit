@@ -1,13 +1,13 @@
 export function lineBg(line: string) {
-  if (line.startsWith("+")) return "bg-success/10";
+  if (line.startsWith("+")) return "bg-teal/10";
   if (line.startsWith("-")) return "bg-danger/10";
   return "";
 }
 
 export function lineColor(line: string) {
-  if (line.startsWith("+")) return "text-success";
+  if (line.startsWith("+")) return "text-teal";
   if (line.startsWith("-")) return "text-danger";
-  if (line.startsWith("@@")) return "text-accent";
+  if (line.startsWith("@@")) return "text-teal";
   return "";
 }
 

@@ -1,4 +1,4 @@
-import { FileText, GitBranch, GitCommit, GitPullRequest, ShieldAlert, Users, Workflow } from "lucide-react";
+import { FileText, GitBranch, GitCommit, GitPullRequest, Users, Workflow } from "lucide-react";
 import type { ReactNode } from "react";
 import { StatusBadge, type StatusTone } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
@@ -8,6 +8,15 @@ import type { FactChainGraph } from "./factChainModel";
 import type { FactChainGraphViewColumn, FactChainGraphViewNode } from "./factChainGraphPresenter";
 import { buildFactChainGraphView } from "./factChainGraphPresenter";
 
+export type FactChainGlowKind = "assigned" | "proposal" | "turn";
+
+export interface FactChainGlowRequest {
+  kind: FactChainGlowKind;
+  nodeKey?: string;
+}
+
+export type FactChainNodeGlow = "amber" | "teal" | null;
+
 interface FactChainGraphPanelProps {
   graph: FactChainGraph;
   projectName: string;
@@ -15,6 +24,7 @@ interface FactChainGraphPanelProps {
   selectedFilePath?: string | null;
   selectedTurnId: string;
   text: V2Copy;
+  factChainGlow?: FactChainGlowRequest | null;
   onNavigate: (context: PartialReviewContext) => void;
 }
 
@@ -25,6 +35,7 @@ export function FactChainGraphPanel({
   selectedFilePath,
   selectedTurnId,
   text,
+  factChainGlow,
   onNavigate,
 }: FactChainGraphPanelProps) {
   const view = buildFactChainGraphView(graph, {
@@ -34,9 +45,9 @@ export function FactChainGraphPanel({
   });
 
   return (
-    <div className="workspace-scrollbar h-full min-h-0 overflow-auto rounded-xl border border-border bg-panel p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <div className="workspace-scrollbar h-full min-h-0 overflow-auto rounded-xl border border-accent/30 bg-panel p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <ShieldAlert className="h-4 w-4 text-accent" />
+        <Workflow className="h-4 w-4 text-accent" />
         <h2 className="text-base font-semibold">{text.factChain.title}</h2>
         <span className="text-xs text-muted-foreground">{projectName}</span>
         <span className="ml-auto text-xs text-muted-foreground">{text.factChain.subtitle}</span>
@@ -44,7 +55,7 @@ export function FactChainGraphPanel({
       <EvidenceLegend text={text} />
       <div className="mt-3 grid min-w-[1080px] grid-cols-[1fr_44px_1fr_44px_1fr_44px_1fr_44px_1fr] items-stretch gap-2">
         {view.columns.map((column) => (
-          <ColumnBlock column={column} key={column.id} text={text} onNavigate={onNavigate} />
+          <ColumnBlock column={column} factChainGlow={factChainGlow} key={column.id} text={text} onNavigate={onNavigate} />
         )).flatMap((column, index, columns) => (
           index < columns.length - 1
             ? [column, <EdgeBundleBlock active={view.edgeBundles[index]?.active} dimmed={view.edgeBundles[index]?.dimmed} key={`edge-${index}`} label={view.edgeBundles[index]?.label} />]
@@ -55,7 +66,31 @@ export function FactChainGraphPanel({
   );
 }
 
-function ColumnBlock({ column, text, onNavigate }: { column: FactChainGraphViewColumn; text: V2Copy; onNavigate: (context: PartialReviewContext) => void }) {
+function glowForNode(node: FactChainGraphViewNode, glow: FactChainGlowRequest | null | undefined): FactChainNodeGlow {
+  if (!glow) return null;
+  if (glow.kind === "assigned") {
+    return node.kind === "file" && node.target?.filePath === glow.nodeKey ? "amber" : null;
+  }
+  if (glow.kind === "proposal") {
+    return node.kind === "commitProposal" ? "teal" : null;
+  }
+  if (glow.kind === "turn") {
+    return node.kind === "turn" && node.target?.turnId === glow.nodeKey ? "teal" : null;
+  }
+  return null;
+}
+
+function nodeGlowClass(glow: FactChainNodeGlow): string {
+  if (glow === "amber") {
+    return "shadow-[0_0_0_1px_hsl(var(--amber)/0.3),0_0_16px_-2px_hsl(var(--amber)/0.5)] border-amber";
+  }
+  if (glow === "teal") {
+    return "shadow-[0_0_0_1px_hsl(var(--accent)/0.3),0_0_16px_-2px_hsl(var(--accent)/0.5)] border-accent";
+  }
+  return "";
+}
+
+function ColumnBlock({ column, factChainGlow, text, onNavigate }: { column: FactChainGraphViewColumn; factChainGlow?: FactChainGlowRequest | null; text: V2Copy; onNavigate: (context: PartialReviewContext) => void }) {
   const groups = column.id === "file" ? fileLaneGroups(column.nodes) : [{ id: "all", label: column.label, nodes: column.nodes }];
   return (
     <section className="min-w-0 rounded-lg border border-border bg-subtle/60 p-2">
@@ -73,7 +108,7 @@ function ColumnBlock({ column, text, onNavigate }: { column: FactChainGraphViewC
               </summary>
             ) : null}
             <div className="space-y-2">
-              {group.nodes.map((node) => <GraphNodeButton key={node.id} node={node} onNavigate={onNavigate} />)}
+              {group.nodes.map((node) => <GraphNodeButton key={node.id} node={node} glow={glowForNode(node, factChainGlow)} onNavigate={onNavigate} />)}
             </div>
           </details>
         )) : <div className="rounded-md border border-dashed border-border p-3 text-xs text-muted-foreground">{text.factChain.noFacts}</div>}
@@ -82,13 +117,19 @@ function ColumnBlock({ column, text, onNavigate }: { column: FactChainGraphViewC
   );
 }
 
-function GraphNodeButton({ node, onNavigate }: { node: FactChainGraphViewNode; onNavigate: (context: PartialReviewContext) => void }) {
+function GraphNodeButton({ node, glow, onNavigate }: { node: FactChainGraphViewNode; glow: FactChainNodeGlow; onNavigate: (context: PartialReviewContext) => void }) {
   const disabled = !Object.keys(node.reviewContext).length;
   return (
     <button
       className={cn(
-        "grid w-full grid-cols-[28px_minmax(0,1fr)] gap-2 rounded-md border bg-background p-2 text-left transition",
-        node.active ? "border-accent bg-accent/10 shadow-[0_0_0_1px_hsl(var(--accent)/0.16)]" : "border-border hover:border-accent hover:bg-accent/5",
+        "grid w-full grid-cols-[28px_minmax(0,1fr)] gap-2 rounded-md border bg-background p-2 text-left transition-shadow duration-300",
+        glow
+          ? nodeGlowClass(glow)
+          : node.active
+            ? "border-accent bg-accent/10 shadow-[0_0_0_1px_hsl(var(--accent)/0.24),0_0_12px_-2px_hsl(var(--accent)/0.4)]"
+            : node.connected
+              ? "border-accent/40 bg-accent/5"
+              : "border-border hover:border-accent hover:bg-accent/5",
         node.dimmed ? "opacity-35" : "opacity-100",
       )}
       disabled={disabled}
@@ -97,11 +138,11 @@ function GraphNodeButton({ node, onNavigate }: { node: FactChainGraphViewNode; o
     >
       <span className={cn("grid h-7 w-7 place-items-center rounded-md border", nodeToneClass(node))}>{nodeIcon(node.kind)}</span>
       <span className="min-w-0">
-        <span className="block truncate text-xs font-semibold">{node.label}</span>
+        <span className={cn("block truncate text-xs font-semibold", (node.kind === "git" || node.kind === "file") && "font-mono")}>{node.label}</span>
         <span className="mt-1 flex items-center gap-1 text-[12px] text-muted-foreground">
-          <span className="truncate">{node.detail ?? node.kind}</span>
+          <span className={cn("truncate", node.kind === "git" && "font-mono")}>{node.detail ?? node.kind}</span>
           <span>·</span>
-          <span>{node.weight}</span>
+          <span className="font-mono">{node.weight}</span>
         </span>
       </span>
     </button>
@@ -111,7 +152,7 @@ function GraphNodeButton({ node, onNavigate }: { node: FactChainGraphViewNode; o
 function EdgeBundleBlock({ active, dimmed, label }: { active?: boolean; dimmed?: boolean; label?: string }) {
   return (
     <div className={cn("flex min-h-[160px] items-center justify-center", dimmed ? "opacity-30" : "opacity-100")} title={label}>
-      <div className={cn("h-[2px] w-full border-t-2", active ? "border-accent" : "border-border")} />
+      <div className={cn("h-[2px] w-full border-t-2 transition-colors duration-200", active ? "border-accent shadow-[0_0_8px_-1px_hsl(var(--accent)/0.5)]" : "border-border")} />
     </div>
   );
 }
@@ -120,7 +161,7 @@ function EvidenceLegend({ text }: { text: V2Copy }) {
   const items: Array<{ label: string; className: string }> = [
     { label: text.models.evidence.captured.label, className: "border-accent" },
     { label: text.models.evidence.scanned.label, className: "border-muted-foreground border-t" },
-    { label: text.models.evidence.assigned.label, className: "border-warning border-dashed" },
+    { label: text.models.evidence.assigned.label, className: "border-amber border-dashed" },
     { label: text.models.evidence.inferred.label, className: "border-muted-foreground border-dotted" },
     { label: text.models.evidence.known.label, className: "border-success border-t-2" },
   ];
@@ -149,6 +190,7 @@ function nodeIcon(kind: FactChainGraphViewNode["kind"]): ReactNode {
 function nodeToneClass(node: FactChainGraphViewNode) {
   const tone = nodeTone(node);
   return {
+    amber: "border-amber/30 bg-amber/10 text-amber",
     danger: "border-danger/30 bg-danger/10 text-danger",
     muted: "border-border bg-muted text-muted-foreground",
     neutral: "border-border bg-muted text-muted-foreground",
@@ -160,7 +202,7 @@ function nodeToneClass(node: FactChainGraphViewNode) {
 }
 
 function nodeTone(node: FactChainGraphViewNode): StatusTone {
-  if (node.truthLayer === "proposal") return "warning";
+  if (node.truthLayer === "proposal") return "amber";
   if (node.kind === "git") return "success";
   if (node.kind === "turn") return "primary";
   if (node.kind === "file") return "purple";

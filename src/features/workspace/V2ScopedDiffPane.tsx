@@ -103,10 +103,10 @@ function LoadDiffButton({ onClick, text }: { onClick: () => void; text: V2Copy }
 
 function DiffLoadingState({ text }: { text: V2Copy }) {
   return (
-    <div className="mb-2 space-y-1 rounded-md border border-accent/30 bg-accent/10 px-2 py-2 text-[11px] text-accent">
+    <div className="mb-2 space-y-1 rounded-md border border-border bg-muted px-2 py-2 text-[11px] text-muted-foreground">
       <div>{text.review.loadingSelectedDiff}</div>
-      <div className="h-1.5 animate-pulse rounded bg-accent/20" />
-      <div className="h-1.5 w-3/4 animate-pulse rounded bg-accent/20" />
+      <div className="h-1.5 animate-pulse rounded bg-muted-foreground/20" />
+      <div className="h-1.5 w-3/4 animate-pulse rounded bg-muted-foreground/20" />
     </div>
   );
 }
@@ -138,7 +138,7 @@ function DiffHeader({
           {selectedTurn ? `Turn ${selectedTurn.index}` : text.review.sessionLabel}
           {source && source !== "skippedTooManyFiles" ? ` · ${source}` : ""}
         </span>
-        <span><span className="text-success">+{file?.additions ?? 0}</span> <span className="text-danger">-{file?.deletions ?? 0}</span></span>
+        <span className="font-mono"><span className="text-success">+{file?.additions ?? 0}</span> <span className="text-danger">-{file?.deletions ?? 0}</span></span>
         <DiffToolButton label={text.review.copy} onClick={() => copyToClipboard(file?.path ?? "", onPreview, text.review.copy, text)}><Copy className="h-3.5 w-3.5" /></DiffToolButton>
         <DiffToolButton label={text.review.copyDiff} onClick={() => copyToClipboard(diffText, onPreview, text.clipboard.diffCopied, text)}><SplitSquareHorizontal className="h-3.5 w-3.5" /></DiffToolButton>
         <DiffToolButton label={text.review.reveal} onClick={() => onPreview(text.review.previewOnly)}><LocateFixed className="h-3.5 w-3.5" /></DiffToolButton>
@@ -172,7 +172,7 @@ function ScopedFileStrip({
         <button
           className={cn(
             "inline-flex h-8 shrink-0 items-center gap-2 rounded-md border px-2 font-mono text-[11px]",
-            selectedPath === file.path ? "border-accent bg-panel text-foreground shadow-[inset_0_-2px_0_hsl(var(--accent))]" : "border-border bg-background text-muted-foreground hover:text-foreground",
+            selectedPath === file.path ? "border-border bg-selected text-foreground shadow-[inset_0_-2px_0_hsl(var(--accent))]" : "border-border bg-background text-muted-foreground hover:text-foreground",
           )}
           key={file.path}
           onClick={() => onSelectFile(file)}

@@ -120,7 +120,7 @@ function branchLabel(branch: GitBranchRef, text: V2Copy) {
 }
 
 function bindingTone(strength: string): { badge: StatusTone; panel: string } {
-  if (strength === "manual") return { badge: "primary", panel: "border-accent/30 bg-accent/10" };
+  if (strength === "manual") return { badge: "amber", panel: "border-amber/30 bg-amber/10" };
   if (strength === "captured") return { badge: "success", panel: "border-success/30 bg-success/10" };
   return { badge: "warning", panel: "border-warning/30 bg-warning/10" };
 }

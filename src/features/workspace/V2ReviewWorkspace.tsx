@@ -24,8 +24,8 @@ import { filesForScope, reasonForTurnFile, TurnTimeline } from "./V2TurnTimeline
 import { GitBindingPanel } from "./GitBindingPanel";
 import { buildLatestTurnUndoPlan, undoPlanCommandText, type LatestTurnUndoPlan } from "./latestTurnUndoModel";
 import { nextPreloadTurnId, reviewSessionFileDiffKey } from "./progressiveLoadingModel";
-import { fileExtensionLabel, groupTurnFiles } from "./turnFileGroupingModel";
-import { fileStats, formatDuration, formatEpochTime, riskLabelText, riskTone, sessionTone, shortCommit } from "./workspaceSelectors";
+import { fileExtensionLabel, groupTurnFiles, type TurnFileGroupId } from "./turnFileGroupingModel";
+import { fileStats, formatDuration, formatEpochTime, groupTone, riskLabelText, riskTone, sessionTone, shortCommit } from "./workspaceSelectors";
 import type { ReviewDiffMode, V2Data } from "./v2Model";
 import type { SessionPreloadRequest } from "./useReviewSessions";
 
@@ -396,7 +396,7 @@ function ReviewHeader({ data, text }: { data: V2Data; text: V2Copy }) {
           <HeaderMetric label={text.workspace.sessionHeader.branch} value={session.currentSnapshot.branch} mono />
           <HeaderMetric label={text.top.base} value={shortCommit(session.agentSession.baseCommit)} mono />
           <HeaderMetric label={text.top.head} value={shortCommit(session.currentSnapshot.headCommit)} mono />
-          <HeaderMetric label={text.workspace.sessionHeader.files} value={`${stats.total} · +${stats.additions} -${stats.deletions}`} />
+          <HeaderMetric label={text.workspace.sessionHeader.files} mono value={`${stats.total} · +${stats.additions} -${stats.deletions}`} />
         </div>
         <GitBindingPanel branches={data.gitVisualization?.branches} className="mt-2" session={session} text={text} />
       </div>
@@ -450,7 +450,7 @@ function UndoPlanPanel({
         <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_260px]">
           <pre className="workspace-scrollbar max-h-40 overflow-auto rounded-md border border-border bg-background p-3 font-mono text-[11px] leading-5 text-foreground">{commandText}</pre>
           <div className="space-y-2">
-            <div className="rounded-md border border-border bg-background p-2">
+            <div className="rounded-md bg-subtle p-2">
               <div className="mb-1 font-medium">{text.review.impactFiles}</div>
               {plan.files.map((file) => (
                 <div className="flex items-center justify-between gap-2 text-muted-foreground" key={file.path}>
@@ -459,7 +459,7 @@ function UndoPlanPanel({
                 </div>
               ))}
             </div>
-            <div className="rounded-md border border-border bg-background p-2 text-muted-foreground">
+            <div className="rounded-md bg-subtle p-2 text-muted-foreground">
               {text.review.recoveryLabel}<span className="font-mono text-foreground">{plan.recoveryCommand}</span>
             </div>
           </div>
@@ -510,8 +510,8 @@ function ReviewToolbar({
   return (
     <div className="flex items-center justify-between border-b border-border bg-panel px-4 text-xs">
       <div className="flex items-center gap-5">
-        <span>{text.review.files} <span className="rounded-full bg-muted px-1.5">{fileCount}</span></span>
-        <span>{text.review.changes} <span className="text-accent">+{stats.additions}</span> <span className="text-red-400">-{stats.deletions}</span></span>
+        <span>{text.review.files} <span className="rounded-full bg-muted px-1.5 font-mono">{fileCount}</span></span>
+        <span>{text.review.changes} <span className="font-mono text-accent">+{stats.additions}</span> <span className="font-mono text-danger">-{stats.deletions}</span></span>
       </div>
       <div className="flex items-center gap-2">
         {selectedTurn ? (
@@ -604,7 +604,10 @@ function FileGroups({
       {groups.map((group) => (
         <div className="mb-5" key={group.id}>
           <button className="mb-2 flex w-full items-center justify-between rounded px-1 py-1 text-xs hover:bg-muted" onClick={() => toggleGroup(group.id)} type="button">
-            <span className="font-semibold text-foreground">{group.label} ({group.files.length})</span>
+            <span className="inline-flex items-center gap-2 font-semibold text-foreground">
+              <span className={cn("h-2 w-2 rounded-full", groupDotClass(group.id))} />
+              {group.label} ({group.files.length})
+            </span>
             {collapsedGroups.includes(group.id) ? <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
           </button>
           <div className={cn("space-y-1", collapsedGroups.includes(group.id) && "hidden")}>
@@ -631,6 +634,23 @@ function FileGroups({
   );
 }
 
+// Tailwind bg-* class for the file-group header dot. Derived from groupTone so
+// the dot stays in sync with the semantic tone mapping. Keep in sync with
+// dotTones in StatusBadge.tsx if a tone's solid color ever changes.
+function groupDotClass(id: TurnFileGroupId): string {
+  const tone = groupTone(id);
+  return {
+    neutral: "bg-muted-foreground",
+    primary: "bg-accent",
+    success: "bg-success",
+    warning: "bg-warning",
+    danger: "bg-danger",
+    muted: "bg-tertiary-foreground",
+    purple: "bg-violet-500",
+    amber: "bg-amber",
+  }[tone];
+}
+
 function SessionFileCard({
   file,
   proposal,
@@ -655,20 +675,20 @@ function SessionFileCard({
   onSelectFile: (change: FileChange) => void;
 }) {
   return (
-    <div className={cn("rounded-md border px-1.5 py-1 hover:bg-muted", selected ? "border-accent bg-accent/10" : "border-border bg-background")}>
+    <div className={cn("rounded-md border px-1.5 py-1 hover:bg-muted", selected ? "border-border bg-selected border-l-2 border-l-accent" : "border-border bg-background")}>
       <button className="grid w-full grid-cols-[18px_minmax(0,1fr)_auto_auto_auto] items-center gap-2 text-left text-xs" onClick={() => onSelectFile(file)} type="button">
         <CheckSquare className="h-3.5 w-3.5 text-accent" />
         <span className="truncate font-mono">{shortPath(file.path)}</span>
         <span className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">{fileExtensionLabel(file.path)}</span>
-        <span className="text-accent">+{file.additions}</span>
-        <span className="text-red-400">-{file.deletions}</span>
+        <span className="font-mono text-accent">+{file.additions}</span>
+        <span className="font-mono text-danger">-{file.deletions}</span>
       </button>
       {selectedTurn ? <p className="mt-1 truncate text-[11px] text-muted-foreground">{reasonForTurnFile(selectedTurn, file.path) ?? text.workspace.timeline.linkedToTurn}</p> : null}
       {proposal ? (
         <button
           className={cn(
             "mt-1 flex h-6 w-full items-center justify-between gap-2 rounded border px-2 text-left text-[11px]",
-            proposalSelected ? "border-accent bg-accent/10 text-accent" : "border-border bg-subtle text-muted-foreground hover:bg-muted hover:text-foreground",
+            proposalSelected ? "border-border bg-selected text-foreground" : "border-border bg-subtle text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
           onClick={() => onOpenCommitProposal(proposal.id, file)}
           type="button"

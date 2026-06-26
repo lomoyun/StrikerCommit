@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "前端验证标准、forbidden patterns;check 阶段主对照"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "视觉规则:radius≤8px、语义 token、StatusBadge 走语义、不靠颜色单独表达状态、卡片不浮夸;核对 Layer 2/4 改动合规"}
+{"file": ".trellis/spec/frontend/glossary.md", "reason": "术语与 evidence taxonomy 一致性;确认 glow/颜色改动未破坏 A/B/C 档与 evidence label"}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "StatusTone 加 amber 后的类型完整性、FactChain EvidenceEdgeStyle.tone 扩展;check 类型边界"}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "确认纯前端样式任务未越界改 IPC contract"}

@@ -90,10 +90,10 @@ function SessionOverview({ summary, text }: { summary: ReturnType<typeof buildTu
   return (
     <div className="space-y-2">
       <div className="rounded border border-border bg-background px-2 py-1 text-muted-foreground">
-        {text.review.scope.commitScope}: <span className="text-foreground">{summary.includedCount}</span> {text.review.scope.included} / <span className="text-foreground">{summary.excludedCount}</span> {text.review.scope.excluded}
+        {text.review.scope.commitScope}: <span className="font-mono text-foreground">{summary.includedCount}</span> {text.review.scope.included} / <span className="font-mono text-foreground">{summary.excludedCount}</span> {text.review.scope.excluded}
       </div>
       <div className="rounded border border-border bg-background px-2 py-1 text-muted-foreground">
-        {text.review.scope.risk}: <span className="text-foreground">{summary.riskScore}/100</span>
+        {text.review.scope.risk}: <span className="font-mono text-foreground">{summary.riskScore}/100</span>
       </div>
     </div>
   );
@@ -133,13 +133,13 @@ function ScopeStats({ summary, text }: { summary: ReturnType<typeof buildTurnSco
       {stats.map(([label, value]) => (
         <div className="rounded border border-border bg-background px-2 py-1" key={label}>
           <div className="text-[10px] uppercase text-muted-foreground">{label}</div>
-          <div className="font-medium text-foreground">{value}</div>
+          <div className="font-mono font-medium text-foreground">{value}</div>
         </div>
       ))}
-      <div className="col-span-2 rounded border border-border bg-background px-2 py-1">
+      <div className="col-span-2 rounded border border-border bg-background px-2 py-1 font-mono">
         <span className="text-accent">+{summary.additions}</span>
         <span className="mx-2 text-muted-foreground">/</span>
-        <span className="text-red-400">-{summary.deletions}</span>
+        <span className="text-danger">-{summary.deletions}</span>
       </div>
     </div>
   );
@@ -184,7 +184,7 @@ function RiskList({ reasons, text }: { reasons: RiskAssessment["reasons"]; text:
 function CommitScope({ included, excluded, text }: { included: number; excluded: number; text: V2Copy }) {
   return (
     <div className="rounded border border-border bg-background px-2 py-1 text-muted-foreground">
-      {text.review.scope.commitScope}: <span className="text-foreground">{included}</span> {text.review.scope.included} / <span className="text-foreground">{excluded}</span> {text.review.scope.excluded}
+      {text.review.scope.commitScope}: <span className="font-mono text-foreground">{included}</span> {text.review.scope.included} / <span className="font-mono text-foreground">{excluded}</span> {text.review.scope.excluded}
     </div>
   );
 }
@@ -225,9 +225,9 @@ function DetailAnalysis({ text, turn }: { text: V2Copy; turn: SessionTurn | null
         <span className="font-medium text-foreground">{text.review.scope.turnAnalysis}</span>
         <span className="text-[11px] text-muted-foreground">{analysis.source}</span>
       </div>
-      <p className="text-muted-foreground">{text.insight.risk} {analysis.riskScore}/100</p>
+      <p className="text-muted-foreground">{text.insight.risk} <span className="font-mono text-foreground">{analysis.riskScore}/100</span></p>
       <p className="font-mono text-[11px] text-foreground">{analysis.commitMessage}</p>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="font-mono text-[11px] text-muted-foreground">
         {analysis.includedFiles.length} {text.review.scope.included} / {analysis.excludedFiles.length} {text.review.scope.excluded}
       </p>
       {analysis.riskReasons.slice(0, 3).map((reason) => <p className="text-[11px] text-muted-foreground" key={reason}>- {reason}</p>)}
@@ -295,7 +295,7 @@ function DetailFiles({ files, text, turn }: { files: ReviewFile[]; text: V2Copy;
           </div>
           <div className="text-right text-[11px]">
             <div className="text-muted-foreground">{file.status}</div>
-            <div><span className="text-accent">+{file.additions}</span> <span className="text-red-400">-{file.deletions}</span></div>
+            <div className="font-mono"><span className="text-accent">+{file.additions}</span> <span className="text-danger">-{file.deletions}</span></div>
           </div>
         </div>
       ))}

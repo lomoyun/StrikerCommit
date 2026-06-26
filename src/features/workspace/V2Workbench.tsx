@@ -59,6 +59,7 @@ import {
 } from "./reviewContextModel";
 import type { ReviewDiffMode, ThemeMode, V2Data } from "./v2Model";
 import { selectedTurn } from "./workspaceSelectors";
+import { useFactChainGlow } from "./useFactChainGlow";
 
 export type WorkspaceView = ReviewContextView;
 const contextPackPreferenceKey = "adw.contextPack.current";
@@ -137,6 +138,11 @@ export function V2Workbench(props: V2WorkbenchProps) {
   const previousGitRefreshView = useRef<WorkspaceView | null>(null);
   const data = useMemo(() => applyDecisions(props.data, decisions), [decisions, props.data]);
   const contextOptions = useMemo(() => reviewContextOptions(data), [data]);
+  const factChainGlow = useFactChainGlow({
+    sessionId: data.reviewSession.id,
+    turns: data.reviewSession.turns,
+    commit: props.data.commit,
+  });
   const activeView = reviewContext.view;
   const selectedCommitProposalId = reviewContext.commitProposalId ?? null;
   const selectedTurnId = selectedTurnIdFromContext(reviewContext);
@@ -233,7 +239,10 @@ export function V2Workbench(props: V2WorkbenchProps) {
 
   function changeDecision(path: string, decision: ReviewDecision) {
     setDecisions((current) => ({ ...current, [path]: decision }));
-    if (decision === "stage_candidate") setNotice(props.text.danger.stage);
+    if (decision === "stage_candidate") {
+      setNotice(props.text.danger.stage);
+      factChainGlow.triggerAssigned(path);
+    }
     if (decision === "delete_candidate") setNotice(props.text.danger.delete);
     props.onReviewDecisionChange?.(path, decision);
   }
@@ -400,6 +409,7 @@ export function V2Workbench(props: V2WorkbenchProps) {
             selectedFilePath={selectedFilePath}
             selectedTurnId={selectedTurnId}
             text={props.text}
+            factChainGlow={factChainGlow.glow}
             onNavigate={(context) => setReviewContext((current) => mergeReviewContext(current, context, contextOptions))}
             onSelectActivity={props.onSelectActivity}
             onSelectFile={selectFile}

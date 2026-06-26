@@ -73,7 +73,7 @@ export function InsightRail(props: InsightRailProps) {
           <h2 className="text-base font-semibold">{props.text.insight.title}</h2>
           <StatusBadge tone={riskTone(props.data.reviewSession.riskAssessment.level)}>{riskLabelText(props.data.reviewSession.riskAssessment.level, props.text)}</StatusBadge>
         </div>
-        <div className="mt-3 rounded-lg border border-border bg-background p-2">
+        <div className="mt-3 rounded-md bg-subtle p-2">
           <div className="mb-2 text-[11px] font-medium uppercase text-muted-foreground">{props.text.insight.scope}</div>
           <div className="flex flex-wrap gap-1.5">
             {scopeChips(props.text).map((chip) => (
@@ -81,7 +81,7 @@ export function InsightRail(props: InsightRailProps) {
                 className={cn(
                   "rounded-md border px-2 py-1 text-[11px]",
                   props.scopeLabel?.toLowerCase().includes(chip.key)
-                    ? "border-accent bg-accent/10 text-accent"
+                    ? "border-border bg-selected text-foreground"
                     : "border-border bg-subtle text-muted-foreground",
                 )}
                 key={chip.key}
@@ -115,8 +115,8 @@ export function InsightRail(props: InsightRailProps) {
         </InsightSection>
 
         <InsightSection open={expandedSections.risk} title={props.text.insight.risk} onToggle={() => toggleSection("risk")}>
-          <div className="mb-2 flex items-center justify-between rounded-md border border-border bg-background px-2 py-1">
-            <span>{risk.score}/100</span>
+          <div className="mb-2 flex items-center justify-between rounded-md bg-subtle px-2 py-1">
+            <span className="font-mono">{risk.score}/100</span>
             <StatusBadge tone={riskTone(props.data.reviewSession.riskAssessment.level)}>{props.data.reviewSession.riskAssessment.level}</StatusBadge>
           </div>
           {riskItems.map((item) => <p className="leading-5 text-muted-foreground" key={item}>- {item}</p>)}
@@ -136,7 +136,7 @@ export function InsightRail(props: InsightRailProps) {
           <div className="rounded-md border border-border bg-background p-2 font-mono text-xs text-foreground">
             {commitMessage || props.text.empty.noCommit}
           </div>
-          <p className="mt-2 text-muted-foreground">
+          <p className="mt-2 font-mono text-muted-foreground">
             {scopedPlan.included} {props.text.commitRail.included} / {scopedPlan.excluded} {props.text.commitRail.excluded}
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -194,7 +194,7 @@ export function InsightRail(props: InsightRailProps) {
         {cleanup.length ? (
           <InsightSection open={expandedSections.cleanup} title={props.text.insight.cleanup} onToggle={() => toggleSection("cleanup")}>
             {cleanup.slice(0, 4).map((item) => (
-              <div className="rounded-md border border-border bg-background p-2" key={item.path}>
+              <div className="rounded-md bg-subtle p-2" key={item.path}>
                 <div className="truncate font-mono text-foreground">{item.path}</div>
                 <div className="mt-1 text-muted-foreground">{item.action}: {item.reason}</div>
               </div>
@@ -250,10 +250,10 @@ function InsightLoadState({ error, status, text }: { error?: string | null; stat
   }
 
   return (
-    <div className="mt-2 space-y-1 rounded-md border border-accent/30 bg-accent/10 px-2 py-2 text-[11px] text-accent">
+    <div className="mt-2 space-y-1 rounded-md border border-border bg-muted px-2 py-2 text-[11px] text-muted-foreground">
       <div>{text.insight.loadingScoped}</div>
-      <div className="h-1.5 animate-pulse rounded bg-accent/20" />
-      <div className="h-1.5 w-2/3 animate-pulse rounded bg-accent/20" />
+      <div className="h-1.5 animate-pulse rounded bg-muted-foreground/20" />
+      <div className="h-1.5 w-2/3 animate-pulse rounded bg-muted-foreground/20" />
     </div>
   );
 }

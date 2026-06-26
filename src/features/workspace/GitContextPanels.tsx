@@ -211,7 +211,7 @@ function BranchGroup({
       <button className="flex w-full items-center gap-1 rounded px-1 py-1 text-left text-muted-foreground hover:bg-muted" onClick={() => onOpenChange(!open)} type="button">
         {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
         <span className="font-semibold">{title}</span>
-        <span className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px]">{branches.length}</span>
+        <span className="ml-auto rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">{branches.length}</span>
       </button>
       {open ? (
         <div className="mt-1 space-y-0.5">
@@ -261,7 +261,7 @@ function TreeCommitRow({ commit, commits, index, text }: { commit: GitCommitNode
             </div>
             {commit.refs.length ? (
               <div className="mt-1 flex flex-wrap gap-1">
-                {commit.refs.map((ref) => <span className="rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground" key={ref}>{stripRemotePrefix(ref)}</span>)}
+                {commit.refs.map((ref) => <span className="rounded bg-muted px-1 py-0.5 font-mono text-[10px] text-muted-foreground" key={ref}>{stripRemotePrefix(ref)}</span>)}
               </div>
             ) : null}
             {commit.parentHashes.length ? <div className="mt-1 truncate font-mono">{text.gitContext.parents} {commit.parentHashes.map((hash) => hash.slice(0, 7)).join(", ")}</div> : null}

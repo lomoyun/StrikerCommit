@@ -236,7 +236,7 @@ function ChangeGroup({
       <button className="mb-2 flex w-full items-center justify-between rounded px-1 py-1 text-xs hover:bg-muted" onClick={onToggle} type="button">
         <span className="font-semibold text-foreground">{label}</span>
         <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-          <span className="rounded bg-muted px-1.5 py-0.5">{files.length}</span>
+          <span className="rounded bg-muted px-1.5 py-0.5 font-mono">{files.length}</span>
           {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </span>
       </button>
@@ -276,7 +276,7 @@ function FileTreeItem({
   const visibleTurns = turns.slice(0, 2);
   const overflowCount = Math.max(turns.length - visibleTurns.length, 0);
   return (
-    <div className={cn("w-full rounded-lg border p-2 text-xs hover:bg-muted", selected ? "border-accent bg-accent/10" : "border-border bg-background")}>
+    <div className={cn("w-full rounded-lg border p-2 text-xs hover:bg-muted", selected ? "border-border bg-selected border-l-2 border-l-accent" : "border-border bg-background")}>
       <button className="flex w-full items-center justify-between gap-2 text-left" onClick={onSelect} type="button">
         <span className="min-w-0 truncate font-mono text-foreground">{file.path}</span>
         <span className="inline-flex shrink-0 items-center gap-1">
@@ -302,11 +302,9 @@ function FileTreeItem({
               ))}
               {overflowCount ? <span className="rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] leading-none">+{overflowCount}</span> : null}
             </span>
-          ) : (
-            <span className="truncate">{text.workspace.changes.sourceTurn}</span>
-          )}
+          ) : null}
         </span>
-        <span><span className="text-success">+{file.additions}</span> <span className="text-danger">-{file.deletions}</span></span>
+        <span className="font-mono"><span className="text-success">+{file.additions}</span> <span className="text-danger">-{file.deletions}</span></span>
       </div>
     </div>
   );
@@ -329,8 +327,8 @@ function ChangesToolbar({
     <div className="flex items-center justify-between border-b border-border bg-panel px-3 text-xs">
       <div className="flex items-center gap-3">
         <FileCode2 className="h-3.5 w-3.5 text-muted-foreground" />
-        <span>{fileCount} {text.review.files}</span>
-        <span><span className="text-success">+{stats.additions}</span> <span className="text-danger">-{stats.deletions}</span></span>
+        <span className="font-mono">{fileCount} {text.review.files}</span>
+        <span className="font-mono"><span className="text-success">+{stats.additions}</span> <span className="text-danger">-{stats.deletions}</span></span>
       </div>
       <div className="inline-flex rounded-md border border-border bg-background p-0.5">
         <button className={diffButton(diffMode === "unified")} onClick={() => onDiffModeChange("unified")} type="button">{text.review.unified}</button>
@@ -423,7 +421,7 @@ function CommitPanel({
           <h3 className="font-semibold">{text.workspace.changes.commitProposals}</h3>
           <Button onClick={() => copyText(commitPlanCommands(draft), onPreview, text)} size="sm" variant="outline"><Copy className="h-3.5 w-3.5" />{text.workspace.changes.allCommands}</Button>
         </div>
-        <div className="mb-3 grid grid-cols-2 gap-2 rounded-md border border-border bg-subtle p-2 text-muted-foreground">
+        <div className="mb-3 grid grid-cols-2 gap-2 rounded-md border border-border bg-subtle p-2 font-mono text-muted-foreground">
           <span>{stats.total} {text.review.files}</span>
           <span><span className="text-success">+{stats.additions}</span> <span className="text-danger">-{stats.deletions}</span></span>
           <span>{plan.recommendedFiles.length} {text.commitRail.included}</span>
@@ -478,7 +476,7 @@ function CommitProposalCard({
 }) {
   const firstFile = proposal.files.map((path) => filesByPath.get(path)).find(Boolean);
   return (
-    <article className={cn("rounded-md border bg-panel p-3", selected ? "border-accent shadow-[0_0_0_1px_hsl(var(--accent)/0.12)]" : "border-border")}>
+    <article className={cn("rounded-md border bg-panel p-3", selected ? "border-border bg-selected border-l-2 border-l-accent" : "border-border")}>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <StatusBadge tone={proposalTypeTone(proposal.type)}>{proposal.type}</StatusBadge>
         <StatusBadge dot={false} tone={confidenceTone(proposal.confidence)}>{proposal.confidence}</StatusBadge>
@@ -507,7 +505,7 @@ function CommitProposalCard({
 
 function ProposalFileRow({ file, path, text, onExclude, onSelectFile }: { file?: ReviewFile; path: string; text: V2Copy; onExclude: () => void; onSelectFile: (file: ReviewFile) => void }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded border border-border bg-background px-2 py-1.5">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded bg-subtle px-2 py-1.5">
       <button className="truncate text-left font-mono text-[11px] text-foreground hover:text-accent" disabled={!file} onClick={() => file && onSelectFile(file)} type="button">{path}</button>
       {file ? <span className="font-mono text-[11px]"><span className="text-success">+{file.additions}</span> <span className="text-danger">-{file.deletions}</span></span> : null}
       <Button onClick={onExclude} size="sm" variant="ghost">{text.commitRail.excluded}</Button>
@@ -571,7 +569,7 @@ function SourceTurnLine({
         const turn = turns.find((item) => item.id === id);
         return (
           <button
-            className="rounded border border-border bg-background px-1.5 py-0.5 hover:border-accent hover:text-accent"
+            className="rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-accent hover:border-accent hover:bg-accent/15"
             disabled={!anchorFile}
             key={id}
             onClick={() => anchorFile && onOpenSourceTurn(id, anchorFile)}
