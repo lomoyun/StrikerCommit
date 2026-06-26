@@ -5,6 +5,7 @@ use crate::error::AppError;
 
 pub fn run_git(repo: &Path, args: &[&str]) -> Result<String, AppError> {
     let output = Command::new("git")
+        .args(["-c", "core.quotepath=false"])
         .args(args)
         .current_dir(repo)
         .output()
