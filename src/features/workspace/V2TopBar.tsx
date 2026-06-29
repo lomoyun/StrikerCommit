@@ -41,7 +41,7 @@ export function TopBar({
           <p className="mt-0.5 truncate text-xs text-muted-foreground">{projectName(data.repositoryPath)}</p>
         </div>
         <nav className="hidden rounded-lg border border-border bg-background p-0.5 lg:inline-flex">
-          {(["overview", "session", "changes"] as WorkspaceView[]).map((view) => (
+          {(["overview", "session", "changes", "agent"] as WorkspaceView[]).map((view) => (
             <button
               className={cn("h-8 rounded-md px-3 text-xs font-medium", activeView === view ? "bg-selected text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}
               key={view}

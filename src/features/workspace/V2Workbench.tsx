@@ -21,6 +21,7 @@ import { SideRail } from "./V2SideRail";
 import { TopBar } from "./V2TopBar";
 import { WorkspaceChanges } from "./WorkspaceChanges";
 import { WorkspaceOverview } from "./WorkspaceOverview";
+import { AgentView } from "../agent/AgentView";
 import { buildCommitPlanDraft } from "./commitProposalModel";
 import {
   addContextPackItem,
@@ -542,6 +543,8 @@ export function V2Workbench(props: V2WorkbenchProps) {
             onSwitchGitBranch={props.onSwitchGitBranch}
           />
         ) : null}
+
+        {activeView === "agent" ? <AgentView text={props.text} /> : null}
       </main>
       <TerminalPanel data={data} open={terminalOpen} text={props.text} onToggle={() => setTerminalOpen(!terminalOpen)} />
       {notice ? <Notice message={notice} onClose={() => setNotice(null)} /> : null}
@@ -590,7 +593,7 @@ function persistReviewContext(context: ReviewContext) {
 }
 
 function isWorkspaceView(value: string | null): value is WorkspaceView {
-  return value === "overview" || value === "session" || value === "changes";
+  return value === "overview" || value === "session" || value === "changes" || value === "agent";
 }
 
 function isGitRefreshView(value: WorkspaceView) {

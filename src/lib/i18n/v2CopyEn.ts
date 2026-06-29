@@ -21,6 +21,7 @@ export const v2CopyEn = {
       overview: "Overview",
       session: "Session",
       changes: "Changes",
+      agent: "Agent",
     },
     metrics: {
       branch: "Current Branch",
@@ -348,6 +349,15 @@ export const v2CopyEn = {
     title: "Files Drawer",
     close: "Close",
     empty: "No files available.",
+  },
+  // Agent interaction region (fourth workspace view) UI copy.
+  agent: {
+    title: "Agent",
+    placeholder: "Type a message…",
+    send: "Send",
+    stop: "Stop",
+    empty: "Start a conversation with the agent",
+    error: "Something went wrong, please retry",
   },
   // Project-drop overlay copy.
   drop: {

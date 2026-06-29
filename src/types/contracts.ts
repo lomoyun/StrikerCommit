@@ -448,3 +448,42 @@ export interface ReviewSessionShellResult {
 export interface ManualReviewSessionResult {
   detail: ReviewSessionDetails;
 }
+
+// --- Agent chat harness (mirrors src-tauri/src/chat/types.rs) ---------------
+
+export type ChatRole = "user" | "assistant" | "system";
+
+export interface ChatMessage {
+  role: ChatRole;
+  content: string;
+}
+
+export interface ChatRequest {
+  messages: ChatMessage[];
+  model?: string;
+}
+
+// Tagged union with tag = "kind" and camelCase fields, matching the Rust
+// `#[serde(tag = "kind", rename_all = "camelCase")]` on `ChatStreamEvent`.
+export type ChatStreamEvent =
+  | { kind: "delta"; text: string }
+  | { kind: "usage"; inputTokens: number; outputTokens: number }
+  | { kind: "done"; fullText: string }
+  | { kind: "error"; code: string; message: string; recoverable: boolean }
+  | { kind: "canceled" };
+
+// Persisted chat history shapes (PR3). Mirror
+// `src-tauri/src/storage/chat_store.rs` `ChatSessionRow` / `ChatMessageRow`,
+// which serialize with `#[serde(rename_all = "camelCase")]`.
+export interface ChatSessionRow {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatMessageRow {
+  role: string;
+  content: string;
+  sequence: number;
+}

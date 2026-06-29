@@ -1,6 +1,6 @@
 /* global URLSearchParams */
 
-export type ReviewContextView = "overview" | "session" | "changes";
+export type ReviewContextView = "overview" | "session" | "changes" | "agent";
 
 export interface ReviewContext {
   commitProposalId?: string;
@@ -93,7 +93,7 @@ export function reviewContextsEqual(first: ReviewContext, second: ReviewContext)
 }
 
 export function isReviewContextView(value: string | null | undefined): value is ReviewContextView {
-  return value === "overview" || value === "session" || value === "changes";
+  return value === "overview" || value === "session" || value === "changes" || value === "agent";
 }
 
 function setOptionalParam(params: URLSearchParams, key: string, value?: string) {

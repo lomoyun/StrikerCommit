@@ -20,6 +20,8 @@ export default [
         document: "readonly",
         HTMLElement: "readonly",
         HTMLButtonElement: "readonly",
+        HTMLDivElement: "readonly",
+        HTMLTextAreaElement: "readonly",
         window: "readonly",
         console: "readonly",
         process: "readonly",

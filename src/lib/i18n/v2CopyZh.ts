@@ -21,6 +21,7 @@ export const v2CopyZh = {
       overview: "概览",
       session: "Session",
       changes: "Changes",
+      agent: "智能体",
     },
     metrics: {
       branch: "当前分支",
@@ -348,6 +349,17 @@ export const v2CopyZh = {
     title: "文件抽屉",
     close: "关闭",
     empty: "暂无文件。",
+  },
+  // Agent interaction region (fourth workspace view) UI copy.
+  // Agent follows glossary B-tier (智能体) for consistency with
+  // workspace.sessionHeader.agent / review.scope.agent.
+  agent: {
+    title: "智能体",
+    placeholder: "输入消息…",
+    send: "发送",
+    stop: "停止",
+    empty: "开始与智能体对话",
+    error: "出错，请重试",
   },
   // Project-drop overlay copy.
   drop: {
