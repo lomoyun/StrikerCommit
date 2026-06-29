@@ -345,3 +345,88 @@ Implemented the manual Activity user flow with Start Activity, Capture Snapshot,
 ### Next Steps
 
 - None - task complete
+
+
+## Session 11: Visual Language Refactor (Layer 0-5)
+
+**Date**: 2026-06-26
+**Task**: visual-language-refactor-layer-{0-1,2-4,5} (3 tasks, all archived)
+**Branch**: `lomoyun`
+
+### Summary
+
+按用户收到的一套视觉方向意见，把 ADW 从 SaaS Dashboard 重构为 Developer Evidence Workspace：深色明度分层、青绿=Agent / 琥珀=人工 / 珊瑚红=风险、Git 数据全 mono、Fact Chain 证据舞台、选中态去 accent 用 `--selected` 明度。五层渐进（Layer 0 调色板 → 1 语义重映射 → 2 去框+选中态 → 3 字体纪律 → 4 Fact Chain glow）+ 补三个缺口（顶栏状态带、文件分组语义色、text-red-400）。
+
+### Main Changes
+
+- `globals.css` + `tailwind.config.ts`：dark 四级明度（#0B0E14→#0F1320→#151A28→#1C235），新增 `--teal`/`--amber`/`--selected`，`--accent` 蓝→青绿。
+- 语义重映射：assigned/manual/edited/proposal → amber；captured/Reviewing/turn 节点 → accent(teal)；diff 新增 → teal。
+- 选中态：`bg-selected` 0→18 处，纵向 2px 青绿侧线，横向纯明度；卡片墙降密度。
+- 顶栏：5 张 HeaderMetricCard → 连续 StatusItem 状态带。
+- 文件分组：`groupTone`(core=teal/tests=绿/config+docs=amber/debug=珊瑚红/temp=灰)。
+- Fact Chain：hover 关联链 glow + 三类瞬时 glow(Assigned 琥珀/新 Proposal 青绿/新 turn 青绿)。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `800f101` | fix(repository): decode garbled non-ASCII filenames (Layer 0 前置) |
+| `7d17924` | feat(workspace): visual language refactor Layer 0-5 |
+| `a1d1fd2`/`4f3e6bd`/`6792322`/`c6c5fe2` | chore(task): archive 4 visual tasks |
+
+### Testing
+
+- [OK] cargo test 39 passed（乱码 fixture）
+- [OK] typecheck / lint / build 全绿
+
+### Status
+
+[OK] **Completed**（4 任务全 archived）
+
+### Next Steps
+
+- 未做：`tauri:dev` 实际肉眼验证视觉；`rounded-xl` 历史遗留超 8px spec；V2CommitRail/V2GitBoard 少量 Git 数据未 mono。
+
+
+## Session 12: Agent Interaction Region + Self-built Harness
+
+**Date**: 2026-06-26
+**Task**: brainstorm-agent-interaction-region-and-self-built-harness
+**Branch**: `lomoyun`
+
+### Summary
+
+在 ADW 三视图外加第四视图「智能体」，从头自建 LLM 对话 harness（不用 LangChain 类框架）。MVP 纯对话骨架，验证 harness 四组件：LlmStreamer trait + Conversation 状态 + 流式累加 + CancellationToken。技术决策：流式用 `tauri::ipc::Channel<T>`（官方推荐，非 emit/listen）；LLM 用 `async-openai`（OpenAI 兼容端点，无 key 降级 MockStreamer）；历史落 SQLite v6；PR1.5 修复实时流中取消（start_chat spawn task + 立即返回 gen_id）。
+
+研究：`.trellis/tasks/06-26-brainstorm-.../research/tauri-llm-streaming-harness.md`。
+
+### Main Changes
+
+- 后端 `src-tauri/src/chat/`：types/provider(含 MockStreamer/OpenAiStreamer)/service/commands + tests；`LlmStreamer` async trait 与现有同步 SummaryProvider/CommitProvider 并存。
+- `storage/chat_store.rs` + migration v6：chat_sessions/chat_messages 持久化。
+- `ChatOutcome`(Done/Canceled{partial}/Error) 精确持久化（Error 即使先收 deltas 也跳过）。
+- 前端 `src/features/agent/`：AgentView + useChat + chat.ts wrapper + 浏览器预览 mock 降级。
+- nav 加「智能体」(glossary B 档)；reviewContextModel/V2TopBar/V2Workbench 接第四视图。
+- spec：contracts.md 加 Chat 模型；backend/chat-harness.md 指南。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f8b8c33` | feat(chat): self-built LLM harness（PR1+3+4+1.5 后端） |
+| `2624458` | feat(agent): fourth workspace view + useChat（PR2 前端） |
+| `f9e6575` | chore(task): record brainstorm + research |
+
+### Testing
+
+- [OK] cargo test 64 passed（39 旧 + 25 新 chat 测试）
+- [OK] typecheck / lint / build 全绿
+
+### Status
+
+[OK] **Completed**（PR1-4 + PR1.5 全落地并 commit；任务待 finish/archive）
+
+### Next Steps
+
+- 未做：`tauri:dev` 端到端验证（设 `ADW_LLM_API_KEY` 走真 LLM，不设走 mock）；流式/停止/历史持久化手动验证。
+- 后续：工具循环（agent 调 ADW 能力）、自主操作、Claude 原生 API（选了 async-openai，锁 OpenAI schema）。
