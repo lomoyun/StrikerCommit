@@ -1,0 +1,12 @@
+{"file": ".trellis/tasks/06-26-brainstorm-agent-interaction-region-and-self-built-harness/research/tauri-llm-streaming-harness.md", "reason": "本任务核心技术依据：Channel<T> 流式、LlmStreamer trait 骨架、CancellationToken、async-openai、API key env、harness 四组件——实现直接照此"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "chat/ 新模块布局(mod/provider/service/commands)，按 ADW 能力分层非技术桶；snake_case；product-noun 命名"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "ChatStreamEvent::Error 对齐 AppError{code,message,recoverable}；流式错误走 Channel 不走 Result 返回"}
+{"file": ".trellis/spec/backend/database-guidelines.md", "reason": "对话历史落 SQLite(chat_sessions/chat_messages)，复用 storage/ 层模式；migrations；新 chat_store.rs"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "首个引入 tokio/async-openai 模块；函数≤50行/文件≤300行/无魔法数；mock 降级路径；不阻塞主线程"}
+{"file": ".trellis/spec/frontend/hook-guidelines.md", "reason": "useChat hook 管流式状态+取消，对齐现有 useSummary/useCleanup 模式"}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "流式消息状态(累加/列表/streaming 文本)属前端派生状态；取消 generation token；浏览器预览降级"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "AgentView 第四视图 UI；对话组件不浮夸；radius≤8px；语义 token"}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "ChatStreamEvent/Message/ChatSession TS 类型镜像 Rust；IPC 边界 camelCase"}
+{"file": ".trellis/spec/frontend/glossary.md", "reason": "Agent 术语档(A 保留英文/B 智能体)决定 v2CopyZh/En 的 agent.* key 译法"}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "新增 ChatStreamEvent/ChatRequest/Message/ChatSession 模型须在此先更；IPC 边界 camelCase；AI 降级契约(mode mock/ai)"}
+{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "src/features/agent/ 新 feature 文件夹布局；lib/tauri/chat.ts typed wrapper"}

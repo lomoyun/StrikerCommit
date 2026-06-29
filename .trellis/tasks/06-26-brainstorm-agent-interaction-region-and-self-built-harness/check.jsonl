@@ -1,0 +1,9 @@
+{"file": ".trellis/tasks/06-26-brainstorm-agent-interaction-region-and-self-built-harness/research/tauri-llm-streaming-harness.md", "reason": "核对实现是否符合研究结论：Channel 流式、CancellationToken+select!、不阻塞主线程、Channel 生命周期与命令绑定"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "主对照：函数/文件大小、无魔法数、mock 降级、不阻塞、cargo test 覆盖"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "核对 ChatStreamEvent::Error 对齐 AppError 结构；流式错误不丢；失败边界(key缺/网络断/中断)"}
+{"file": ".trellis/spec/backend/database-guidelines.md", "reason": "核对 chat 表 migrations 幂等、事务、与现有 storage 一致"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "前端验证标准、forbidden patterns、AgentView 不浮夸"}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "核对取消 generation token、流式状态不污染全局、预览降级"}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "核对 TS 类型与 Rust 镜像、camelCase 边界、无 any"}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "核对 contracts.md 已更 ChatStreamEvent 等模型、AI 降级契约未破坏"}
+{"file": ".trellis/spec/frontend/glossary.md", "reason": "核对 agent.* i18n 术语档合规"}
