@@ -26,12 +26,14 @@ Backend code must be treated as the trusted local engine:
 | [Error Handling](./error-handling.md) | Error taxonomy and IPC-safe failures |
 | [Logging Guidelines](./logging-guidelines.md) | Local diagnostics without leaking secrets |
 | [Quality Guidelines](./quality-guidelines.md) | Rust quality, tests, safety, performance |
+| [Chat Harness](./chat-harness.md) | Agent interaction region streaming harness |
 
 ## Required Reading By Task
 
 - Git status, diff, commit, cleanup, or path handling: read directory, error, logging, and quality guidelines.
 - Task Timeline, snapshots, or persisted settings: read database and shared contract guidelines.
 - AI Summary or Smart Commit: read error, logging, quality, and shared contract guidelines.
+- Chat / agent interaction region / streaming LLM: read chat-harness, error, quality, and shared contract guidelines.
 
 ## Non-Negotiable Product Constraints
 

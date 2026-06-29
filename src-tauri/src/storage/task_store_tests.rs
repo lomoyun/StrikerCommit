@@ -27,7 +27,7 @@ fn migrations_are_idempotent() {
         })
         .expect("schema_migrations should exist");
 
-    assert_eq!(5, version_count);
+    assert_eq!(6, version_count);
 }
 
 #[test]

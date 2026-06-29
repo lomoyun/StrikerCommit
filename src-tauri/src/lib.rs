@@ -1,4 +1,5 @@
 mod cleanup;
+mod chat;
 mod codex_path_mentions;
 mod codex_session_files;
 mod codex_sessions;
@@ -18,7 +19,12 @@ mod turn_analysis;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(chat::commands::new_registry())
         .invoke_handler(tauri::generate_handler![
+            chat::commands::cancel_chat,
+            chat::commands::start_chat,
+            chat::commands::list_chat_sessions,
+            chat::commands::get_chat_session,
             commands::app::app_health,
             commands::cleanup::analyze_cleanup,
             commands::codex_sessions::import_latest_codex_session,

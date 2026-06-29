@@ -9,6 +9,7 @@ pub mod session_summary_store;
 pub mod session_turn_store;
 mod session_turns;
 pub mod task_store;
+pub mod chat_store;
 
 #[cfg(test)]
 mod session_loading_tests;
@@ -16,3 +17,5 @@ mod session_loading_tests;
 mod session_store_tests;
 #[cfg(test)]
 mod task_store_tests;
+#[cfg(test)]
+mod chat_store_tests;

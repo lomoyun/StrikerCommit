@@ -18,6 +18,16 @@ serde_json = "1"
 rusqlite = { version = "0.32", features = ["bundled"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+futures = "0.3"
+# PR4: real LLM via OpenAI-compatible endpoints (OpenAI / DeepSeek / vLLM /
+# Ollama). `default-features = false` + `rustls` avoids pulling native-tls /
+# OpenSSL on Windows, and `chat-completion` enables only the chat surface
+# (the only part of the SDK the harness uses). Local-first behavior still
+# holds: when `ADW_LLM_API_KEY` is unset, `select_streamer` falls back to
+# `MockStreamer` and no network code runs.
+async-openai = { version = "0.41", default-features = false, features = ["rustls", "chat-completion"] }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

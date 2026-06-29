@@ -163,6 +163,37 @@ CommitSuggestion
 GenerateCommitSuggestionInput
   repository_path
 
+Message
+  role
+  content
+
+ChatRequest
+  messages[]
+  model?
+
+ChatStreamEvent (tagged union, tag = "kind")
+  delta { text }
+  usage { input_tokens, output_tokens }
+  done { full_text }
+  error { code, message, recoverable }
+  canceled
+
+ChatSessionRow
+  id
+  title
+  created_at
+  updated_at
+
+ChatMessageRow
+  role
+  content
+  sequence
+
+ChatOutcome (internal to backend; does NOT cross the IPC boundary)
+  done { full_text }
+  canceled { partial }
+  error
+
 CreateManualReviewSessionInput
   repository_path
   title
@@ -576,6 +607,79 @@ ADW Git Board is a read-only repository visualization surface. It helps the UI p
 - Untracked files are assigned to the untracked lane.
 - Commit refs mark `is_head` when `HEAD` is present.
 - Branch refs parse current/local/remote/upstream metadata.
+
+## Chat Harness Contract
+
+The agent interaction region runs an in-process LLM harness. The backend owns the streaming protocol; the frontend binds a `tauri::ipc::Channel` callback to receive events.
+
+### 1. Scope / Trigger
+
+- Trigger: the UI calls `start_chat` with a `ChatRequest`. The command streams `ChatStreamEvent`s to the supplied `on_event` channel until the stream completes, is cancelled, or errors.
+- The backend selects the streamer via `ADW_LLM_API_KEY` (PR4). When the key is set, `OpenAiStreamer` (async-openai, OpenAI-compatible) is used; when no key is configured, the `MockStreamer` is used so local-first behavior holds without network access. `ADW_LLM_BASE_URL` (defaults to `https://api.openai.com/v1`) and `ADW_LLM_MODEL` (defaults to `gpt-4o-mini`) tune the OpenAI-compatible endpoint (DeepSeek / vLLM / Ollama / etc.).
+- `cancel_chat(generation_id)` signals the `CancellationToken` stored in shared state; the running stream observes it via `tokio::select!` and emits `ChatStreamEvent::Canceled`.
+- The harness coexists with the synchronous `SummaryProvider` / `CommitProvider` traits; it does not replace them. Tool-call loops and ADW capability integration are out of scope for the MVP.
+
+### 2. Signatures
+
+- `start_chat(req: ChatRequest, on_event: Channel<ChatStreamEvent>) -> generation_id: String`
+- `cancel_chat(generation_id: String) -> ()`
+- `list_chat_sessions() -> ChatSessionRow[]`
+- `get_chat_session(session_id: String) -> ChatMessageRow[]`
+
+### 3. Contracts
+
+- `Message.role` is a free-form string for MVP ("user" / "assistant" / "system").
+- `ChatRequest.model` is optional; callers may rely on the provider default.
+- `ChatStreamEvent` is a tagged union with `tag = "kind"` and camelCase field names, matching the `AppError` serialization convention.
+- `ChatStreamEvent.error` mirrors `AppError` (`code`, `message`, `recoverable`). Recoverable provider failures (missing key, network drop, mid-stream interruption) arrive as `Error` events on the channel, not as the command `Result`. The command `Result` only signals whether the streaming session was established.
+- `ChatStreamEvent.done.full_text` is the accumulated assistant reply; the service layer also accumulates deltas independently so it can persist partial text after `Canceled`.
+- `generation_id` is allocated by a monotonic counter (no `Date::now()`, no `uuid`) and used as the cancellation registry key.
+- `ChatSessionRow` and `ChatMessageRow` are the persisted history shapes (PR3). `ChatSessionRow` orders by `updated_at DESC, created_at DESC`; `ChatMessageRow` orders by `sequence ASC`. Both serialize with camelCase field names.
+
+### 3.1 Persistence (PR3)
+
+- `start_chat` creates a `chat_sessions` row up front and persists the finished turn (user prompt + assistant reply) when the stream finishes with a non-empty assistant reply (`Done` with text, or `Canceled` with a partial). `Error` outcomes and empty-stream cancels leave the assistant text empty, so the turn is skipped — no dangling half-row in history. The user prompt and assistant reply always land as a pair.
+- `run_chat` returns a `ChatOutcome` (`Done { full_text }` / `Canceled { partial }` / `Error`) so the command layer decides persistence precisely. An `Error` outcome is never persisted even when some deltas arrived before the error (the trellis-check PR3 concern); `Done`/`Canceled` persist only when the assistant text is non-empty. `ChatOutcome` is internal to the backend and does not cross the IPC boundary.
+- The `session_id` is allocated internally and not yet returned to the frontend (PR2 keeps returning `generation_id` for cancellation). A future frontend can list sessions via `list_chat_sessions` and resume history via `get_chat_session`.
+- `run_chat` itself is persistence-free; the command layer calls `service::persist_turn` after the stream returns. Best-effort: a persistence failure does not turn a successful stream into a command error.
+- `get_chat_session` returns an empty vec for an unknown session id so the UI can render an empty history without special-casing missing rows.
+
+### 4. Validation & Error Matrix
+
+- Missing `ADW_LLM_API_KEY` -> automatic `MockStreamer` (no error, local-first).
+- Invalid or rejected `ADW_LLM_API_KEY`, network drop, or provider HTTP failure (PR4) -> `ChatStreamEvent::Error { code: "AiProviderFailed" | "AiProviderUnavailable" | "AiProviderTimeout", recoverable: true }`. The `OpenAiStreamer` maps `async_openai::error::OpenAIError` reqwest timeouts to `AiProviderTimeout`, API errors and invalid arguments to `AiProviderFailed`, and other stream failures to `AiProviderFailed`.
+- Unknown `ChatRequest` message role (PR4) -> stream build fails with `LlmError::Failed` and is forwarded as a `ChatStreamEvent::Error` on the channel.
+- User requests cancellation -> `ChatStreamEvent::Canceled`, command returns `Ok(generation_id)`.
+- Webview gone (`Channel::send` fails) -> events are dropped silently; the stream is still drained so the provider task observes backpressure and exits.
+
+### 5. Good/Base/Bad Cases
+
+- Good: user sends a message, receives `delta` -> `delta` -> `usage` -> `done`, generation id returned for cancellation.
+- Base: no API key configured; `MockStreamer` produces a deterministic reply and the channel terminates cleanly.
+- Bad: provider errors mid-stream; the `Error` event is forwarded and the command still returns `Ok(generation_id)` so the frontend can show recovery UI.
+
+### 6. Tests Required
+
+- Mock streamer yields the expected delta sequence then `Done`.
+- Cancellation stops the stream before `Done` and emits `Canceled`.
+- Provider errors map to recoverable `Error` events.
+- `run_chat` forwards every event to the `Channel` and accumulates the full text.
+- (PR3) Migration version 6 is idempotent and records the `chat_sessions` / `chat_messages` tables.
+- (PR3) `create_session` / `list_sessions` / `append_message` / `list_messages` round-trip; unknown session ids are rejected (append) or yield empty (list messages).
+- (PR3) `persist_turn` + `resume_session` replay a turn in order; sequences are monotonic across turns.
+- (PR4) `OpenAiStreamer::from_env` returns `None` without `ADW_LLM_API_KEY` and `Some` with it; `select_streamer` falls back to `MockStreamer` without the key. (No live network calls in tests.)
+- (PR4) `OpenAiStreamer` rejects an unknown `Message.role` at stream-build time with `LlmError::Failed`.
+- (PR4) `run_chat` returns `ChatOutcome::Error` when the streamer fails after emitting some deltas, so the command layer skips persistence in that case.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+Returning provider failures as the command `Result<T, AppError>`, which the frontend cannot receive once the stream has started.
+
+#### Correct
+
+Stream errors ride the channel as `ChatStreamEvent::Error`; the command `Result` only signals session establishment.
 
 ## Change Discipline
 

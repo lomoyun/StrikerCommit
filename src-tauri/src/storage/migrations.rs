@@ -126,7 +126,44 @@ fn migrate(connection: &Connection) -> Result<(), AppError> {
             [],
         )
         .map_err(to_storage_error)?;
+    ensure_chat_history_tables(connection)?;
+    connection
+        .execute(
+            "INSERT OR IGNORE INTO schema_migrations (version) VALUES (6)",
+            [],
+        )
+        .map_err(to_storage_error)?;
 
+    Ok(())
+}
+
+/// version 6: agent chat history. `chat_sessions` holds one row per
+/// conversation; `chat_messages` holds ordered turns. `sequence` keeps
+/// message order stable even when rows are inserted out of order.
+fn ensure_chat_history_tables(connection: &Connection) -> Result<(), AppError> {
+    connection
+        .execute_batch(
+            "
+            CREATE TABLE IF NOT EXISTS chat_sessions (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS chat_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                sequence INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (session_id) REFERENCES chat_sessions(id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_chat_messages_session
+                ON chat_messages(session_id, sequence);
+            ",
+        )
+        .map_err(to_storage_error)?;
     Ok(())
 }
 

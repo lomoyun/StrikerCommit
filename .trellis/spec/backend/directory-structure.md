@@ -60,8 +60,9 @@ The exact filenames may evolve, but ownership must remain clear:
 
 - Keep filesystem, Git, SQLite, and AI provider side effects behind service functions.
 - Do not put repository scanning logic in Tauri command handlers.
-- Do not let frontend naming leak into core module names. Prefer product language: `tasks`, `repository`, `cleanup`, `summary`, `commit`.
+- Do not let frontend naming leak into core module names. Prefer product language: `tasks`, `repository`, `cleanup`, `summary`, `commit`, `chat`.
 - Keep generated Tauri boilerplate small. Move real logic out of `main.rs`.
+- The `chat/` module (agent interaction region) owns the streaming LLM harness: `types.rs` (IPC contract), `provider.rs` (async `LlmStreamer` trait + `MockStreamer`), `service.rs` (conversation state + stream runner), `commands.rs` (`start_chat` / `cancel_chat`). It coexists with the synchronous `summary::provider` / `commit::provider` traits; see [Chat Harness](./chat-harness.md).
 
 ## Naming
 
