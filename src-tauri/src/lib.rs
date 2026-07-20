@@ -1,5 +1,5 @@
-mod cleanup;
 mod chat;
+mod cleanup;
 mod codex_path_mentions;
 mod codex_session_files;
 mod codex_sessions;

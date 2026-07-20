@@ -134,7 +134,9 @@ pub fn append_message(
     let now = utc_timestamp();
     // One transaction: the message insert and the session touch must
     // land together so `updated_at` never drifts ahead of a message.
-    let tx = connection.unchecked_transaction().map_err(to_storage_error)?;
+    let tx = connection
+        .unchecked_transaction()
+        .map_err(to_storage_error)?;
     tx.execute(
         "INSERT INTO chat_messages (session_id, role, content, sequence, created_at)
          VALUES (?1, ?2, ?3, ?4, ?5)",

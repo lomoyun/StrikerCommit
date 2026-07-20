@@ -48,7 +48,11 @@ fn remote_switch_target(branch_name: &str) -> Option<String> {
     branch_name
         .strip_prefix("remotes/")
         .map(ToString::to_string)
-        .or_else(|| branch_name.strip_prefix("origin/").map(|_| branch_name.to_string()))
+        .or_else(|| {
+            branch_name
+                .strip_prefix("origin/")
+                .map(|_| branch_name.to_string())
+        })
 }
 
 #[cfg(test)]

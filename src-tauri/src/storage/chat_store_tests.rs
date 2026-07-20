@@ -5,9 +5,7 @@
 
 use rusqlite::Connection;
 
-use crate::storage::chat_store::{
-    append_message, create_session, list_messages, list_sessions,
-};
+use crate::storage::chat_store::{append_message, create_session, list_messages, list_sessions};
 use crate::storage::migrations::initialize_database;
 use crate::storage::task_store::unique_id;
 
@@ -63,8 +61,7 @@ fn chat_append_and_list_messages_round_trip() {
     let path = test_database_path("chat-messages");
 
     let session = create_session(&path, "Hello").expect("session");
-    append_message(&path, &session.id, "user", "Hello", 0)
-        .expect("append user");
+    append_message(&path, &session.id, "user", "Hello", 0).expect("append user");
     append_message(&path, &session.id, "assistant", "Hello from ADW agent.", 1)
         .expect("append assistant");
 
@@ -83,7 +80,10 @@ fn chat_append_rejects_unknown_session() {
     let path = test_database_path("chat-unknown");
 
     let result = append_message(&path, "does-not-exist", "user", "hi", 0);
-    assert!(result.is_err(), "appending to an unknown session should fail");
+    assert!(
+        result.is_err(),
+        "appending to an unknown session should fail"
+    );
 }
 
 #[test]
@@ -94,12 +94,18 @@ fn chat_list_messages_returns_empty_for_unknown_session() {
     create_session(&path, "seed").expect("seed session");
 
     let messages = list_messages(&path, "no-such-session").expect("list should not error");
-    assert!(messages.is_empty(), "unknown session should yield empty list");
+    assert!(
+        messages.is_empty(),
+        "unknown session should yield empty list"
+    );
 }
 
 #[test]
 fn chat_create_session_rejects_empty_title() {
     let path = test_database_path("chat-empty-title");
 
-    assert!(create_session(&path, "   ").is_err(), "blank title should fail");
+    assert!(
+        create_session(&path, "   ").is_err(),
+        "blank title should fail"
+    );
 }
