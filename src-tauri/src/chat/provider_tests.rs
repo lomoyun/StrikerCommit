@@ -11,7 +11,11 @@ use futures::StreamExt;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
-use crate::chat::openai::OpenAiStreamer;
+use crate::chat::model::{
+    AgentMessage, AgentRequest, AgentRole, ContentBlock, ContextBlock, ContextPriority,
+    ContextSource, ContextVisibility, GenerationConfig,
+};
+use crate::chat::openai::{build_openai_request, OpenAiStreamer};
 use crate::chat::provider::{select_streamer, LlmStreamer, MockStreamer};
 use crate::chat::types::{ChatRequest, ChatStreamEvent, LlmError, Message};
 
@@ -25,12 +29,16 @@ fn user_req(text: &str) -> ChatRequest {
     }
 }
 
+fn agent_req(text: &str) -> AgentRequest {
+    AgentRequest::try_from(user_req(text)).expect("agent request converts")
+}
+
 #[tokio::test]
 async fn mock_streamer_yields_deltas_then_done() {
     let streamer = MockStreamer;
     let cancel = CancellationToken::new();
     let mut stream = streamer
-        .stream(user_req(" hi"), cancel)
+        .stream(agent_req(" hi"), cancel)
         .expect("mock stream builds");
 
     let mut events = Vec::new();
@@ -64,7 +72,7 @@ async fn cancel_stops_stream_before_done() {
         cancel_for_stream.cancel();
     });
 
-    let mut stream = streamer.stream(user_req(""), cancel).unwrap();
+    let mut stream = streamer.stream(agent_req(""), cancel).unwrap();
     let mut saw_canceled = false;
     let mut saw_done = false;
     while let Some(event) = stream.next().await {
@@ -102,7 +110,10 @@ fn openai_streamer_from_env_returns_some_with_key() {
     env::remove_var("ADW_LLM_API_KEY");
     env::remove_var("ADW_LLM_BASE_URL");
     env::remove_var("ADW_LLM_MODEL");
-    assert!(streamer.is_some(), "OpenAiStreamer should build with key set");
+    assert!(
+        streamer.is_some(),
+        "OpenAiStreamer should build with key set"
+    );
 }
 
 #[test]
@@ -111,18 +122,59 @@ fn openai_streamer_rejects_unknown_role() {
     let streamer = OpenAiStreamer::from_env().expect("streamer builds");
     env::remove_var("ADW_LLM_API_KEY");
 
-    let req = ChatRequest {
-        messages: vec![Message {
-            role: "robot".to_string(),
-            content: "hi".to_string(),
-        }],
-        model: None,
-    };
+    let mut req = agent_req("hi");
+    req.messages[0].role = AgentRole::Tool;
     let result = streamer.stream(req, CancellationToken::new());
     match result {
-        Err(LlmError::Failed(msg)) => assert!(msg.contains("robot"), "message should name the role"),
+        Err(LlmError::Failed(msg)) => assert!(msg.contains("tool"), "message should name the role"),
         Err(other) => panic!("expected LlmError::Failed, got {other:?}"),
         Ok(_) => panic!("expected LlmError::Failed, but stream built"),
+    }
+}
+
+#[test]
+fn openai_compile_keeps_instructions_and_context_distinct() {
+    let mut req = agent_req("what changed?");
+    req.instructions
+        .push(crate::chat::model::InstructionBlock::new(
+            "Follow ADW review rules".to_string(),
+        ));
+    req.context.push(ContextBlock {
+        source: ContextSource::Diff,
+        title: "Current diff".to_string(),
+        text: "src/main.rs changed".to_string(),
+        priority: ContextPriority::High,
+        visibility: ContextVisibility::Model,
+    });
+
+    let compiled = build_openai_request(req, "fallback-model").expect("request compiles");
+
+    assert_eq!(compiled.model, "fallback-model");
+    assert_eq!(compiled.messages.len(), 3);
+}
+
+#[test]
+fn openai_compile_rejects_unsupported_content_blocks() {
+    let req = AgentRequest {
+        instructions: Vec::new(),
+        context: Vec::new(),
+        messages: vec![AgentMessage {
+            role: AgentRole::User,
+            content: vec![ContentBlock::ToolResult {
+                id: "tool-1".to_string(),
+                content: "done".to_string(),
+            }],
+        }],
+        config: GenerationConfig { model: None },
+        metadata: Default::default(),
+    };
+
+    let result = build_openai_request(req, "fallback-model");
+
+    match result {
+        Err(LlmError::Failed(message)) => assert!(message.contains("toolResult")),
+        Err(other) => panic!("expected LlmError::Failed, got {other:?}"),
+        Ok(_) => panic!("expected unsupported content block to fail"),
     }
 }
 

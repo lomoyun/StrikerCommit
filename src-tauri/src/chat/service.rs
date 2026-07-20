@@ -23,6 +23,7 @@ use futures::StreamExt;
 use tauri::ipc::Channel;
 use tokio_util::sync::CancellationToken;
 
+use crate::chat::model::AgentRequest;
 use crate::chat::provider::LlmStreamer;
 use crate::chat::types::{ChatOutcome, ChatRequest, ChatStreamEvent, Message};
 use crate::error::AppError;
@@ -138,13 +139,7 @@ pub fn persist_turn(
     assistant_text: &str,
 ) -> Result<(), AppError> {
     let base = next_sequence(&ctx.database_path, &ctx.session_id)?;
-    chat_store::append_message(
-        &ctx.database_path,
-        &ctx.session_id,
-        "user",
-        user_text,
-        base,
-    )?;
+    chat_store::append_message(&ctx.database_path, &ctx.session_id, "user", user_text, base)?;
     chat_store::append_message(
         &ctx.database_path,
         &ctx.session_id,
@@ -158,10 +153,7 @@ pub fn persist_turn(
 /// Resume a session's history from SQLite into `Message`s ready for the
 /// next `ChatRequest`. Returns an empty vec for an unknown session so
 /// the caller can start a fresh conversation without special-casing.
-pub fn resume_session(
-    database_path: &Path,
-    session_id: &str,
-) -> Result<Vec<Message>, AppError> {
+pub fn resume_session(database_path: &Path, session_id: &str) -> Result<Vec<Message>, AppError> {
     let rows = chat_store::list_messages(database_path, session_id)?;
     Ok(rows
         .into_iter()
@@ -226,7 +218,14 @@ pub async fn run_chat(
     streamer: &dyn LlmStreamer,
     sink: &ChatSink,
 ) -> ChatOutcome {
-    let mut stream = match streamer.stream(req, sink.cancel.clone()) {
+    let agent_req = match AgentRequest::try_from(req) {
+        Ok(request) => request,
+        Err(err) => {
+            let _ = sink.on_event.send(err.to_event());
+            return ChatOutcome::Error;
+        }
+    };
+    let mut stream = match streamer.stream(agent_req, sink.cancel.clone()) {
         Ok(s) => s,
         Err(err) => {
             let _ = sink.on_event.send(err.to_event());

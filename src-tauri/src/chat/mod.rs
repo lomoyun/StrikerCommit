@@ -11,12 +11,26 @@
 // for the PRD and research notes.
 
 pub mod commands;
+pub mod loop_service;
+pub mod loop_types;
+pub mod model;
+pub mod model_event;
 pub mod openai;
 pub mod provider;
 pub mod service;
+pub mod tool_loop;
+pub mod tools;
 pub mod types;
 
 #[cfg(test)]
+mod loop_test_support;
+#[cfg(test)]
+mod loop_tests;
+#[cfg(test)]
+mod model_tests;
+#[cfg(test)]
 mod provider_tests;
+#[cfg(test)]
+mod service_model_tests;
 #[cfg(test)]
 mod service_tests;

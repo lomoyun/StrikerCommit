@@ -12,6 +12,7 @@ use futures::stream::{BoxStream, StreamExt};
 use tauri::ipc::Channel;
 use tokio_util::sync::CancellationToken;
 
+use crate::chat::model::{AgentRequest, ProviderCapabilities};
 use crate::chat::provider::{LlmStreamer, MockStreamer};
 use crate::chat::service::{
     derive_title, persist_turn, resume_session, run_chat, ChatContext, ChatSink, Conversation,
@@ -30,10 +31,7 @@ fn test_database_path(name: &str) -> std::path::PathBuf {
 
 /// Build a test `Channel` that records every sent event into a shared
 /// `Vec`. Uses `Channel::new` so no live webview is required.
-fn recording_channel() -> (
-    Channel<ChatStreamEvent>,
-    Arc<Mutex<Vec<ChatStreamEvent>>>,
-) {
+fn recording_channel() -> (Channel<ChatStreamEvent>, Arc<Mutex<Vec<ChatStreamEvent>>>) {
     let captured: Arc<Mutex<Vec<ChatStreamEvent>>> = Arc::new(Mutex::new(Vec::new()));
     let captured_for_closure = captured.clone();
     let channel = Channel::new(move |body| {
@@ -108,11 +106,15 @@ async fn run_chat_stops_on_cancel_and_forwards_canceled() {
 
     let events = captured.lock().unwrap().clone();
     assert!(
-        events.iter().any(|e| matches!(e, ChatStreamEvent::Canceled)),
+        events
+            .iter()
+            .any(|e| matches!(e, ChatStreamEvent::Canceled)),
         "expected a Canceled event on the channel, got {events:?}"
     );
     assert!(
-        !events.iter().any(|e| matches!(e, ChatStreamEvent::Done { .. })),
+        !events
+            .iter()
+            .any(|e| matches!(e, ChatStreamEvent::Done { .. })),
         "Done must not arrive after cancellation"
     );
 
@@ -162,9 +164,13 @@ fn next_generation_id_is_unique_and_prefixed() {
 struct FailingStreamer;
 
 impl LlmStreamer for FailingStreamer {
+    fn capabilities(&self) -> ProviderCapabilities {
+        ProviderCapabilities::text_with_context()
+    }
+
     fn stream(
         &self,
-        _req: ChatRequest,
+        _req: AgentRequest,
         _cancel: CancellationToken,
     ) -> Result<BoxStream<'static, ChatStreamEvent>, LlmError> {
         Err(LlmError::Unavailable("no provider configured".to_string()))
@@ -209,15 +215,21 @@ async fn run_chat_forwards_stream_build_error_on_channel() {
 struct DeltaThenErrorStreamer;
 
 impl LlmStreamer for DeltaThenErrorStreamer {
+    fn capabilities(&self) -> ProviderCapabilities {
+        ProviderCapabilities::text_with_context()
+    }
+
     fn stream(
         &self,
-        _req: ChatRequest,
+        _req: AgentRequest,
         _cancel: CancellationToken,
     ) -> Result<BoxStream<'static, ChatStreamEvent>, LlmError> {
         let (mut tx, rx) = mpsc::channel::<ChatStreamEvent>(4);
         tokio::spawn(async move {
             let _ = tx
-                .send(ChatStreamEvent::Delta { text: "partial".to_string() })
+                .send(ChatStreamEvent::Delta {
+                    text: "partial".to_string(),
+                })
                 .await;
             let _ = tx
                 .send(LlmError::Failed("mid-stream failure".to_string()).to_event())
@@ -244,8 +256,12 @@ async fn run_chat_returns_error_when_stream_errors_after_delta() {
     // not be persistable.
     assert_eq!(outcome, ChatOutcome::Error);
     let events = captured.lock().unwrap().clone();
-    assert!(events.iter().any(|e| matches!(e, ChatStreamEvent::Delta { .. })));
-    assert!(events.iter().any(|e| matches!(e, ChatStreamEvent::Error { .. })));
+    assert!(events
+        .iter()
+        .any(|e| matches!(e, ChatStreamEvent::Delta { .. })));
+    assert!(events
+        .iter()
+        .any(|e| matches!(e, ChatStreamEvent::Error { .. })));
 }
 
 // --- PR3 persistence integration ------------------------------------------
@@ -297,7 +313,10 @@ fn resume_session_returns_empty_for_unknown_session() {
     create_session(&path, "seed").expect("seed session");
 
     let messages = resume_session(&path, "no-such-session").expect("resume should not error");
-    assert!(messages.is_empty(), "unknown session should yield empty history");
+    assert!(
+        messages.is_empty(),
+        "unknown session should yield empty history"
+    );
 }
 
 #[test]

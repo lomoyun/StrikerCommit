@@ -2,11 +2,14 @@
 
 The agent interaction region runs an in-process LLM harness in `src-tauri/src/chat/`. It is a self-built harness (no LangChain-class framework): a streaming protocol layer, conversation state, and cancellation glue.
 
+Detailed model-layer rationale and code mapping live in `docs/agent-provider-neutral-message-model.md`. Agent Loop requirements and control-flow design live in `docs/agent-loop-design.md`. Read both before changing provider adapters, ADW context injection, tool-call blocks, tool execution, or multimodal content blocks.
+
 ## Ownership
 
 Module layout under `src-tauri/src/chat/`:
 
 - `mod.rs` — module entry.
+- `model.rs` — backend-internal provider-neutral IR (`AgentRequest`, instructions, context blocks, agent messages, content blocks, provider capabilities). This does not cross IPC.
 - `types.rs` — IPC contract types (`ChatStreamEvent`, `Message`, `ChatRequest`, `LlmError`). These cross the Tauri boundary and must stay in sync with `.trellis/spec/shared/contracts.md` and the TypeScript mirror added in PR2.
 - `provider.rs` — the async `LlmStreamer` trait, the `MockStreamer`, and `select_streamer()`.
 - `service.rs` — `Conversation` state, generation-id allocation, `run_chat` (stream → channel forwarding + accumulation + cancellation), and PR3 persistence glue (`ChatContext`, `persist_turn`, `resume_session`, `derive_title`).
@@ -19,6 +22,152 @@ Persistence (PR3) lives in `src-tauri/src/storage/chat_store.rs`, following the 
 The async `LlmStreamer` trait is **additive**. It does not replace the synchronous `SummaryProvider` / `CommitProvider` traits in `summary::provider` / `commit::provider`. Those remain one-shot, with their `rules` fallback. The chat harness is a separate streaming surface for the agent interaction region.
 
 Future agent tool loops that need summary/commit capabilities will call `summary::service::generate_summary` / `commit::service::generate_commit_suggestion` from a tool layer; they will not modify the existing provider traits.
+
+## Provider-Neutral Internal Model
+
+The frontend IPC `ChatRequest` stays intentionally thin. Before calling any provider, `service::run_chat` converts it into `model::AgentRequest`.
+
+### 1. Scope / Trigger
+
+- Trigger: any provider adapter or ADW context injection work in `src-tauri/src/chat/`.
+- The internal IR is the semantic boundary between ADW chat state/context and provider wire protocols.
+- OpenAI-compatible, Anthropic, Gemini, and future providers must compile from `AgentRequest`; they must not read frontend `ChatRequest` directly.
+
+### 2. Signatures
+
+- `AgentRequest { instructions, context, messages, config, metadata }`
+- `InstructionBlock { text }`
+- `ContextBlock { source, title, text, priority, visibility }`
+- `AgentMessage { role: AgentRole, content: Vec<ContentBlock> }`
+- `ContentBlock = Text | Context | ToolCall | ToolResult | Image | File`
+- `LlmStreamer::stream(req: AgentRequest, cancel: CancellationToken) -> BoxStream<ChatStreamEvent>`
+- `LlmStreamer::capabilities() -> ProviderCapabilities`
+
+### 3. Contracts
+
+- `ChatRequest` is an IPC input only; it is converted at the service/provider boundary.
+- `system` and `developer` IPC messages become `InstructionBlock`s.
+- `user` and `assistant` IPC messages become ordered `AgentMessage`s.
+- ADW context must be represented as `ContextBlock`, not flattened into ordinary user text at construction time.
+- Provider adapters decide how to compile instructions/context:
+  - OpenAI-compatible: instructions become system messages; context becomes a context user message ahead of conversation messages.
+  - Anthropic native (future): instructions can become top-level system; context can become content blocks.
+  - Gemini native (future): instructions can become `systemInstruction`; context can become `contents.parts`.
+
+### 4. Validation & Error Matrix
+
+- Unknown IPC role -> `LlmError::Failed` -> `ChatStreamEvent::Error { recoverable: true }`.
+- `tool` role before tool support is implemented -> recoverable provider error.
+- Unsupported content block for a provider -> recoverable provider error naming the block kind.
+- Missing API key -> still selects `MockStreamer`; no error.
+
+### 5. Good/Base/Bad Cases
+
+- Good: frontend sends text messages; service converts to `AgentRequest`; provider compiles from IR.
+- Base: no context blocks; request still compiles as ordinary text chat.
+- Bad: a provider adapter accepts `ChatRequest` directly, leaking IPC shape into provider-specific code.
+
+### 6. Tests Required
+
+- `ChatRequest` conversion preserves user/assistant order and moves system/developer into instructions.
+- Instruction blocks and context blocks remain distinct.
+- OpenAI-compatible compile emits separate instruction/context/messages in stable order.
+- Unsupported roles/content blocks return recoverable errors.
+- Existing mock streaming, cancellation, persistence, and OpenAI env fallback tests remain green.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+Passing `ChatRequest` directly into a provider adapter and letting each provider reinterpret free-form role/content strings.
+
+#### Correct
+
+Convert once into `AgentRequest`, then let each provider compile the same semantic IR into its own wire shape.
+
+## Agent Loop Forward Contract
+
+Agent Loop is the next control-flow layer on top of the provider-neutral model. The detailed design lives in `docs/agent-loop-design.md`; this section records the code-level constraints that future implementation must follow.
+
+### 1. Layering
+
+- Add loop orchestration in `src-tauri/src/chat/loop_service.rs` or an equivalently scoped module.
+- Add tool registry/execution code in `src-tauri/src/chat/tools.rs` or an equivalently scoped module.
+- Keep provider adapters focused on protocol compilation and stream normalization only.
+- Do not execute ADW tools from `openai.rs`, future Anthropic/Gemini adapters, or `provider.rs`.
+- Do not grow `commands.rs` into the loop engine. IPC commands may start/cancel a loop, but loop state belongs in the loop layer.
+
+### 2. Required Loop Concepts
+
+- `AgentLoopInput`: user message, optional session id, selected ADW context, loop config.
+- `AgentLoopState`: conversation, instructions, context, step index, total tool calls, status.
+- `LoopConfig`: max steps, max tool calls per step, max total tool calls, timeout, destructive-tool policy, tool-error policy.
+- `LoopStopReason`: final answer, canceled, max steps, max tool calls, timeout, provider error, tool error, unsupported tool, confirmation required.
+- `ModelEvent`: provider-neutral internal model stream event, including tool call start/delta/done.
+- `ToolDefinition` / `ToolExecutionResult`: schema-bound tool contract and bounded result.
+
+### 3. Safety Rules
+
+- The model may only call tools returned by the active `ToolRegistry`.
+- First auto-executable tools must be read-only.
+- Write/destructive actions must return a confirmation proposal instead of executing.
+- Every tool input must be schema-validated before execution.
+- Every tool output must have a length budget before it is fed back into the model.
+- Tool calls/results must be represented through `ContentBlock::ToolCall` and `ContentBlock::ToolResult`.
+
+### 4. Tests Required
+
+- Model-only loop path remains equivalent to current single-turn chat.
+- Model-tool-model path appends tool call/result and reaches a final answer.
+- Max-step and max-tool-call limits stop runaway loops with structured reasons.
+- Unknown tool, invalid arguments, provider error, tool error, and cancellation are covered.
+- Provider adapters are tested for event normalization but not for tool execution.
+
+### 5. P0 Mock Loop Contract
+
+#### Scope / Trigger
+
+- Trigger: adding or changing the backend-only mock Agent Loop under `src-tauri/src/chat/`.
+- P0 owns loop state, stop reasons, fake read-only tool execution, and internal IR updates. It does not add an IPC command, a provider tool-call parser, real ADW tools, write tools, or a database migration.
+
+#### Signatures
+
+- `run_agent_loop(input: AgentLoopInput, runtime: AgentLoopRuntime<'_>) -> AgentLoopOutput`
+- `validate_tool_arguments(call: &ToolCall, input_schema_json: &str) -> Result<serde_json::Value, String>`
+
+#### Contracts
+
+- Resolve the active `ToolDefinition` before execution. Parse both the tool arguments and `input_schema_json`; P0 validates the supported schema subset: `type`, `enum`, object `required`, `properties`, and `additionalProperties: false`.
+- When validation fails, do not call the registry. Append an error `ContentBlock::ToolResult` so a read-only loop may recover unless `stop_on_tool_error` is enabled.
+- Bound `ToolExecutionResult.content` to `ToolDefinition.output_budget.max_chars` before appending it as `ContentBlock::ToolResult`; add a warning when truncation occurs.
+- `LoopConfig.timeout_ms`, per-tool `timeout_ms`, and per-tool `max_calls_per_loop` are reserved P0 declarations. Do not claim they are enforced until the async provider/tool integration introduces the corresponding runtime checks.
+
+#### Validation & Error Matrix
+
+- Invalid arguments JSON or schema JSON -> error tool result; registry is not executed.
+- Missing required property, wrong supported type, enum mismatch, or unexpected property -> error tool result; registry is not executed.
+- Unknown tool -> `LoopStopReason::UnsupportedTool`.
+- Confirmation/destructive tool -> `LoopStopReason::ConfirmationRequired`; registry is not executed.
+- Output larger than its character budget -> truncated tool result with a warning, then the next model step receives only the bounded content.
+
+#### Good / Base / Bad Cases
+
+- Good: a registered read-only tool receives schema-valid arguments, returns bounded content, and the next model step produces the final answer.
+- Base: schema `{}` allows any valid JSON value without requiring object fields.
+- Bad: executing raw arguments without schema validation or feeding unbounded tool output back into the model.
+
+#### Tests Required
+
+- Assert model-only final text is also stored as assistant content.
+- Assert invalid JSON and schema-invalid arguments append a tool result and skip registry execution.
+- Assert a tool result exceeding its budget is truncated before the next `AgentRequest`.
+- Assert cancellation before and during a model step returns `LoopStopReason::Canceled`.
+
+#### Wrong vs Correct
+
+**Wrong:** call `ToolRegistry::execute` after only parsing JSON, or append its raw result directly to the conversation.
+
+**Correct:** resolve the definition, validate arguments against the supported schema contract, execute only safe tools, and bound the resulting content before the next model step.
 
 ## Local-First And Degradation
 

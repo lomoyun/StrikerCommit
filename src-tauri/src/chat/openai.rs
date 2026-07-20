@@ -18,7 +18,10 @@ use futures::sink::SinkExt;
 use futures::stream::StreamExt;
 use tokio_util::sync::CancellationToken;
 
-use crate::chat::types::{ChatRequest, ChatStreamEvent, LlmError, Message};
+use crate::chat::model::{
+    AgentMessage, AgentRequest, AgentRole, ContentBlock, ContextBlock, ProviderCapabilities,
+};
+use crate::chat::types::{ChatStreamEvent, LlmError};
 
 const OPENAI_CHANNEL_CAPACITY: usize = 32;
 const DEFAULT_OPENAI_BASE_URL: &str = "https://api.openai.com/v1";
@@ -54,7 +57,7 @@ impl OpenAiStreamer {
 
     pub(crate) fn build_stream(
         &self,
-        req: ChatRequest,
+        req: AgentRequest,
         cancel: CancellationToken,
     ) -> Result<futures::stream::BoxStream<'static, ChatStreamEvent>, LlmError> {
         let request = build_openai_request(req, &self.model)?;
@@ -68,9 +71,13 @@ impl OpenAiStreamer {
 }
 
 impl crate::chat::provider::LlmStreamer for OpenAiStreamer {
+    fn capabilities(&self) -> ProviderCapabilities {
+        ProviderCapabilities::text_with_context()
+    }
+
     fn stream(
         &self,
-        req: ChatRequest,
+        req: AgentRequest,
         cancel: CancellationToken,
     ) -> Result<futures::stream::BoxStream<'static, ChatStreamEvent>, LlmError> {
         self.build_stream(req, cancel)
@@ -108,12 +115,21 @@ async fn produce_openai_stream(
 }
 
 async fn handle_openai_chunk(
-    item: Option<Result<async_openai::types::chat::CreateChatCompletionStreamResponse, async_openai::error::OpenAIError>>,
+    item: Option<
+        Result<
+            async_openai::types::chat::CreateChatCompletionStreamResponse,
+            async_openai::error::OpenAIError,
+        >,
+    >,
     tx: &mut mpsc::Sender<ChatStreamEvent>,
     full_text: &mut String,
 ) -> bool {
     let Some(chunk) = item else {
-        let _ = tx.send(ChatStreamEvent::Done { full_text: full_text.clone() }).await;
+        let _ = tx
+            .send(ChatStreamEvent::Done {
+                full_text: full_text.clone(),
+            })
+            .await;
         return false;
     };
     match chunk {
@@ -148,32 +164,90 @@ async fn send_openai_response(
     true
 }
 
-fn build_openai_request(
-    req: ChatRequest,
+pub(crate) fn build_openai_request(
+    req: AgentRequest,
     default_model: &str,
 ) -> Result<async_openai::types::chat::CreateChatCompletionRequest, LlmError> {
-    let model = req.model.unwrap_or_else(|| default_model.to_string());
+    let model = req
+        .config
+        .model
+        .clone()
+        .unwrap_or_else(|| default_model.to_string());
     CreateChatCompletionRequestArgs::default()
         .model(model)
-        .messages(to_openai_messages(req.messages)?)
+        .messages(to_openai_messages(req)?)
         .build()
         .map_err(|error| LlmError::Failed(format!("invalid chat request: {error}")))
 }
 
-fn to_openai_messages(messages: Vec<Message>) -> Result<Vec<ChatCompletionRequestMessage>, LlmError> {
-    messages
-        .into_iter()
-        .map(to_openai_message)
-        .collect::<Result<Vec<_>, _>>()
+fn to_openai_messages(req: AgentRequest) -> Result<Vec<ChatCompletionRequestMessage>, LlmError> {
+    let mut messages = Vec::new();
+    for instruction in req.instructions {
+        messages.push(ChatCompletionRequestMessage::System(system_message(
+            instruction.text,
+        )));
+    }
+    if let Some(context) = compile_context_message(req.context) {
+        messages.push(ChatCompletionRequestMessage::User(user_message(context)));
+    }
+    for message in req.messages {
+        messages.push(to_openai_message(message)?);
+    }
+    Ok(messages)
 }
 
-fn to_openai_message(message: Message) -> Result<ChatCompletionRequestMessage, LlmError> {
-    match message.role.as_str() {
-        "system" => Ok(ChatCompletionRequestMessage::System(system_message(message.content))),
-        "assistant" => Ok(ChatCompletionRequestMessage::Assistant(assistant_message(message.content))),
-        "user" => Ok(ChatCompletionRequestMessage::User(user_message(message.content))),
-        role => Err(LlmError::Failed(format!("unsupported chat role: {role}"))),
+fn to_openai_message(message: AgentMessage) -> Result<ChatCompletionRequestMessage, LlmError> {
+    let content = compile_content_blocks(message.content)?;
+    match message.role {
+        AgentRole::System | AgentRole::Developer => Ok(ChatCompletionRequestMessage::System(
+            system_message(content),
+        )),
+        AgentRole::Assistant => Ok(ChatCompletionRequestMessage::Assistant(assistant_message(
+            content,
+        ))),
+        AgentRole::User => Ok(ChatCompletionRequestMessage::User(user_message(content))),
+        AgentRole::Tool => Err(LlmError::Failed(
+            "OpenAI-compatible text chat adapter does not support tool messages yet".to_string(),
+        )),
     }
+}
+
+fn compile_context_message(context: Vec<ContextBlock>) -> Option<String> {
+    if context.is_empty() {
+        return None;
+    }
+    Some(
+        context
+            .into_iter()
+            .map(format_context_block)
+            .collect::<Vec<_>>()
+            .join("\n\n"),
+    )
+}
+
+fn format_context_block(block: ContextBlock) -> String {
+    let title = block.title.trim();
+    if title.is_empty() {
+        return block.text;
+    }
+    format!("[{}]\n{}", title, block.text)
+}
+
+fn compile_content_blocks(blocks: Vec<ContentBlock>) -> Result<String, LlmError> {
+    let mut parts = Vec::new();
+    for block in blocks {
+        match block {
+            ContentBlock::Text(text) => parts.push(text),
+            ContentBlock::Context(context) => parts.push(format_context_block(context)),
+            other => {
+                return Err(LlmError::Failed(format!(
+                    "OpenAI-compatible text chat adapter does not support {} blocks yet",
+                    other.kind()
+                )));
+            }
+        }
+    }
+    Ok(parts.join("\n\n"))
 }
 
 fn system_message(content: String) -> ChatCompletionRequestSystemMessage {
