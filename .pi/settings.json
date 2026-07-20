@@ -4,7 +4,8 @@
     "./extensions/trellis/index.ts"
   ],
   "skills": [
-    "./skills"
+    "./skills",
+    "+skills\\trellis-check\\SKILL.md"
   ],
   "prompts": [
     "./prompts"
@@ -13,7 +14,9 @@
     {
       "source": "npm:pi-subagents",
       "extensions": [],
-      "skills": [],
+      "skills": [
+        "+skills\\pi-subagents\\SKILL.md"
+      ],
       "prompts": [],
       "themes": []
     }
