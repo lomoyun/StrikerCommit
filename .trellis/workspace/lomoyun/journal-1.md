@@ -430,3 +430,38 @@ Implemented the manual Activity user flow with Start Activity, Capture Snapshot,
 
 - 未做：`tauri:dev` 端到端验证（设 `ADW_LLM_API_KEY` 走真 LLM，不设走 mock）；流式/停止/历史持久化手动验证。
 - 后续：工具循环（agent 调 ADW 能力）、自主操作、Claude 原生 API（选了 async-openai，锁 OpenAI schema）。
+
+
+## Session 11: 完成智能体模型与P0工具循环
+
+**Date**: 2026-07-20
+**Task**: 完成智能体模型与P0工具循环
+**Branch**: `lomoyun`
+
+### Summary
+
+完成 provider-neutral 模型与 P0 Mock Loop，补齐工具参数和输出预算校验及取消测试；整理 Rust 格式、Pi 配置与协作说明。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c6fb3c1` | (see git log) |
+| `dedd018` | (see git log) |
+| `06afdf3` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
