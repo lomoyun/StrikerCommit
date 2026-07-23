@@ -11,6 +11,7 @@
 // for the PRD and research notes.
 
 pub mod commands;
+pub mod loop_events;
 pub mod loop_service;
 pub mod loop_types;
 pub mod model;
@@ -30,6 +31,8 @@ mod loop_tests;
 mod model_tests;
 #[cfg(test)]
 mod provider_tests;
+#[cfg(test)]
+mod runtime_tests;
 #[cfg(test)]
 mod service_model_tests;
 #[cfg(test)]

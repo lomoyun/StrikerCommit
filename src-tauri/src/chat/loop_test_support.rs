@@ -1,46 +1,119 @@
 use std::cell::RefCell;
 use std::collections::VecDeque;
+use std::sync::Mutex;
 
+use futures::stream::{self, BoxStream, StreamExt};
 use tokio_util::sync::CancellationToken;
 
 use crate::chat::loop_service::{
-    run_agent_loop, AgentLoopInput, AgentLoopOutput, AgentLoopRuntime, LoopModel,
+    run_agent_loop, AgentLoopInput, AgentLoopOutput, AgentLoopRuntime, LoopEventSink,
 };
-use crate::chat::model::{AgentRequest, ContentBlock};
+use crate::chat::model::{AgentRequest, ContentBlock, ProviderCapabilities};
 use crate::chat::model_event::{ModelEvent, ModelStepFailure, ModelStepOutput};
+use crate::chat::provider::ModelProvider;
 use crate::chat::tools::{ToolCall, ToolDefinition, ToolExecutionResult, ToolRegistry, ToolSafety};
+use crate::chat::types::{ChatStreamEvent, LlmError};
 
 pub struct ScriptedModel {
-    steps: VecDeque<Result<ModelStepOutput, ModelStepFailure>>,
-    pub requests: Vec<AgentRequest>,
+    steps: Mutex<VecDeque<Result<ModelStepOutput, ModelStepFailure>>>,
+    requests: Mutex<Vec<AgentRequest>>,
+    definitions: Mutex<Vec<Vec<ToolDefinition>>>,
 }
 
 impl ScriptedModel {
     pub fn new(steps: Vec<Result<ModelStepOutput, ModelStepFailure>>) -> Self {
         Self {
-            steps: VecDeque::from(steps),
-            requests: Vec::new(),
+            steps: Mutex::new(VecDeque::from(steps)),
+            requests: Mutex::new(Vec::new()),
+            definitions: Mutex::new(Vec::new()),
         }
+    }
+
+    pub fn requests(&self) -> Vec<AgentRequest> {
+        self.requests.lock().expect("requests lock").clone()
+    }
+
+    pub fn definitions(&self) -> Vec<Vec<ToolDefinition>> {
+        self.definitions.lock().expect("definitions lock").clone()
     }
 }
 
-impl LoopModel for ScriptedModel {
-    fn run_step(
-        &mut self,
-        request: AgentRequest,
-        cancel: &CancellationToken,
-    ) -> Result<ModelStepOutput, ModelStepFailure> {
-        if cancel.is_cancelled() {
-            return Err(ModelStepFailure::Canceled);
+impl ModelProvider for ScriptedModel {
+    fn capabilities(&self) -> ProviderCapabilities {
+        ProviderCapabilities {
+            text: true,
+            context: true,
+            tools: true,
+            multimodal: false,
         }
-        self.requests.push(request);
-        self.steps.pop_front().unwrap_or_else(|| {
-            Err(ModelStepFailure::ProviderError {
-                code: "NoScript".to_string(),
-                message: "no scripted model step".to_string(),
-                recoverable: true,
-            })
-        })
+    }
+
+    fn stream_step(
+        &self,
+        request: AgentRequest,
+        tools: Vec<ToolDefinition>,
+        cancel: CancellationToken,
+    ) -> Result<BoxStream<'static, ModelEvent>, LlmError> {
+        self.requests.lock().expect("requests lock").push(request);
+        self.definitions
+            .lock()
+            .expect("definitions lock")
+            .push(tools);
+        if cancel.is_cancelled() {
+            return Ok(stream::iter(vec![ModelEvent::Canceled]).boxed());
+        }
+        let step = self
+            .steps
+            .lock()
+            .expect("steps lock")
+            .pop_front()
+            .unwrap_or_else(|| {
+                Err(ModelStepFailure::ProviderError {
+                    code: "NoScript".to_string(),
+                    message: "no scripted model step".to_string(),
+                    recoverable: true,
+                })
+            });
+        Ok(stream::iter(events_for_step(step)).boxed())
+    }
+}
+
+fn events_for_step(step: Result<ModelStepOutput, ModelStepFailure>) -> Vec<ModelEvent> {
+    match step {
+        Ok(step) => {
+            let mut events = Vec::new();
+            if !step.assistant_text.is_empty() {
+                events.push(ModelEvent::Delta {
+                    text: step.assistant_text,
+                });
+            }
+            for call in step.tool_calls {
+                events.push(ModelEvent::ToolCallStart {
+                    id: call.id.clone(),
+                    name: call.name.clone(),
+                });
+                events.push(ModelEvent::ToolCallDone {
+                    id: call.id,
+                    name: call.name,
+                    arguments_json: call.arguments_json,
+                });
+            }
+            if let Some(usage) = step.usage {
+                events.push(ModelEvent::Usage(usage));
+            }
+            events.push(ModelEvent::Done);
+            events
+        }
+        Err(ModelStepFailure::Canceled) => vec![ModelEvent::Canceled],
+        Err(ModelStepFailure::ProviderError {
+            code,
+            message,
+            recoverable,
+        }) => vec![ModelEvent::Error {
+            code,
+            message,
+            recoverable,
+        }],
     }
 }
 
@@ -74,6 +147,23 @@ impl ToolRegistry for FakeRegistry {
         self.results.borrow_mut().pop_front().unwrap_or_else(|| {
             ToolExecutionResult::error(&call.id, &call.name, "missing fake result")
         })
+    }
+}
+
+#[derive(Default)]
+pub struct RecordingSink {
+    events: RefCell<Vec<ChatStreamEvent>>,
+}
+
+impl RecordingSink {
+    pub fn events(&self) -> Vec<ChatStreamEvent> {
+        self.events.borrow().clone()
+    }
+}
+
+impl LoopEventSink for RecordingSink {
+    fn send(&self, event: ChatStreamEvent) {
+        self.events.borrow_mut().push(event);
     }
 }
 
@@ -119,18 +209,33 @@ pub fn tool_step(call: ToolCall) -> Result<ModelStepOutput, ModelStepFailure> {
 
 pub fn output_for(
     input: AgentLoopInput,
-    model: &mut ScriptedModel,
+    model: &ScriptedModel,
     registry: &FakeRegistry,
     cancel: CancellationToken,
 ) -> AgentLoopOutput {
-    run_agent_loop(
-        input,
-        AgentLoopRuntime {
-            model,
-            tools: registry,
-            cancel,
-        },
-    )
+    output_for_with_sink(input, model, registry, cancel, None)
+}
+
+pub fn output_for_with_sink(
+    input: AgentLoopInput,
+    model: &ScriptedModel,
+    registry: &FakeRegistry,
+    cancel: CancellationToken,
+    sink: Option<&dyn LoopEventSink>,
+) -> AgentLoopOutput {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("test runtime")
+        .block_on(run_agent_loop(
+            input,
+            AgentLoopRuntime {
+                provider: model,
+                tools: registry,
+                cancel,
+                sink,
+            },
+        ))
 }
 
 pub fn has_tool_call(blocks: &[ContentBlock], name: &str) -> bool {

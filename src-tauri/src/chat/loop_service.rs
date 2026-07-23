@@ -1,62 +1,130 @@
 #![allow(dead_code)]
 
+use futures::StreamExt;
+use tokio::time::{sleep_until, Instant};
 use tokio_util::sync::CancellationToken;
 
+pub use crate::chat::loop_events::LoopEventSink;
+use crate::chat::loop_events::{
+    finish, finish_empty, finish_step_failure, merge_usage, provider_failure, send_event,
+};
 pub use crate::chat::loop_types::{
-    AgentLoopInput, AgentLoopOutput, AgentLoopState, AgentLoopStatus, LoopConfig, LoopStopReason,
+    AgentLoopInput, AgentLoopOutput, AgentLoopState, AgentLoopStatus, LoopStopReason,
 };
 use crate::chat::model::{
     AgentMessage, AgentMetadata, AgentRequest, AgentRole, ContentBlock, GenerationConfig,
 };
-use crate::chat::model_event::{ModelStepFailure, ModelStepOutput};
+use crate::chat::model_event::{ModelEvent, ModelStepFailure, ModelStepOutput};
+use crate::chat::provider::ModelProvider;
 use crate::chat::tool_loop::{check_tool_limits, execute_tool_calls, ToolLoopRuntime};
-use crate::chat::tools::ToolRegistry;
-
-pub trait LoopModel {
-    fn run_step(
-        &mut self,
-        request: AgentRequest,
-        cancel: &CancellationToken,
-    ) -> Result<ModelStepOutput, ModelStepFailure>;
-}
+use crate::chat::tools::{ToolDefinition, ToolRegistry};
+use crate::chat::types::ChatStreamEvent;
 
 pub struct AgentLoopRuntime<'a> {
-    pub model: &'a mut dyn LoopModel,
+    pub provider: &'a dyn ModelProvider,
     pub tools: &'a dyn ToolRegistry,
     pub cancel: CancellationToken,
+    pub sink: Option<&'a dyn LoopEventSink>,
 }
 
-pub fn run_agent_loop(input: AgentLoopInput, runtime: AgentLoopRuntime<'_>) -> AgentLoopOutput {
+pub async fn run_agent_loop(
+    input: AgentLoopInput,
+    runtime: AgentLoopRuntime<'_>,
+) -> AgentLoopOutput {
     let mut state = match initialize_state(input) {
         Ok(state) => state,
-        Err(reason) => return finish_empty(reason),
+        Err(reason) => return finish_empty(reason, runtime.sink),
     };
+    let deadline = state
+        .config
+        .timeout_ms
+        .map(|timeout| Instant::now() + std::time::Duration::from_millis(timeout));
+    let mut usage = None;
+    let mut visible_text = String::new();
 
     loop {
         if runtime.cancel.is_cancelled() {
-            return finish(state, LoopStopReason::Canceled, String::new());
+            return finish(
+                state,
+                LoopStopReason::Canceled,
+                visible_text,
+                usage,
+                runtime.sink,
+            );
+        }
+        if deadline.is_some_and(|value| Instant::now() >= value) {
+            return finish(
+                state,
+                LoopStopReason::Timeout,
+                visible_text,
+                usage,
+                runtime.sink,
+            );
         }
         if state.step_index >= state.config.max_steps {
-            return finish_max_steps(state);
+            let max_steps = state.config.max_steps;
+            return finish(
+                state,
+                LoopStopReason::MaxStepsReached { max_steps },
+                visible_text,
+                usage,
+                runtime.sink,
+            );
         }
 
         state.status = AgentLoopStatus::RunningModel;
         let request = build_agent_request(&state);
-        let step = match runtime.model.run_step(request, &runtime.cancel) {
+        let definitions = visible_tool_definitions(runtime.provider, runtime.tools);
+        let step = match run_model_step(
+            runtime.provider,
+            request,
+            definitions,
+            &runtime.cancel,
+            deadline,
+            runtime.sink,
+        )
+        .await
+        {
             Ok(step) => step,
-            Err(failure) => return finish_step_failure(state, failure),
+            Err(StepRunError::TimedOut) => {
+                return finish(
+                    state,
+                    LoopStopReason::Timeout,
+                    visible_text,
+                    usage,
+                    runtime.sink,
+                )
+            }
+            Err(StepRunError::Model(failure)) => {
+                return finish_step_failure(state, failure, visible_text, usage, runtime.sink)
+            }
         };
-        if runtime.cancel.is_cancelled() {
-            return finish(state, LoopStopReason::Canceled, step.assistant_text);
-        }
 
+        if runtime.cancel.is_cancelled() {
+            visible_text.push_str(&step.assistant_text);
+            return finish(
+                state,
+                LoopStopReason::Canceled,
+                visible_text,
+                usage,
+                runtime.sink,
+            );
+        }
+        usage = merge_usage(usage, step.usage.clone());
+        visible_text.push_str(&step.assistant_text);
         state.step_index += 1;
         append_assistant_message(&mut state, &step);
         if step.tool_calls.is_empty() {
-            return finish(state, LoopStopReason::FinalAnswer, step.assistant_text);
+            return finish(
+                state,
+                LoopStopReason::FinalAnswer,
+                visible_text,
+                usage,
+                runtime.sink,
+            );
         }
         if let Some(reason) = check_tool_limits(&state, &step.tool_calls) {
-            return finish(state, reason, step.assistant_text);
+            return finish(state, reason, visible_text, usage, runtime.sink);
         }
 
         state.status = AgentLoopStatus::ExecutingTools;
@@ -66,9 +134,80 @@ pub fn run_agent_loop(input: AgentLoopInput, runtime: AgentLoopRuntime<'_>) -> A
             cancel: &runtime.cancel,
         };
         if let Some(reason) = execute_tool_calls(&mut state, &step.tool_calls, tool_runtime) {
-            return finish(state, reason, step.assistant_text);
+            return finish(state, reason, visible_text, usage, runtime.sink);
         }
     }
+}
+
+#[derive(Debug)]
+enum StepRunError {
+    Model(ModelStepFailure),
+    TimedOut,
+}
+
+async fn run_model_step(
+    provider: &dyn ModelProvider,
+    request: AgentRequest,
+    definitions: Vec<ToolDefinition>,
+    cancel: &CancellationToken,
+    deadline: Option<Instant>,
+    sink: Option<&dyn LoopEventSink>,
+) -> Result<ModelStepOutput, StepRunError> {
+    let mut stream = provider
+        .stream_step(request, definitions, cancel.clone())
+        .map_err(|error| StepRunError::Model(provider_failure(error)))?;
+    let mut events = Vec::new();
+
+    loop {
+        let event = next_model_event(&mut stream, cancel, deadline).await?;
+        let Some(event) = event else { break };
+        if let ModelEvent::Delta { text } = &event {
+            send_event(sink, ChatStreamEvent::Delta { text: text.clone() });
+        }
+        let terminal = matches!(
+            event,
+            ModelEvent::Done | ModelEvent::Canceled | ModelEvent::Error { .. }
+        );
+        events.push(event);
+        if terminal {
+            break;
+        }
+    }
+
+    ModelStepOutput::from_events(events).map_err(StepRunError::Model)
+}
+
+async fn next_model_event(
+    stream: &mut futures::stream::BoxStream<'static, ModelEvent>,
+    cancel: &CancellationToken,
+    deadline: Option<Instant>,
+) -> Result<Option<ModelEvent>, StepRunError> {
+    if let Some(deadline) = deadline {
+        tokio::select! {
+            _ = cancel.cancelled() => Err(StepRunError::Model(ModelStepFailure::Canceled)),
+            _ = sleep_until(deadline) => Err(StepRunError::TimedOut),
+            event = stream.next() => Ok(event),
+        }
+    } else {
+        tokio::select! {
+            _ = cancel.cancelled() => Err(StepRunError::Model(ModelStepFailure::Canceled)),
+            event = stream.next() => Ok(event),
+        }
+    }
+}
+
+fn visible_tool_definitions(
+    provider: &dyn ModelProvider,
+    registry: &dyn ToolRegistry,
+) -> Vec<ToolDefinition> {
+    if !provider.capabilities().tools {
+        return Vec::new();
+    }
+    registry
+        .list_definitions()
+        .into_iter()
+        .filter(|definition| definition.visible_to_model)
+        .collect()
 }
 
 fn initialize_state(input: AgentLoopInput) -> Result<AgentLoopState, LoopStopReason> {
@@ -111,89 +250,15 @@ fn append_assistant_message(state: &mut AgentLoopState, step: &ModelStepOutput) 
     if !step.assistant_text.is_empty() {
         content.push(ContentBlock::Text(step.assistant_text.clone()));
     }
-    for call in &step.tool_calls {
-        content.push(ContentBlock::ToolCall {
-            id: call.id.clone(),
-            name: call.name.clone(),
-            arguments_json: call.arguments_json.clone(),
-        });
-    }
+    content.extend(step.tool_calls.iter().map(|call| ContentBlock::ToolCall {
+        id: call.id.clone(),
+        name: call.name.clone(),
+        arguments_json: call.arguments_json.clone(),
+    }));
     if !content.is_empty() {
         state.conversation.push(AgentMessage {
             role: AgentRole::Assistant,
             content,
         });
-    }
-}
-
-fn finish_empty(reason: LoopStopReason) -> AgentLoopOutput {
-    let state = AgentLoopState {
-        conversation: Vec::new(),
-        instructions: Vec::new(),
-        context: Vec::new(),
-        step_index: 0,
-        total_tool_calls: 0,
-        status: status_for(&reason),
-        config: LoopConfig::default(),
-        session_id: None,
-        model: None,
-    };
-    AgentLoopOutput {
-        stop_reason: reason,
-        final_text: String::new(),
-        state,
-    }
-}
-
-fn finish(
-    mut state: AgentLoopState,
-    reason: LoopStopReason,
-    final_text: String,
-) -> AgentLoopOutput {
-    state.status = status_for(&reason);
-    AgentLoopOutput {
-        stop_reason: reason,
-        final_text,
-        state,
-    }
-}
-
-fn finish_max_steps(state: AgentLoopState) -> AgentLoopOutput {
-    let max_steps = state.config.max_steps;
-    finish(
-        state,
-        LoopStopReason::MaxStepsReached { max_steps },
-        String::new(),
-    )
-}
-
-fn finish_step_failure(state: AgentLoopState, failure: ModelStepFailure) -> AgentLoopOutput {
-    match failure {
-        ModelStepFailure::Canceled => finish(state, LoopStopReason::Canceled, String::new()),
-        ModelStepFailure::ProviderError {
-            code,
-            message,
-            recoverable,
-        } => finish(
-            state,
-            LoopStopReason::ProviderError {
-                code,
-                message,
-                recoverable,
-            },
-            String::new(),
-        ),
-    }
-}
-
-fn status_for(reason: &LoopStopReason) -> AgentLoopStatus {
-    match reason {
-        LoopStopReason::FinalAnswer => AgentLoopStatus::Final,
-        LoopStopReason::Canceled => AgentLoopStatus::Canceled,
-        LoopStopReason::ProviderError { .. }
-        | LoopStopReason::ToolError { .. }
-        | LoopStopReason::InvalidInput { .. }
-        | LoopStopReason::Timeout => AgentLoopStatus::Error,
-        _ => AgentLoopStatus::Stopped,
     }
 }

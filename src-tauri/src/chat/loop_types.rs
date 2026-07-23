@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 use crate::chat::model::{AgentMessage, ContextBlock, InstructionBlock};
+use crate::chat::model_event::TokenUsage;
 
 pub const DEFAULT_MAX_STEPS: u32 = 8;
 pub const DEFAULT_MAX_TOOL_CALLS_PER_STEP: u32 = 8;
@@ -115,4 +116,5 @@ pub struct AgentLoopOutput {
     pub stop_reason: LoopStopReason,
     pub final_text: String,
     pub state: AgentLoopState,
+    pub usage: Option<TokenUsage>,
 }

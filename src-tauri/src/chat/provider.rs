@@ -15,6 +15,8 @@ use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
 use crate::chat::model::{AgentRequest, AgentRole, ProviderCapabilities};
+use crate::chat::model_event::{ModelEvent, TokenUsage};
+use crate::chat::tools::ToolDefinition;
 use crate::chat::types::{ChatStreamEvent, LlmError};
 
 const MOCK_CHANNEL_CAPACITY: usize = 8;
@@ -37,6 +39,20 @@ pub trait LlmStreamer: Send + Sync {
     ) -> Result<BoxStream<'static, ChatStreamEvent>, LlmError>;
 }
 
+/// Provider-neutral streamed model step used by the Agent Runtime.
+/// Providers compile `AgentRequest` and normalize their wire events into
+/// `ModelEvent`; loop and tool execution stay outside provider adapters.
+pub trait ModelProvider: Send + Sync {
+    fn capabilities(&self) -> ProviderCapabilities;
+
+    fn stream_step(
+        &self,
+        req: AgentRequest,
+        tools: Vec<ToolDefinition>,
+        cancel: CancellationToken,
+    ) -> Result<BoxStream<'static, ModelEvent>, LlmError>;
+}
+
 // --- Mock implementation ---------------------------------------------------
 
 /// Deterministic mock streamer used for harness validation and as the
@@ -55,6 +71,15 @@ impl MockStreamer {
     ) -> BoxStream<'static, ChatStreamEvent> {
         let (tx, rx) = mpsc::channel::<ChatStreamEvent>(MOCK_CHANNEL_CAPACITY);
         tokio::spawn(Self::produce(req, tx, cancel));
+        rx.boxed()
+    }
+
+    fn build_model_stream(
+        req: AgentRequest,
+        cancel: CancellationToken,
+    ) -> BoxStream<'static, ModelEvent> {
+        let (tx, rx) = mpsc::channel::<ModelEvent>(MOCK_CHANNEL_CAPACITY);
+        tokio::spawn(Self::produce_model_events(req, tx, cancel));
         rx.boxed()
     }
 
@@ -103,6 +128,42 @@ impl MockStreamer {
             })
             .await;
     }
+    async fn produce_model_events(
+        req: AgentRequest,
+        mut tx: mpsc::Sender<ModelEvent>,
+        cancel: CancellationToken,
+    ) {
+        if !req
+            .messages
+            .iter()
+            .any(|message| message.role == AgentRole::User)
+        {
+            let _ = tx.send(ModelEvent::Done).await;
+            return;
+        }
+
+        let deltas: Vec<String> = Self::DELTAS
+            .iter()
+            .map(|part| (*part).to_string())
+            .collect();
+        let output_tokens = deltas.iter().map(|delta| delta.len() as u32).sum();
+        for text in deltas {
+            if !Self::await_step(&cancel).await {
+                let _ = tx.send(ModelEvent::Canceled).await;
+                return;
+            }
+            if tx.send(ModelEvent::Delta { text }).await.is_err() {
+                return;
+            }
+        }
+        let _ = tx
+            .send(ModelEvent::Usage(TokenUsage {
+                input_tokens: req.messages.len() as u32,
+                output_tokens,
+            }))
+            .await;
+        let _ = tx.send(ModelEvent::Done).await;
+    }
 
     async fn await_step(cancel: &CancellationToken) -> bool {
         tokio::select! {
@@ -123,6 +184,21 @@ impl LlmStreamer for MockStreamer {
         cancel: CancellationToken,
     ) -> Result<BoxStream<'static, ChatStreamEvent>, LlmError> {
         Ok(Self::build_stream(req, cancel))
+    }
+}
+
+impl ModelProvider for MockStreamer {
+    fn capabilities(&self) -> ProviderCapabilities {
+        ProviderCapabilities::text_with_context()
+    }
+
+    fn stream_step(
+        &self,
+        req: AgentRequest,
+        _tools: Vec<ToolDefinition>,
+        cancel: CancellationToken,
+    ) -> Result<BoxStream<'static, ModelEvent>, LlmError> {
+        Ok(Self::build_model_stream(req, cancel))
     }
 }
 

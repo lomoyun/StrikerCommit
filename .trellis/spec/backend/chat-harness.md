@@ -169,6 +169,73 @@ Agent Loop is the next control-flow layer on top of the provider-neutral model. 
 
 **Correct:** resolve the definition, validate arguments against the supported schema contract, execute only safe tools, and bound the resulting content before the next model step.
 
+## Async Agent Runtime Contract
+
+### 1. Scope / Trigger
+
+- Trigger: production or test code that streams a model step, runs the Agent Loop, projects loop events, or changes loop limits/cancellation.
+- The Runtime consumes provider-neutral `ModelEvent`s. Provider wire parsing remains in adapters; tool execution remains in `ToolRegistry`.
+
+### 2. Signatures
+
+```rust
+trait ModelProvider: Send + Sync {
+    fn capabilities(&self) -> ProviderCapabilities;
+    fn stream_step(
+        &self,
+        request: AgentRequest,
+        tools: Vec<ToolDefinition>,
+        cancel: CancellationToken,
+    ) -> Result<BoxStream<'static, ModelEvent>, LlmError>;
+}
+
+async fn run_agent_loop(
+    input: AgentLoopInput,
+    runtime: AgentLoopRuntime<'_>,
+) -> AgentLoopOutput;
+```
+
+`AgentLoopRuntime` contains a `ModelProvider`, `ToolRegistry`, cancellation token, and optional compatibility event sink. `AgentLoopOutput` contains the stop reason, accumulated visible text, final state, and aggregated usage.
+
+### 3. Contracts
+
+- A no-tool chat is a one-step run through the same async Runtime.
+- Only definitions with `visible_to_model = true` are passed, and only when `ProviderCapabilities.tools` is true.
+- Text deltas may be forwarded incrementally; usage is summed across steps and emitted once before the single terminal compatibility event.
+- Assistant tool calls and tool results stay as structured `ContentBlock`s between steps.
+- Provider adapters never decide loop continuation and never execute tools.
+- `LoopConfig.timeout_ms` is an overall Runtime deadline for model streaming; tool implementations add their own bounded execution in the production registry.
+
+### 4. Validation & Error Matrix
+
+- Empty user input -> `InvalidInput` and one recoverable compatibility error.
+- Canceled token before/during a stream -> `Canceled`; no not-yet-started tool executes.
+- Overall deadline reached -> `Timeout` / `AgentTimeout`.
+- Provider stream build/event failure -> `ProviderError` preserving code/message/recoverability.
+- Max-step/tool limits -> explicit stop reason and one terminal error.
+- Confirmation/destructive definition -> `ConfirmationRequired`; registry is not executed.
+
+### 5. Good / Base / Bad Cases
+
+- Good: provider emits tool-call events, Runtime appends the call, executes a registered safe tool, appends its result, and streams the final model answer.
+- Base: Mock provider emits text, usage, and done; Runtime produces the same visible local-first answer.
+- Bad: a service consumes OpenAI chunks directly, a provider invokes the registry, or separate chat and loop orchestrators implement different cancellation semantics.
+
+### 6. Tests Required
+
+- Model-only and model-tool-model paths.
+- Fragmented tool events assembling into structured calls.
+- Cancellation before and during model streaming.
+- Overall timeout plus max-step/per-step/total-tool limits.
+- Aggregated multi-step usage and exactly one terminal compatibility event.
+- Mock deltas/fallback and existing persistence-facing behavior remain green.
+
+### 7. Wrong vs Correct
+
+**Wrong:** keep `LlmStreamer -> ChatStreamEvent` as the production model contract while a second synchronous `LoopModel` drives tools.
+
+**Correct:** providers stream normalized `ModelEvent`s into one async Runtime; a separate projection boundary converts Runtime progress/outcomes to the current IPC event shape.
+
 ## Local-First And Degradation
 
 - No `ADW_LLM_API_KEY` -> `MockStreamer` is selected automatically. The harness works with no network and no credentials.
