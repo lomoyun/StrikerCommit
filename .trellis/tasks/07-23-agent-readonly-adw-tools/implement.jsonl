@@ -1,0 +1,4 @@
+{"file":".trellis/spec/backend/index.md","reason":"Backend service and module conventions for production tools."}
+{"file":".trellis/spec/backend/chat-harness.md","reason":"Tool registry safety, schema, and Runtime ownership rules."}
+{"file":".trellis/spec/backend/database-guidelines.md","reason":"Review session and turn data access must reuse safe storage patterns."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Normalize repository/storage/tool failures without panics."}

@@ -1,0 +1,4 @@
+{"file":".trellis/spec/backend/index.md","reason":"Backend architecture and pre-development requirements for the parent integration review."}
+{"file":".trellis/spec/backend/chat-harness.md","reason":"Existing chat harness contracts and provider/runtime conventions."}
+{"file":".trellis/spec/shared/index.md","reason":"Cross-layer IPC and shared contract guidance."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Parent task spans backend Runtime and optional frontend request context."}

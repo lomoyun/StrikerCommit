@@ -1,0 +1,4 @@
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Backend tests, lint, and maintainability checks."}
+{"file":".trellis/spec/backend/database-guidelines.md","reason":"Verify safe scoped session/turn data access."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Verify invalid scope, arguments, and service failures."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Ensure tools reuse repository and storage services."}

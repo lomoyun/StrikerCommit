@@ -1,0 +1,4 @@
+{"file":".trellis/spec/backend/index.md","reason":"Backend pre-development conventions for Runtime refactoring."}
+{"file":".trellis/spec/backend/chat-harness.md","reason":"Canonical chat provider, streaming, cancellation, and persistence boundaries."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Runtime stop reasons and recoverable provider/tool failures."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Avoid retaining duplicate chat and loop orchestration paths."}

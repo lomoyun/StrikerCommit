@@ -1,0 +1,5 @@
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Full backend quality and regression gate."}
+{"file":".trellis/spec/backend/chat-harness.md","reason":"Verify single Runtime path and unchanged chat semantics."}
+{"file":".trellis/spec/frontend/quality-guidelines.md","reason":"Frontend type-check and hook regression expectations."}
+{"file":".trellis/spec/frontend/type-safety.md","reason":"Verify Rust/TypeScript request and event parity."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check command-to-provider-to-tool-to-UI data flow."}
