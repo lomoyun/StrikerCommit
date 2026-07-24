@@ -236,6 +236,59 @@ async fn run_agent_loop(
 
 **Correct:** providers stream normalized `ModelEvent`s into one async Runtime; a separate projection boundary converts Runtime progress/outcomes to the current IPC event shape.
 
+## OpenAI-Compatible Tool Protocol
+
+### 1. Scope / Trigger
+
+- Trigger: changing OpenAI-compatible tool definitions, assistant tool-call history, tool-result messages, or streamed tool-call parsing.
+- `openai_request.rs` owns request/message compilation; `openai_model.rs` owns `ModelProvider` streaming and event normalization; neither executes tools.
+
+### 2. Signatures
+
+```rust
+fn build_openai_request_with_tools(
+    request: AgentRequest,
+    default_model: &str,
+    tools: Vec<ToolDefinition>,
+) -> Result<CreateChatCompletionRequest, LlmError>;
+```
+
+`OpenAiStreamer` implements `ModelProvider::stream_step` and advertises `ProviderCapabilities { tools: true, .. }`.
+
+### 3. Contracts
+
+- `ToolDefinition` compiles to an OpenAI function tool; invalid schema JSON fails before network I/O.
+- Assistant `ContentBlock::ToolCall` compiles to `assistant.tool_calls`; tool-role `ContentBlock::ToolResult` compiles to a tool message with the same `tool_call_id`.
+- Text-only requests omit the tools array. Tool-enabled requests use automatic tool choice and request streamed usage.
+- Streamed calls are keyed by `(choice_index, tool_index)` and preserve provider call IDs while assembling split name/argument chunks.
+- Stream completion emits exactly one `ToolCallDone` per complete call, followed by `Done`.
+
+### 4. Validation & Error Matrix
+
+- Invalid tool schema -> `LlmError::Failed` naming the tool.
+- Unsupported role/content combination -> recoverable provider conversion error naming the block kind.
+- Tool call missing ID or name at stream completion -> `AiProviderInvalidToolCall`, recoverable, no panic.
+- Provider transport/API failure -> normalized `ModelEvent::Error`; cancellation -> `ModelEvent::Canceled`.
+
+### 5. Good / Base / Bad Cases
+
+- Good: two interleaved streamed function calls assemble by index into two stable calls with complete JSON arguments.
+- Base: no tools and text-only messages compile and stream exactly as before.
+- Bad: flatten tool results into user text, identify calls by arrival order alone, or execute registry code in `openai_model.rs`.
+
+### 6. Tests Required
+
+- Request serialization asserts function name/schema, assistant call ID, and matching tool-result ID.
+- Split/interleaved chunk tests assert final call count, IDs, names, and complete arguments.
+- Empty assistant text with valid tool calls succeeds.
+- Invalid schema, unsupported blocks, and incomplete streamed calls return recoverable errors.
+
+### 7. Wrong vs Correct
+
+**Wrong:** parse OpenAI tool chunks in loop/service code or pass raw OpenAI message structs into `AgentLoopState`.
+
+**Correct:** normalize provider chunks to `ModelEvent`, keep `ContentBlock::ToolCall/ToolResult` in the IR, and let the Runtime decide whether to execute and continue.
+
 ## Local-First And Degradation
 
 - No `ADW_LLM_API_KEY` -> `MockStreamer` is selected automatically. The harness works with no network and no credentials.

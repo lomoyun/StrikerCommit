@@ -7,23 +7,17 @@
 // through `ChatStreamEvent` on a `futures::mpsc` channel.
 
 use async_openai::config::OpenAIConfig;
-use async_openai::types::chat::{
-    ChatCompletionRequestAssistantMessage, ChatCompletionRequestMessage,
-    ChatCompletionRequestSystemMessage, ChatCompletionRequestUserMessage,
-    CreateChatCompletionRequestArgs,
-};
 use async_openai::Client;
 use futures::channel::mpsc;
 use futures::sink::SinkExt;
 use futures::stream::StreamExt;
 use tokio_util::sync::CancellationToken;
 
-use crate::chat::model::{
-    AgentMessage, AgentRequest, AgentRole, ContentBlock, ContextBlock, ProviderCapabilities,
-};
+use crate::chat::model::{AgentRequest, ProviderCapabilities};
+pub(crate) use crate::chat::openai_request::build_openai_request;
 use crate::chat::types::{ChatStreamEvent, LlmError};
 
-const OPENAI_CHANNEL_CAPACITY: usize = 32;
+pub(crate) const OPENAI_CHANNEL_CAPACITY: usize = 32;
 const DEFAULT_OPENAI_BASE_URL: &str = "https://api.openai.com/v1";
 const DEFAULT_OPENAI_MODEL: &str = "gpt-4o-mini";
 
@@ -33,8 +27,8 @@ const DEFAULT_OPENAI_MODEL: &str = "gpt-4o-mini";
 /// - `ADW_LLM_BASE_URL`: optional; defaults to OpenAI's v1 API base.
 /// - `ADW_LLM_MODEL`: optional default model when `ChatRequest.model` is empty.
 pub struct OpenAiStreamer {
-    client: Client<OpenAIConfig>,
-    model: String,
+    pub(crate) client: Client<OpenAIConfig>,
+    pub(crate) model: String,
 }
 
 impl OpenAiStreamer {
@@ -164,114 +158,7 @@ async fn send_openai_response(
     true
 }
 
-pub(crate) fn build_openai_request(
-    req: AgentRequest,
-    default_model: &str,
-) -> Result<async_openai::types::chat::CreateChatCompletionRequest, LlmError> {
-    let model = req
-        .config
-        .model
-        .clone()
-        .unwrap_or_else(|| default_model.to_string());
-    CreateChatCompletionRequestArgs::default()
-        .model(model)
-        .messages(to_openai_messages(req)?)
-        .build()
-        .map_err(|error| LlmError::Failed(format!("invalid chat request: {error}")))
-}
-
-fn to_openai_messages(req: AgentRequest) -> Result<Vec<ChatCompletionRequestMessage>, LlmError> {
-    let mut messages = Vec::new();
-    for instruction in req.instructions {
-        messages.push(ChatCompletionRequestMessage::System(system_message(
-            instruction.text,
-        )));
-    }
-    if let Some(context) = compile_context_message(req.context) {
-        messages.push(ChatCompletionRequestMessage::User(user_message(context)));
-    }
-    for message in req.messages {
-        messages.push(to_openai_message(message)?);
-    }
-    Ok(messages)
-}
-
-fn to_openai_message(message: AgentMessage) -> Result<ChatCompletionRequestMessage, LlmError> {
-    let content = compile_content_blocks(message.content)?;
-    match message.role {
-        AgentRole::System | AgentRole::Developer => Ok(ChatCompletionRequestMessage::System(
-            system_message(content),
-        )),
-        AgentRole::Assistant => Ok(ChatCompletionRequestMessage::Assistant(assistant_message(
-            content,
-        ))),
-        AgentRole::User => Ok(ChatCompletionRequestMessage::User(user_message(content))),
-        AgentRole::Tool => Err(LlmError::Failed(
-            "OpenAI-compatible text chat adapter does not support tool messages yet".to_string(),
-        )),
-    }
-}
-
-fn compile_context_message(context: Vec<ContextBlock>) -> Option<String> {
-    if context.is_empty() {
-        return None;
-    }
-    Some(
-        context
-            .into_iter()
-            .map(format_context_block)
-            .collect::<Vec<_>>()
-            .join("\n\n"),
-    )
-}
-
-fn format_context_block(block: ContextBlock) -> String {
-    let title = block.title.trim();
-    if title.is_empty() {
-        return block.text;
-    }
-    format!("[{}]\n{}", title, block.text)
-}
-
-fn compile_content_blocks(blocks: Vec<ContentBlock>) -> Result<String, LlmError> {
-    let mut parts = Vec::new();
-    for block in blocks {
-        match block {
-            ContentBlock::Text(text) => parts.push(text),
-            ContentBlock::Context(context) => parts.push(format_context_block(context)),
-            other => {
-                return Err(LlmError::Failed(format!(
-                    "OpenAI-compatible text chat adapter does not support {} blocks yet",
-                    other.kind()
-                )));
-            }
-        }
-    }
-    Ok(parts.join("\n\n"))
-}
-
-fn system_message(content: String) -> ChatCompletionRequestSystemMessage {
-    ChatCompletionRequestSystemMessage {
-        content: content.into(),
-        ..Default::default()
-    }
-}
-
-fn assistant_message(content: String) -> ChatCompletionRequestAssistantMessage {
-    ChatCompletionRequestAssistantMessage {
-        content: Some(content.into()),
-        ..Default::default()
-    }
-}
-
-fn user_message(content: String) -> ChatCompletionRequestUserMessage {
-    ChatCompletionRequestUserMessage {
-        content: content.into(),
-        ..Default::default()
-    }
-}
-
-fn map_openai_error(error: async_openai::error::OpenAIError) -> LlmError {
+pub(crate) fn map_openai_error(error: async_openai::error::OpenAIError) -> LlmError {
     match error {
         async_openai::error::OpenAIError::Reqwest(err) if err.is_timeout() => {
             LlmError::Timeout("AI provider request timed out".to_string())

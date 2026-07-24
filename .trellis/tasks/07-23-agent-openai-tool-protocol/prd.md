@@ -19,15 +19,15 @@ Extend the OpenAI-compatible provider adapter so the unified Runtime can send pr
 
 ## Acceptance Criteria
 
-- [ ] Requests with tool definitions compile to valid OpenAI-compatible payloads.
-- [ ] Assistant `ToolCall` and tool `ToolResult` blocks compile with matching IDs.
-- [ ] Split JSON argument chunks assemble into one normalized tool call.
-- [ ] Multiple/interleaved tool calls assemble deterministically.
-- [ ] Text-only request behavior remains compatible.
-- [ ] Empty text with valid tool calls is accepted as a model step.
-- [ ] Malformed/unsupported content returns a structured recoverable error without panic.
-- [ ] Cancellation and provider errors normalize into Runtime-consumable events.
-- [ ] Unit tests cover request compilation and streamed chunk parsing.
+- [x] Requests with tool definitions compile to valid OpenAI-compatible payloads.
+- [x] Assistant `ToolCall` and tool `ToolResult` blocks compile with matching IDs.
+- [x] Split JSON argument chunks assemble into one normalized tool call.
+- [x] Multiple/interleaved tool calls assemble deterministically.
+- [x] Text-only request behavior remains compatible.
+- [x] Empty text with valid tool calls is accepted as a model step.
+- [x] Malformed/unsupported content returns a structured recoverable error without panic.
+- [x] Cancellation and provider errors normalize into Runtime-consumable events.
+- [x] Unit tests cover request compilation and streamed chunk parsing.
 
 ## Dependencies
 

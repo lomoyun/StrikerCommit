@@ -17,6 +17,8 @@ pub mod loop_types;
 pub mod model;
 pub mod model_event;
 pub mod openai;
+mod openai_model;
+mod openai_request;
 pub mod provider;
 pub mod service;
 pub mod tool_loop;
@@ -29,6 +31,8 @@ mod loop_test_support;
 mod loop_tests;
 #[cfg(test)]
 mod model_tests;
+#[cfg(test)]
+mod openai_tool_tests;
 #[cfg(test)]
 mod provider_tests;
 #[cfg(test)]
