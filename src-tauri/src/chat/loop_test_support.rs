@@ -1,4 +1,3 @@
-use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
@@ -119,21 +118,21 @@ fn events_for_step(step: Result<ModelStepOutput, ModelStepFailure>) -> Vec<Model
 
 pub struct FakeRegistry {
     definitions: Vec<ToolDefinition>,
-    results: RefCell<VecDeque<ToolExecutionResult>>,
-    calls: RefCell<Vec<ToolCall>>,
+    results: Mutex<VecDeque<ToolExecutionResult>>,
+    calls: Mutex<Vec<ToolCall>>,
 }
 
 impl FakeRegistry {
     pub fn new(definitions: Vec<ToolDefinition>, results: Vec<ToolExecutionResult>) -> Self {
         Self {
             definitions,
-            results: RefCell::new(VecDeque::from(results)),
-            calls: RefCell::new(Vec::new()),
+            results: Mutex::new(VecDeque::from(results)),
+            calls: Mutex::new(Vec::new()),
         }
     }
 
     pub fn calls(&self) -> Vec<ToolCall> {
-        self.calls.borrow().clone()
+        self.calls.lock().expect("calls lock").clone()
     }
 }
 
@@ -143,27 +142,31 @@ impl ToolRegistry for FakeRegistry {
     }
 
     fn execute(&self, call: &ToolCall) -> ToolExecutionResult {
-        self.calls.borrow_mut().push(call.clone());
-        self.results.borrow_mut().pop_front().unwrap_or_else(|| {
-            ToolExecutionResult::error(&call.id, &call.name, "missing fake result")
-        })
+        self.calls.lock().expect("calls lock").push(call.clone());
+        self.results
+            .lock()
+            .expect("results lock")
+            .pop_front()
+            .unwrap_or_else(|| {
+                ToolExecutionResult::error(&call.id, &call.name, "missing fake result")
+            })
     }
 }
 
 #[derive(Default)]
 pub struct RecordingSink {
-    events: RefCell<Vec<ChatStreamEvent>>,
+    events: Mutex<Vec<ChatStreamEvent>>,
 }
 
 impl RecordingSink {
     pub fn events(&self) -> Vec<ChatStreamEvent> {
-        self.events.borrow().clone()
+        self.events.lock().expect("events lock").clone()
     }
 }
 
 impl LoopEventSink for RecordingSink {
     fn send(&self, event: ChatStreamEvent) {
-        self.events.borrow_mut().push(event);
+        self.events.lock().expect("events lock").push(event);
     }
 }
 

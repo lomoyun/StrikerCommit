@@ -133,9 +133,23 @@ pub async fn run_agent_loop(
             registry: runtime.tools,
             cancel: &runtime.cancel,
         };
-        if let Some(reason) = execute_tool_calls(&mut state, &step.tool_calls, tool_runtime) {
+        if let Some(reason) = execute_tools_blocking(&mut state, &step.tool_calls, tool_runtime) {
             return finish(state, reason, visible_text, usage, runtime.sink);
         }
+    }
+}
+
+fn execute_tools_blocking(
+    state: &mut AgentLoopState,
+    calls: &[crate::chat::tools::ToolCall],
+    runtime: ToolLoopRuntime<'_>,
+) -> Option<LoopStopReason> {
+    if tokio::runtime::Handle::current().runtime_flavor()
+        == tokio::runtime::RuntimeFlavor::MultiThread
+    {
+        tokio::task::block_in_place(|| execute_tool_calls(state, calls, runtime))
+    } else {
+        execute_tool_calls(state, calls, runtime)
     }
 }
 

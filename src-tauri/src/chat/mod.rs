@@ -10,6 +10,8 @@
 // `.trellis/tasks/06-26-brainstorm-agent-interaction-region-and-self-built-harness`
 // for the PRD and research notes.
 
+mod adw_tool_handlers;
+pub mod adw_tools;
 pub mod commands;
 pub mod loop_events;
 pub mod loop_service;
@@ -25,6 +27,8 @@ pub mod tool_loop;
 pub mod tools;
 pub mod types;
 
+#[cfg(test)]
+mod adw_tool_tests;
 #[cfg(test)]
 mod loop_test_support;
 #[cfg(test)]

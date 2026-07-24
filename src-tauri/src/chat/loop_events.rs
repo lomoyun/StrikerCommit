@@ -6,7 +6,7 @@ use crate::chat::loop_types::{
 use crate::chat::model_event::{ModelStepFailure, TokenUsage};
 use crate::chat::types::{ChatStreamEvent, LlmError};
 
-pub trait LoopEventSink {
+pub trait LoopEventSink: Send + Sync {
     fn send(&self, event: ChatStreamEvent);
 }
 

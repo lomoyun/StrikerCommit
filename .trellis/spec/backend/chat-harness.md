@@ -289,6 +289,68 @@ fn build_openai_request_with_tools(
 
 **Correct:** normalize provider chunks to `ModelEvent`, keep `ContentBlock::ToolCall/ToolResult` in the IR, and let the Runtime decide whether to execute and continue.
 
+## Read-Only ADW Tool Registry
+
+### 1. Scope / Trigger
+
+- Trigger: registering production tools that read repository, diff, review-session, turn, or context-pack data.
+- Construct `AdwToolRegistry` per Agent run from a trusted `ToolScope`; never expose arbitrary repository/database roots as model arguments.
+
+### 2. Signatures
+
+```rust
+ToolScope::new(
+    repository_path: Option<PathBuf>,
+    database_path: PathBuf,
+    review_session_id: Option<String>,
+    turn_id: Option<String>,
+) -> Result<ToolScope, AppError>;
+
+trait ToolRegistry: Send + Sync {
+    fn list_definitions(&self) -> Vec<ToolDefinition>;
+    fn execute(&self, call: &ToolCall) -> ToolExecutionResult;
+}
+```
+
+### 3. Contracts
+
+- Stable read-only names: `get_repository_status`, `get_file_diff`, `get_review_session`, `get_turn_detail`, `build_context_pack`.
+- Registry definitions are scope-gated: repository tools require repository scope; session/turn tools require the corresponding selected IDs.
+- Repository status/diff reuse `repository::status` / `repository::diff`; session/turn tools reuse storage services.
+- File arguments are repository-relative only. Reject absolute paths, `..`, and existing ancestors that canonicalize outside the selected repository.
+- Review sessions must canonicalize to the selected repository; turns are loaded only under the scoped session.
+- Tool content is truncated to each definition's character budget with a warning. Context packs compose existing evidence under a total budget.
+- Synchronous Git/SQLite execution enters `tokio::task::block_in_place` on the production multi-thread Runtime; current-thread tests execute directly.
+
+### 4. Validation & Error Matrix
+
+- Missing repository/session/turn scope -> structured validation tool error.
+- Turn without session in `ToolScope::new` -> validation error.
+- Invalid arguments JSON/schema -> tool error; service is not called.
+- Absolute/traversal/symlink-escape path -> validation tool error.
+- Session repository mismatch or turn/session mismatch -> error result without data leakage.
+- Oversized output -> successful bounded result plus truncation warning.
+
+### 5. Good / Base / Bad Cases
+
+- Good: scoped file diff validates `src/lib.rs`, reuses the diff service, and returns bounded content plus structured JSON.
+- Base: no repository scope produces an empty registry, preserving text-only chat.
+- Bad: accept a model-supplied repository root, run raw SQL/Git in the registry, or return unbounded evidence.
+
+### 6. Tests Required
+
+- Definition visibility for no-repository, repository, session, and turn scopes.
+- Repository-status/file-diff success plus traversal/out-of-scope rejection.
+- Review-session/turn success and cross-repository ownership rejection.
+- Context-pack composition and deterministic total-budget truncation.
+- Invalid JSON arguments and production registry execution on a multi-thread Tokio runtime.
+
+### 7. Wrong vs Correct
+
+**Wrong:** define `get_file_diff(repositoryPath, filePath)` and trust both model arguments.
+
+**Correct:** inject canonical repository scope from the application boundary and let the model provide only a validated relative `filePath`.
+
 ## Local-First And Degradation
 
 - No `ADW_LLM_API_KEY` -> `MockStreamer` is selected automatically. The harness works with no network and no credentials.

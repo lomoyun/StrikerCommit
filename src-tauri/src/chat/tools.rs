@@ -142,7 +142,7 @@ impl ToolExecutionResult {
     }
 }
 
-pub trait ToolRegistry {
+pub trait ToolRegistry: Send + Sync {
     fn list_definitions(&self) -> Vec<ToolDefinition>;
 
     fn execute(&self, call: &ToolCall) -> ToolExecutionResult;

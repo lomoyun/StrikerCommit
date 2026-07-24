@@ -29,15 +29,15 @@ Provide a production, per-run scoped ToolRegistry containing five bounded read-o
 
 ## Acceptance Criteria
 
-- [ ] All five tools are registered only when their required trusted scope exists.
-- [ ] Repository status reuses `repository::status` and returns bounded output.
-- [ ] File diff reuses `repository::diff` and rejects traversal/out-of-scope paths.
-- [ ] Review-session and turn tools validate repository/session ownership.
-- [ ] Context pack combines selected evidence under a total output budget.
-- [ ] Invalid JSON arguments and schema violations return structured errors without panic.
-- [ ] Tool failures can be returned as model-visible results.
-- [ ] Output truncation is deterministic and signaled.
-- [ ] Tests cover success, missing scope, invalid ownership, path escape, budgets, cancellation boundaries, and failures.
+- [x] All five tools are registered only when their required trusted scope exists.
+- [x] Repository status reuses `repository::status` and returns bounded output.
+- [x] File diff reuses `repository::diff` and rejects traversal/out-of-scope paths.
+- [x] Review-session and turn tools validate repository/session ownership.
+- [x] Context pack combines selected evidence under a total output budget.
+- [x] Invalid JSON arguments and schema violations return structured errors without panic.
+- [x] Tool failures can be returned as model-visible results.
+- [x] Output truncation is deterministic and signaled.
+- [x] Tests cover success, missing scope, invalid ownership, path escape, budgets, cancellation boundaries, and failures.
 
 ## Dependencies
 
