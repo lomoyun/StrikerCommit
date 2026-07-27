@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 11
-- **Last Active**: 2026-07-20
+- **Total Sessions**: 12
+- **Last Active**: 2026-07-27
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~467 | Active |
+| `journal-1.md` | ~503 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 12 | 2026-07-27 | 统一 Agent Runtime 生产集成 | `392171b`, `12cc46a`, `0addbd0`, `c0b83b5` | `lomoyun` |
 | 11 | 2026-07-20 | 完成智能体模型与P0工具循环 | `c6fb3c1`, `dedd018`, `06afdf3` | `lomoyun` |
 | 10 | 2026-06-24 | L10n zh UI English Residue | `31aa223`, `2448436`, `dfda864`, `8e1c350` | `lomoyun` |
 | 9 | 2026-06-24 | Codex to Pi Knowledge Sync | `fa6e2e4` | `lomoyun` |

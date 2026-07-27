@@ -465,3 +465,39 @@ Implemented the manual Activity user flow with Start Activity, Capture Snapshot,
 ### Next Steps
 
 - None - task complete
+
+
+## Session 12: 统一 Agent Runtime 生产集成
+
+**Date**: 2026-07-27
+**Task**: 统一 Agent Runtime 生产集成
+**Branch**: `lomoyun`
+
+### Summary
+
+按依赖顺序完成异步 Runtime、OpenAI 工具协议、五项只读 ADW 工具和 start_chat 生产入口集成；保持 IPC、取消、持久化与 Mock 回退兼容，并通过 101 项 Rust 测试、Clippy、前端 lint/typecheck/build。
+
+### Main Changes
+
+- Detailed change bullets were not supplied; see the summary above.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `392171b` | (see git log) |
+| `12cc46a` | (see git log) |
+| `0addbd0` | (see git log) |
+| `c0b83b5` | (see git log) |
+
+### Testing
+
+- Validation was not recorded for this session.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
