@@ -47,17 +47,17 @@ The parent owns cross-child requirements and final integration review. It is not
 
 ## Cross-Child Acceptance Criteria
 
-- [ ] `start_chat` reaches the unified Agent Runtime for both Mock and OpenAI-compatible providers.
-- [ ] A text-only request completes through one model step and emits the existing event sequence.
-- [ ] An OpenAI-compatible request can complete `user -> tool call -> tool result -> final answer`.
-- [ ] The five read-only ADW tools are available only when the request establishes a valid trusted scope.
-- [ ] Repository/file/session/turn scope violations return structured recoverable errors without panics.
-- [ ] Loop limits, timeout, cancellation, confirmation-required, unknown-tool, provider-error, and tool-error outcomes are deterministic.
-- [ ] The frontend continues to handle only `delta`, `usage`, `done`, `error`, and `canceled`.
-- [ ] Mock fallback output and cancellation behavior remain covered by regression tests.
-- [ ] Chat persistence remains compatible for Done, Canceled, and Error outcomes.
-- [ ] Duplicate production orchestration paths are removed or reduced to documented thin compatibility wrappers.
-- [ ] Backend tests, frontend type-check, formatting, lint, and cross-layer checks pass.
+- [x] `start_chat` reaches the unified Agent Runtime for both Mock and OpenAI-compatible providers.
+- [x] A text-only request completes through one model step and emits the existing event sequence.
+- [x] An OpenAI-compatible request can complete `user -> tool call -> tool result -> final answer`.
+- [x] The five read-only ADW tools are available only when the request establishes a valid trusted scope.
+- [x] Repository/file/session/turn scope violations return structured recoverable errors without panics.
+- [x] Loop limits, timeout, cancellation, confirmation-required, unknown-tool, provider-error, and tool-error outcomes are deterministic.
+- [x] The frontend continues to handle only `delta`, `usage`, `done`, `error`, and `canceled`.
+- [x] Mock fallback output and cancellation behavior remain covered by regression tests.
+- [x] Chat persistence remains compatible for Done, Canceled, and Error outcomes.
+- [x] Duplicate production orchestration paths are removed or reduced to documented thin compatibility wrappers.
+- [x] Backend tests, frontend type-check, formatting, lint, and cross-layer checks pass.
 
 ## Out of Scope
 
