@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use futures::StreamExt;
 use tokio::time::{sleep_until, Instant};
 use tokio_util::sync::CancellationToken;

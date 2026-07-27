@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use tokio_util::sync::CancellationToken;
 
 use crate::chat::loop_service::{AgentLoopInput, LoopStopReason};
@@ -7,7 +9,24 @@ use crate::chat::loop_test_support::{
 };
 use crate::chat::model::ContentBlock;
 use crate::chat::model_event::ModelStepFailure;
-use crate::chat::tools::{ToolCall, ToolExecutionResult};
+use crate::chat::tools::{ToolCall, ToolDefinition, ToolExecutionResult, ToolRegistry};
+
+struct CancelAfterFirstRegistry {
+    cancel: CancellationToken,
+    calls: AtomicUsize,
+}
+
+impl ToolRegistry for CancelAfterFirstRegistry {
+    fn list_definitions(&self) -> Vec<ToolDefinition> {
+        vec![read_only_tool("lookup")]
+    }
+
+    fn execute(&self, call: &ToolCall) -> ToolExecutionResult {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        self.cancel.cancel();
+        ToolExecutionResult::success(&call.id, &call.name, "done")
+    }
+}
 
 #[test]
 fn model_only_loop_returns_final_answer() {
@@ -269,6 +288,24 @@ fn cancellation_before_model_step_returns_canceled() {
 
     assert_eq!(output.stop_reason, LoopStopReason::Canceled);
     assert!(model.requests().is_empty());
+}
+
+#[test]
+fn cancellation_between_tool_calls_prevents_subsequent_execution() {
+    let cancel = CancellationToken::new();
+    let registry = CancelAfterFirstRegistry {
+        cancel: cancel.clone(),
+        calls: AtomicUsize::new(0),
+    };
+    let model = ScriptedModel::new(vec![Ok(excessive_tool_output(vec![
+        ToolCall::new("call-1", "lookup", "{}"),
+        ToolCall::new("call-2", "lookup", "{}"),
+    ]))]);
+
+    let output = output_for(AgentLoopInput::new("stop tools"), &model, &registry, cancel);
+
+    assert_eq!(output.stop_reason, LoopStopReason::Canceled);
+    assert_eq!(registry.calls.load(Ordering::SeqCst), 1);
 }
 
 #[test]

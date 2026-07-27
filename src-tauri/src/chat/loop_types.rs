@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use crate::chat::model::{AgentMessage, ContextBlock, InstructionBlock};
 use crate::chat::model_event::TokenUsage;
 
@@ -18,6 +16,7 @@ pub struct AgentLoopInput {
     pub model: Option<String>,
 }
 
+#[cfg(test)]
 impl AgentLoopInput {
     pub fn new(user_message: impl Into<String>) -> Self {
         Self {

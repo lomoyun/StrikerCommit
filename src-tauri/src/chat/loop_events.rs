@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use crate::chat::loop_types::{
     AgentLoopOutput, AgentLoopState, AgentLoopStatus, LoopConfig, LoopStopReason,
 };

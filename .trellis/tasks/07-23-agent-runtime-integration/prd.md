@@ -21,17 +21,17 @@ Migrate the production Tauri chat command to the unified Agent Runtime, add only
 
 ## Acceptance Criteria
 
-- [ ] `start_chat` uses the unified Runtime for text-only and tool-enabled requests.
-- [ ] Existing frontend callers without Agent context continue to work.
-- [ ] Selected repository/session/turn context creates a trusted scoped registry.
-- [ ] No-context chat remains text-only and preserves Mock fallback behavior.
-- [ ] OpenAI-compatible model-tool-model flow reaches a final answer through the command/service path.
-- [ ] Frontend event TypeScript/Rust contracts remain synchronized and tool events are not exposed.
-- [ ] Cancellation prevents subsequent tools and emits one `canceled` event.
-- [ ] Done/Canceled/Error persistence behavior matches existing tests.
-- [ ] Provider, loop limit, timeout, unsupported tool, confirmation-required, and tool failures emit deterministic compatibility errors.
-- [ ] Old duplicate production orchestration is removed or documented as a thin delegating wrapper.
-- [ ] Backend full tests, frontend type-check, formatting, lint, and cross-layer checks pass.
+- [x] `start_chat` uses the unified Runtime for text-only and tool-enabled requests.
+- [x] Existing frontend callers without Agent context continue to work.
+- [x] Selected repository/session/turn context creates a trusted scoped registry.
+- [x] No-context chat remains text-only and preserves Mock fallback behavior.
+- [x] OpenAI-compatible model-tool-model flow reaches a final answer through the command/service path.
+- [x] Frontend event TypeScript/Rust contracts remain synchronized and tool events are not exposed.
+- [x] Cancellation prevents subsequent tools and emits one `canceled` event.
+- [x] Done/Canceled/Error persistence behavior matches existing tests.
+- [x] Provider, loop limit, timeout, unsupported tool, confirmation-required, and tool failures emit deterministic compatibility errors.
+- [x] Old duplicate production orchestration is removed or documented as a thin delegating wrapper.
+- [x] Backend full tests, frontend type-check, formatting, lint, and cross-layer checks pass.
 
 ## Dependencies and Required Order
 

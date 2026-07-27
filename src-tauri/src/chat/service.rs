@@ -1,47 +1,46 @@
-// Conversation state + streaming accumulation + cancellation glue.
+// Conversation state, persistence helpers, and the Tauri compatibility sink.
 //
-// This module wires the `LlmStreamer` trait to the Tauri `Channel`: it runs
-// the stream, forwards every event to the frontend, accumulates the full
-// assistant text, and stops early when the user cancels.
-//
-// PR3 adds SQLite persistence: `ChatContext` bundles the database path +
-// session id so the command layer can persist a finished turn (user text +
-// assistant reply) and resume a session's history on startup. `run_chat`
-// itself stays persistence-free — it returns the accumulated text and the
-// caller decides whether to persist — keeping the streaming loop's
-// positional-parameter count under the limit and avoiding DB I/O on the
-// hot path.
-//
-// `Conversation` and `DEFAULT_MAX_HISTORY` are PR3 building blocks kept here
-// so the harness shape is visible early; they are exercised by tests below.
-#![allow(dead_code)]
-
+// `run_agent` projects the unified Agent Runtime onto the existing five chat
+// events and returns a persistence-oriented `ChatOutcome`. `run_chat` remains
+// only as a thin text-only delegating wrapper for focused tests and callers.
+// Persistence stays at the command boundary, outside the streaming hot path.
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use futures::StreamExt;
 use tauri::ipc::Channel;
 use tokio_util::sync::CancellationToken;
 
+use crate::chat::loop_service::{
+    run_agent_loop, AgentLoopInput, AgentLoopRuntime, LoopEventSink, LoopStopReason,
+};
+use crate::chat::loop_types::LoopConfig;
 use crate::chat::model::AgentRequest;
-use crate::chat::provider::LlmStreamer;
-use crate::chat::types::{ChatOutcome, ChatRequest, ChatStreamEvent, Message};
+use crate::chat::provider::ModelProvider;
+#[cfg(test)]
+use crate::chat::tools::EmptyToolRegistry;
+use crate::chat::tools::ToolRegistry;
+#[cfg(test)]
+use crate::chat::types::Message;
+use crate::chat::types::{ChatOutcome, ChatRequest, ChatStreamEvent, LlmError};
 use crate::error::AppError;
 use crate::storage::chat_store;
 
 // Conversation history bound. Kept as a named constant (not a magic
 // number) and applied by `Conversation::snapshot`.
+#[cfg(test)]
 pub(crate) const DEFAULT_MAX_HISTORY: usize = 20;
 
 /// In-memory conversation history. `snapshot()` bounds history for the
 /// next request; SQLite persistence is handled separately by
 /// `persist_turn` / `resume_session` so the streaming loop stays pure.
+#[cfg(test)]
 #[derive(Debug, Clone)]
 pub struct Conversation {
     messages: Vec<Message>,
     max_history: usize,
 }
 
+#[cfg(test)]
 impl Conversation {
     pub fn new() -> Self {
         Self {
@@ -82,6 +81,7 @@ impl Conversation {
     }
 }
 
+#[cfg(test)]
 impl Default for Conversation {
     fn default() -> Self {
         Self::new()
@@ -125,7 +125,7 @@ impl ChatContext {
 /// caller) and the assistant's accumulated reply, each as its own row so
 /// the history replays as a normal back-and-forth.
 ///
-/// Called by the command layer after `run_chat` returns, for both `Done`
+/// Called by the command layer after `run_agent` returns, for both `Done`
 /// and `Canceled` outcomes (partial assistant text is still persisted on
 /// cancel so the user does not lose what streamed). Skipped on `Error`
 /// since the assistant produced nothing usable.
@@ -153,6 +153,7 @@ pub fn persist_turn(
 /// Resume a session's history from SQLite into `Message`s ready for the
 /// next `ChatRequest`. Returns an empty vec for an unknown session so
 /// the caller can start a fresh conversation without special-casing.
+#[cfg(test)]
 pub fn resume_session(database_path: &Path, session_id: &str) -> Result<Vec<Message>, AppError> {
     let rows = chat_store::list_messages(database_path, session_id)?;
     Ok(rows
@@ -191,65 +192,100 @@ pub fn derive_title(user_text: &str) -> String {
     format!("{}…", &trimmed[..boundary])
 }
 
-// --- Stream runner ---------------------------------------------------------
+// --- Unified Agent Runtime entry ------------------------------------------
 
-/// Bundles the frontend delivery channel and the cancellation token so
-/// `run_chat` stays under the positional-parameter limit. Both fields are
-/// owned by the command layer; `run_chat` borrows them for one run.
 pub struct ChatSink {
     pub on_event: Channel<ChatStreamEvent>,
     pub cancel: CancellationToken,
 }
 
-/// Run a chat stream end-to-end:
-/// 1. Ask the streamer for a `BoxStream<ChatStreamEvent>`.
-/// 2. Forward every event to `sink.on_event` (the frontend `Channel`).
-/// 3. Accumulate assistant text from `Delta` events.
-/// 4. Stop early on terminal events (`Done` / `Canceled` / `Error`). The
-///    streamer also watches `sink.cancel` so it can release promptly.
-///
-/// Returns a `ChatOutcome` so the command layer can decide precisely
-/// whether to persist: `Done` and `Canceled` (with partial text) persist;
-/// `Error` does not, even if some deltas landed before the error arrived.
-/// Stream-build errors are forwarded on the channel as `Error` events and
-/// mapped to `ChatOutcome::Error` here.
+impl LoopEventSink for ChatSink {
+    fn send(&self, event: ChatStreamEvent) {
+        let _ = self.on_event.send(event);
+    }
+}
+
+pub struct AgentServiceRuntime<'a> {
+    pub provider: &'a dyn ModelProvider,
+    pub tools: &'a dyn ToolRegistry,
+    pub sink: &'a ChatSink,
+}
+
+/// Backward-compatible text-chat wrapper. All orchestration delegates to the
+/// same Agent Runtime used by tool-enabled production requests.
+#[cfg(test)]
 pub async fn run_chat(
-    req: ChatRequest,
-    streamer: &dyn LlmStreamer,
+    request: ChatRequest,
+    provider: &dyn ModelProvider,
     sink: &ChatSink,
 ) -> ChatOutcome {
-    let agent_req = match AgentRequest::try_from(req) {
-        Ok(request) => request,
-        Err(err) => {
-            let _ = sink.on_event.send(err.to_event());
+    run_agent(
+        request,
+        AgentServiceRuntime {
+            provider,
+            tools: &EmptyToolRegistry,
+            sink,
+        },
+    )
+    .await
+}
+
+pub async fn run_agent(request: ChatRequest, runtime: AgentServiceRuntime<'_>) -> ChatOutcome {
+    let input = match loop_input(request) {
+        Ok(input) => input,
+        Err(error) => {
+            runtime.sink.send(error.to_event());
             return ChatOutcome::Error;
         }
     };
-    let mut stream = match streamer.stream(agent_req, sink.cancel.clone()) {
-        Ok(s) => s,
-        Err(err) => {
-            let _ = sink.on_event.send(err.to_event());
-            return ChatOutcome::Error;
-        }
-    };
-
-    let mut full = String::new();
-    while let Some(event) = stream.next().await {
-        if let ChatStreamEvent::Delta { text } = &event {
-            full.push_str(text);
-        }
-        let _ = sink.on_event.send(event.clone());
-
-        match &event {
-            ChatStreamEvent::Done { .. } => return ChatOutcome::Done { full_text: full },
-            ChatStreamEvent::Canceled => return ChatOutcome::Canceled { partial: full },
-            ChatStreamEvent::Error { .. } => return ChatOutcome::Error,
-            _ => {}
-        }
+    let output = run_agent_loop(
+        input,
+        AgentLoopRuntime {
+            provider: runtime.provider,
+            tools: runtime.tools,
+            cancel: runtime.sink.cancel.clone(),
+            sink: Some(runtime.sink),
+        },
+    )
+    .await;
+    match output.stop_reason {
+        LoopStopReason::FinalAnswer => ChatOutcome::Done {
+            full_text: output.final_text,
+        },
+        LoopStopReason::Canceled => ChatOutcome::Canceled {
+            partial: output.final_text,
+        },
+        _ => ChatOutcome::Error,
     }
+}
 
-    // Stream ended without a terminal event (provider misbehaviour). Treat
-    // the accumulated text as a Done so the UI still gets something and the
-    // turn can be persisted when non-empty.
-    ChatOutcome::Done { full_text: full }
+fn loop_input(request: ChatRequest) -> Result<AgentLoopInput, LlmError> {
+    let ChatRequest {
+        mut messages,
+        model,
+        ..
+    } = request;
+    let user_message = messages
+        .pop()
+        .ok_or_else(|| LlmError::Failed("chat request must end with a user message".to_string()))?;
+    if !user_message.role.eq_ignore_ascii_case("user") {
+        return Err(LlmError::Failed(format!(
+            "chat request must end with a user message, got {}",
+            user_message.role
+        )));
+    }
+    let prior = AgentRequest::try_from(ChatRequest {
+        messages,
+        model,
+        agent_context: None,
+    })?;
+    Ok(AgentLoopInput {
+        user_message: user_message.content,
+        session_id: prior.metadata.session_id,
+        instructions: prior.instructions,
+        context: prior.context,
+        conversation: prior.messages,
+        config: LoopConfig::default(),
+        model: prior.config.model,
+    })
 }

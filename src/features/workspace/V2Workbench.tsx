@@ -544,7 +544,16 @@ export function V2Workbench(props: V2WorkbenchProps) {
           />
         ) : null}
 
-        {activeView === "agent" ? <AgentView text={props.text} /> : null}
+        {activeView === "agent" ? (
+          <AgentView
+            text={props.text}
+            agentContext={{
+              repositoryPath: data.repositoryPath,
+              reviewSessionId: data.reviewSession.id,
+              turnId: selectedTurnId === "all" ? undefined : selectedTurnId,
+            }}
+          />
+        ) : null}
       </main>
       <TerminalPanel data={data} open={terminalOpen} text={props.text} onToggle={() => setTerminalOpen(!terminalOpen)} />
       {notice ? <Notice message={notice} onClose={() => setNotice(null)} /> : null}

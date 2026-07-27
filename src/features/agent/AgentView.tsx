@@ -11,15 +11,17 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../../components/ui/Button";
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
+import type { AgentContext } from "../../types/contracts";
 import { useChat } from "./useChat";
 
 interface AgentViewProps {
   text: V2Copy;
+  agentContext?: AgentContext;
 }
 
-export function AgentView({ text }: AgentViewProps) {
+export function AgentView({ text, agentContext }: AgentViewProps) {
   const agentText = text.agent;
-  const chat = useChat();
+  const chat = useChat(agentContext);
   const [draft, setDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
 

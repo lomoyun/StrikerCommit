@@ -34,7 +34,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cancelChat, startChat } from "../../lib/tauri/chat";
-import type { ChatMessage, ChatStreamEvent } from "../../types/contracts";
+import type { AgentContext, ChatMessage, ChatRequest, ChatStreamEvent } from "../../types/contracts";
 
 export type ChatStatus = "idle" | "streaming" | "error";
 
@@ -52,7 +52,7 @@ const TAURI_UNAVAILABLE = "Tauri runtime is unavailable in browser preview";
 const MOCK_DELTAS = ["Hello", " from ", "ADW agent."] as const;
 const MOCK_STEP_MS = 120;
 
-export function useChat(): UseChatResult {
+export function useChat(agentContext?: AgentContext): UseChatResult {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streamingText, setStreamingText] = useState("");
   const [status, setStatus] = useState<ChatStatus>("idle");
@@ -145,7 +145,10 @@ export function useChat(): UseChatResult {
     applyStreamingText("");
     setError(null);
 
-    const req = { messages: [...messages, { role: "user" as const, content: trimmed }] };
+    const req: ChatRequest = {
+      messages: [...messages, { role: "user" as const, content: trimmed }],
+      agentContext,
+    };
     void startChat(req, handleEvent).then(
       (genId) => {
         generationIdRef.current = genId;
@@ -159,7 +162,7 @@ export function useChat(): UseChatResult {
         setStatus("error");
       },
     );
-  }, [appendMessage, applyStreamingText, handleEvent, messages, runMockStream, status]);
+  }, [agentContext, appendMessage, applyStreamingText, handleEvent, messages, runMockStream, status]);
 
   const stop = useCallback(() => {
     const genId = generationIdRef.current;

@@ -6,18 +6,21 @@
 
 use std::sync::{Arc, Mutex};
 
-use futures::channel::mpsc;
-use futures::sink::SinkExt;
-use futures::stream::{BoxStream, StreamExt};
+use futures::stream::{self, BoxStream, StreamExt};
 use tauri::ipc::Channel;
 use tokio_util::sync::CancellationToken;
 
-use crate::chat::model::{AgentRequest, ProviderCapabilities};
-use crate::chat::provider::{LlmStreamer, MockStreamer};
-use crate::chat::service::{
-    derive_title, persist_turn, resume_session, run_chat, ChatContext, ChatSink, Conversation,
-    DEFAULT_MAX_HISTORY,
+use crate::chat::loop_test_support::{
+    read_only_tool, text_step, tool_step, FakeRegistry, ScriptedModel,
 };
+use crate::chat::model::{AgentRequest, ProviderCapabilities};
+use crate::chat::model_event::ModelEvent;
+use crate::chat::provider::{MockStreamer, ModelProvider};
+use crate::chat::service::{
+    derive_title, persist_turn, resume_session, run_agent, run_chat, AgentServiceRuntime,
+    ChatContext, ChatSink, Conversation, DEFAULT_MAX_HISTORY,
+};
+use crate::chat::tools::{ToolCall, ToolDefinition, ToolExecutionResult};
 use crate::chat::types::{ChatOutcome, ChatRequest, ChatStreamEvent, LlmError, Message};
 use crate::storage::chat_store::create_session;
 use crate::storage::task_store::unique_id;
@@ -56,6 +59,7 @@ fn user_req(text: &str) -> ChatRequest {
             content: text.to_string(),
         }],
         model: None,
+        agent_context: None,
     }
 }
 
@@ -85,6 +89,65 @@ async fn run_chat_forwards_events_and_accumulates_full_text() {
 }
 
 #[tokio::test]
+async fn service_path_completes_model_tool_model_without_exposing_tool_events() {
+    let call = ToolCall {
+        id: "call-1".to_string(),
+        name: "get_repository_status".to_string(),
+        arguments_json: "{}".to_string(),
+    };
+    let model = ScriptedModel::new(vec![tool_step(call), text_step("review complete")]);
+    let registry = FakeRegistry::new(
+        vec![read_only_tool("get_repository_status")],
+        vec![ToolExecutionResult::success(
+            "call-1",
+            "get_repository_status",
+            "clean",
+        )],
+    );
+    let (channel, captured) = recording_channel();
+    let sink = ChatSink {
+        on_event: channel,
+        cancel: CancellationToken::new(),
+    };
+
+    let outcome = run_agent(
+        user_req("review repository"),
+        AgentServiceRuntime {
+            provider: &model,
+            tools: &registry,
+            sink: &sink,
+        },
+    )
+    .await;
+
+    assert_eq!(
+        outcome,
+        ChatOutcome::Done {
+            full_text: "review complete".to_string(),
+        }
+    );
+    assert_eq!(registry.calls().len(), 1);
+    assert_eq!(model.requests().len(), 2);
+    let events = captured.lock().unwrap().clone();
+    assert_eq!(
+        events
+            .iter()
+            .filter(|event| matches!(
+                event,
+                ChatStreamEvent::Done { .. }
+                    | ChatStreamEvent::Canceled
+                    | ChatStreamEvent::Error { .. }
+            ))
+            .count(),
+        1
+    );
+    assert!(events.iter().all(|event| matches!(
+        event,
+        ChatStreamEvent::Delta { .. } | ChatStreamEvent::Done { .. }
+    )));
+}
+
+#[tokio::test]
 async fn run_chat_stops_on_cancel_and_forwards_canceled() {
     let streamer = MockStreamer;
     let cancel = CancellationToken::new();
@@ -102,7 +165,7 @@ async fn run_chat_stops_on_cancel_and_forwards_canceled() {
         cancel_for_run.cancel();
     });
 
-    let outcome = run_chat(user_req(""), &streamer, &sink).await;
+    let outcome = run_chat(user_req("cancel me"), &streamer, &sink).await;
 
     let events = captured.lock().unwrap().clone();
     assert!(
@@ -163,16 +226,17 @@ fn next_generation_id_is_unique_and_prefixed() {
 /// "forward stream-build errors as `Error` events on the channel" path.
 struct FailingStreamer;
 
-impl LlmStreamer for FailingStreamer {
+impl ModelProvider for FailingStreamer {
     fn capabilities(&self) -> ProviderCapabilities {
         ProviderCapabilities::text_with_context()
     }
 
-    fn stream(
+    fn stream_step(
         &self,
-        _req: AgentRequest,
+        _request: AgentRequest,
+        _tools: Vec<ToolDefinition>,
         _cancel: CancellationToken,
-    ) -> Result<BoxStream<'static, ChatStreamEvent>, LlmError> {
+    ) -> Result<BoxStream<'static, ModelEvent>, LlmError> {
         Err(LlmError::Unavailable("no provider configured".to_string()))
     }
 }
@@ -214,28 +278,28 @@ async fn run_chat_forwards_stream_build_error_on_channel() {
 /// command layer can prove it skips persistence in that case.
 struct DeltaThenErrorStreamer;
 
-impl LlmStreamer for DeltaThenErrorStreamer {
+impl ModelProvider for DeltaThenErrorStreamer {
     fn capabilities(&self) -> ProviderCapabilities {
         ProviderCapabilities::text_with_context()
     }
 
-    fn stream(
+    fn stream_step(
         &self,
-        _req: AgentRequest,
+        _request: AgentRequest,
+        _tools: Vec<ToolDefinition>,
         _cancel: CancellationToken,
-    ) -> Result<BoxStream<'static, ChatStreamEvent>, LlmError> {
-        let (mut tx, rx) = mpsc::channel::<ChatStreamEvent>(4);
-        tokio::spawn(async move {
-            let _ = tx
-                .send(ChatStreamEvent::Delta {
-                    text: "partial".to_string(),
-                })
-                .await;
-            let _ = tx
-                .send(LlmError::Failed("mid-stream failure".to_string()).to_event())
-                .await;
-        });
-        Ok(rx.boxed())
+    ) -> Result<BoxStream<'static, ModelEvent>, LlmError> {
+        Ok(stream::iter(vec![
+            ModelEvent::Delta {
+                text: "partial".to_string(),
+            },
+            ModelEvent::Error {
+                code: "AiProviderFailed".to_string(),
+                message: "mid-stream failure".to_string(),
+                recoverable: true,
+            },
+        ])
+        .boxed())
     }
 }
 

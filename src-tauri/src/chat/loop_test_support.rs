@@ -213,7 +213,7 @@ pub fn tool_step(call: ToolCall) -> Result<ModelStepOutput, ModelStepFailure> {
 pub fn output_for(
     input: AgentLoopInput,
     model: &ScriptedModel,
-    registry: &FakeRegistry,
+    registry: &dyn ToolRegistry,
     cancel: CancellationToken,
 ) -> AgentLoopOutput {
     output_for_with_sink(input, model, registry, cancel, None)
@@ -222,7 +222,7 @@ pub fn output_for(
 pub fn output_for_with_sink(
     input: AgentLoopInput,
     model: &ScriptedModel,
-    registry: &FakeRegistry,
+    registry: &dyn ToolRegistry,
     cancel: CancellationToken,
     sink: Option<&dyn LoopEventSink>,
 ) -> AgentLoopOutput {

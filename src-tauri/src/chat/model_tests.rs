@@ -13,6 +13,7 @@ fn chat_req(messages: Vec<(&str, &str)>) -> ChatRequest {
             })
             .collect(),
         model: Some("model-a".to_string()),
+        agent_context: None,
     }
 }
 

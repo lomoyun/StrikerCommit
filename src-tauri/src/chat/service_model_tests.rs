@@ -37,6 +37,7 @@ async fn run_chat_forwards_model_conversion_error_on_channel() {
             content: "hi".to_string(),
         }],
         model: None,
+        agent_context: None,
     };
 
     let outcome = run_chat(req, &streamer, &sink).await;
@@ -56,4 +57,30 @@ async fn run_chat_forwards_model_conversion_error_on_channel() {
         }
         other => panic!("expected Error, got {other:?}"),
     }
+}
+
+#[test]
+fn chat_request_accepts_optional_camel_case_agent_context() {
+    let request: ChatRequest = serde_json::from_value(serde_json::json!({
+        "messages": [{ "role": "user", "content": "review this" }],
+        "agentContext": {
+            "repositoryPath": "C:/repo",
+            "reviewSessionId": "session-1",
+            "turnId": "turn-2"
+        }
+    }))
+    .expect("request deserializes");
+    let context = request.agent_context.expect("agent context");
+    assert_eq!(context.repository_path.as_deref(), Some("C:/repo"));
+    assert_eq!(context.review_session_id.as_deref(), Some("session-1"));
+    assert_eq!(context.turn_id.as_deref(), Some("turn-2"));
+}
+
+#[test]
+fn chat_request_remains_compatible_without_agent_context() {
+    let request: ChatRequest = serde_json::from_value(serde_json::json!({
+        "messages": [{ "role": "user", "content": "hello" }]
+    }))
+    .expect("legacy request deserializes");
+    assert!(request.agent_context.is_none());
 }

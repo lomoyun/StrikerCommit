@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use crate::chat::tools::ToolCall;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

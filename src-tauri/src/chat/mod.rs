@@ -1,13 +1,8 @@
-// Agent interaction harness: streaming LLM chat.
+// Provider-neutral Agent Runtime for streaming chat and scoped read-only tools.
 //
-// MVP scope (PR1): pure conversation skeleton. No real LLM, no frontend,
-// no SQLite. Validates the three harness primitives: LLM protocol layer,
-// streaming delivery, cancellation.
-//
-// Coexists with the synchronous `SummaryProvider` / `CommitProvider` traits
-// in `summary::provider` / `commit::provider`; this module adds a new async
-// `LlmStreamer` trait and does not replace them. See
-// `.trellis/tasks/06-26-brainstorm-agent-interaction-region-and-self-built-harness`
+// The module owns normalized model events, OpenAI-compatible protocol
+// compilation, serial tool-loop orchestration, cancellation, and compatibility
+// event projection. It coexists with the synchronous summary/commit providers.
 // for the PRD and research notes.
 
 mod adw_tool_handlers;

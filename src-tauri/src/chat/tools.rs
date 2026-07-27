@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use serde_json::Value;
 
 pub const DEFAULT_TOOL_TIMEOUT_MS: u64 = 5_000;
@@ -27,6 +25,7 @@ impl ToolCall {
     }
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ToolSafety {
     ReadOnly,
@@ -78,6 +77,7 @@ impl ToolDefinition {
     }
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ToolExecutionStatus {
     Success,
@@ -96,6 +96,7 @@ pub struct ToolExecutionResult {
 }
 
 impl ToolExecutionResult {
+    #[cfg(test)]
     pub fn success(
         call_id: impl Into<String>,
         name: impl Into<String>,
@@ -125,27 +126,25 @@ impl ToolExecutionResult {
             warning: None,
         }
     }
-
-    pub fn confirmation_required(
-        call_id: impl Into<String>,
-        name: impl Into<String>,
-        content: impl Into<String>,
-    ) -> Self {
-        Self {
-            call_id: call_id.into(),
-            name: name.into(),
-            status: ToolExecutionStatus::ConfirmationRequired,
-            content: content.into(),
-            structured_json: None,
-            warning: None,
-        }
-    }
 }
 
 pub trait ToolRegistry: Send + Sync {
     fn list_definitions(&self) -> Vec<ToolDefinition>;
 
     fn execute(&self, call: &ToolCall) -> ToolExecutionResult;
+}
+
+#[derive(Debug, Default)]
+pub struct EmptyToolRegistry;
+
+impl ToolRegistry for EmptyToolRegistry {
+    fn list_definitions(&self) -> Vec<ToolDefinition> {
+        Vec::new()
+    }
+
+    fn execute(&self, call: &ToolCall) -> ToolExecutionResult {
+        ToolExecutionResult::error(&call.id, &call.name, "no tools are available")
+    }
 }
 
 pub fn validate_tool_arguments(call: &ToolCall, input_schema_json: &str) -> Result<Value, String> {

@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;

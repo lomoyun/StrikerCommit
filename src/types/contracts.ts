@@ -458,9 +458,16 @@ export interface ChatMessage {
   content: string;
 }
 
+export interface AgentContext {
+  repositoryPath?: string;
+  reviewSessionId?: string;
+  turnId?: string;
+}
+
 export interface ChatRequest {
   messages: ChatMessage[];
   model?: string;
+  agentContext?: AgentContext;
 }
 
 // Tagged union with tag = "kind" and camelCase fields, matching the Rust

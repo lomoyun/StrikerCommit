@@ -49,10 +49,21 @@ pub struct Message {
 
 /// Input to `start_chat`. `model` is optional so callers can rely on the
 /// provider default; PR4 wires it to `async-openai`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentContextInput {
+    pub repository_path: Option<String>,
+    pub review_session_id: Option<String>,
+    pub turn_id: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct ChatRequest {
     pub messages: Vec<Message>,
     pub model: Option<String>,
+    #[serde(default)]
+    pub agent_context: Option<AgentContextInput>,
 }
 
 // --- Provider error --------------------------------------------------------

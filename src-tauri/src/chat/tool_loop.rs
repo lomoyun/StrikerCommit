@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use tokio_util::sync::CancellationToken;
 
 use crate::chat::loop_types::{AgentLoopState, LoopConfig, LoopStopReason};

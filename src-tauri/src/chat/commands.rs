@@ -24,9 +24,11 @@ use tauri::ipc::Channel;
 use tauri::{Manager, State};
 use tokio_util::sync::CancellationToken;
 
+use crate::chat::adw_tools::{AdwToolRegistry, ToolScope};
 use crate::chat::provider;
-use crate::chat::service::{self, ChatContext};
-use crate::chat::types::{ChatOutcome, ChatRequest, ChatStreamEvent};
+use crate::chat::service::{self, AgentServiceRuntime, ChatContext};
+use crate::chat::tools::{EmptyToolRegistry, ToolRegistry};
+use crate::chat::types::{AgentContextInput, ChatOutcome, ChatRequest, ChatStreamEvent};
 use crate::error::AppError;
 use crate::storage::chat_store::{self, ChatSessionRow};
 
@@ -60,11 +62,11 @@ pub async fn start_chat(
     on_event: Channel<ChatStreamEvent>,
     state: State<'_, ChatCancelRegistry>,
 ) -> Result<String, AppError> {
+    let tools = select_tool_registry(req.agent_context.as_ref(), &app)?;
+    let model_provider = provider::select_model_provider();
     let gen_id = service::next_generation_id();
     let cancel = CancellationToken::new();
     insert_token(&state, &gen_id, cancel.clone());
-
-    let streamer = provider::select_streamer();
     let (database_path, session_id, user_text) = match prepare_session(&app, &req) {
         Ok(triple) => triple,
         // Persistence is best-effort: if the database is unavailable
@@ -75,21 +77,28 @@ pub async fn start_chat(
 
     // Spawn the stream so the command can return the generation id before
     // the stream finishes — the frontend needs the id to cancel mid-stream.
-    // The task owns the `Channel` (it stays alive here, not on the command),
-    // the streamer, and the cancel token clone. The original token stays in
-    // the registry for `cancel_chat`.
+    // The task owns the `Channel`, model provider, scoped registry, and cancel
+    // token clone. The original token stays in the registry for `cancel_chat`.
     let app_handle = app.clone();
     let registry_id = gen_id.clone();
     tauri::async_runtime::spawn(async move {
         let sink = service::ChatSink { on_event, cancel };
-        // `run_chat` returns a `ChatOutcome` — terminal failures arrive as
+        // The Runtime returns a `ChatOutcome`; terminal failures arrive as
         // `ChatStreamEvent::Error` over the channel. The outcome tells us
         // precisely whether to persist:
         //   - `Done` (non-empty)         -> persist user + assistant
         //   - `Canceled` (non-empty)     -> persist user + partial assistant
         //   - `Done`/`Canceled` empty   -> skip (no assistant text)
         //   - `Error`                    -> skip, even if deltas landed first
-        let outcome = service::run_chat(req, streamer.as_ref(), &sink).await;
+        let outcome = service::run_agent(
+            req,
+            AgentServiceRuntime {
+                provider: model_provider.as_ref(),
+                tools: tools.as_ref(),
+                sink: &sink,
+            },
+        )
+        .await;
 
         if let (Some(path), sid) = (database_path.as_ref(), session_id.as_str()) {
             if !sid.is_empty() && !user_text.is_empty() {
@@ -189,6 +198,22 @@ fn last_user_text(req: &ChatRequest) -> String {
         .find(|message| message.role == "user")
         .map(|message| message.content.clone())
         .unwrap_or_default()
+}
+
+fn select_tool_registry(
+    context: Option<&AgentContextInput>,
+    app: &tauri::AppHandle,
+) -> Result<Box<dyn ToolRegistry>, AppError> {
+    let Some(context) = context else {
+        return Ok(Box::new(EmptyToolRegistry));
+    };
+    let scope = ToolScope::new(
+        context.repository_path.clone().map(PathBuf::from),
+        database_path(app)?,
+        context.review_session_id.clone(),
+        context.turn_id.clone(),
+    )?;
+    Ok(Box::new(AdwToolRegistry::new(scope)))
 }
 
 fn database_path(app: &tauri::AppHandle) -> Result<PathBuf, AppError> {

@@ -11,13 +11,6 @@ use crate::chat::model::{AgentMessage, AgentRequest, AgentRole, ContentBlock, Co
 use crate::chat::tools::ToolDefinition;
 use crate::chat::types::LlmError;
 
-pub(crate) fn build_openai_request(
-    request: AgentRequest,
-    default_model: &str,
-) -> Result<CreateChatCompletionRequest, LlmError> {
-    build_openai_request_with_tools(request, default_model, Vec::new())
-}
-
 pub(crate) fn build_openai_request_with_tools(
     request: AgentRequest,
     default_model: &str,
