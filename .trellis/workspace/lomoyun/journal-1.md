@@ -501,3 +501,37 @@ Implemented the manual Activity user flow with Start Activity, Capture Snapshot,
 ### Next Steps
 
 - None - task complete
+
+
+## Session 13: 完成 V2.1 P0 产品可信度与概念基础
+
+**Date**: 2026-08-13
+**Task**: 完成 V2.1 P0 产品可信度与概念基础
+**Branch**: `lomoyun`
+
+### Summary
+
+完成 V2.1 任务规划与 P0 可信工作台打磨：建立六态入口、统一导航与提交术语、支持可选 Task 分组、隔离 legacy UI，并通过类型检查、lint、测试、构建与 Smoke 验证。
+
+### Main Changes
+
+- Detailed change bullets were not supplied; see the summary above.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `4a41e88` | (see git log) |
+| `212571f` | (see git log) |
+
+### Testing
+
+- Validation was not recorded for this session.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

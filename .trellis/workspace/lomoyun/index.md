@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 12
-- **Last Active**: 2026-07-27
+- **Total Sessions**: 13
+- **Last Active**: 2026-08-13
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~503 | Active |
+| `journal-1.md` | ~537 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 13 | 2026-08-13 | 完成 V2.1 P0 产品可信度与概念基础 | `4a41e88`, `212571f` | `lomoyun` |
 | 12 | 2026-07-27 | 统一 Agent Runtime 生产集成 | `392171b`, `12cc46a`, `0addbd0`, `c0b83b5` | `lomoyun` |
 | 11 | 2026-07-20 | 完成智能体模型与P0工具循环 | `c6fb3c1`, `dedd018`, `06afdf3` | `lomoyun` |
 | 10 | 2026-06-24 | L10n zh UI English Residue | `31aa223`, `2448436`, `dfda864`, `8e1c350` | `lomoyun` |
