@@ -26,13 +26,16 @@ Frontend owns presentation, interaction state, and user confirmation flows. It m
 
 ## Workbench Screen Contract
 
-The first usable screen is the ADW workbench. It is split into three top-level views:
+After a repository is selected, the ADW workbench is split into four top-level views:
 
 - Overview: Git status, Session/Turn flow, file impact, and relationship overview.
-- Session: Session list, current Session header, vertical Turn timeline, scoped file list, Diff Viewer, and AI Insight.
-- Changes: grouped Git files, Diff Viewer, risk/test context, and commit suggestion panel.
+- Review: Session list, current Session header, vertical Turn timeline, scoped file list, Diff Viewer, and AI Insight. The stable internal view value remains `session`.
+- Commit Prep: grouped Git files, Diff Viewer, risk/test context, and Commit Plan. The stable internal view value remains `changes`.
+- Agent: contextual assistant entry. The stable internal view value remains `agent`.
 
-Every view keeps the shared top status bar and bottom terminal/status area. Use top navigation for `Overview | Session | Changes`; do not introduce a marketing page before the functional workspace.
+Every view keeps the shared top status bar and bottom terminal/status area. Use top navigation for `Overview | Review | Commit Prep | Agent`; do not introduce a marketing page before the functional workspace.
+
+Before repository selection, render an explicit entry state instead of synthetic workspace data. Browser preview may opt into Demo, but desktop repository failures must never fall back to Demo implicitly.
 
 Do not build a landing page as the primary experience.
 

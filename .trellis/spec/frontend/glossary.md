@@ -41,6 +41,26 @@ Keep the English token verbatim. Do not translate.
 - Prompt Trace
 - Fact Chain
 - Context Pack
+- Commit Plan
+- Commit Proposal
+- AI Enhancement
+
+## Product Object Boundaries
+
+- `Task`: optional grouping of one or more Sessions. It is not a primary review timeline and does not receive a top-level navigation entry.
+- `Session`: the primary review object for one auditable Agent activity.
+- `Commit Plan`: the complete deterministic commit-preparation draft for the selected review scope.
+- `Commit Proposal`: one candidate commit inside the Commit Plan, with message, files, source evidence, and confidence.
+- `AI Enhancement`: optional inferred refinement to a deterministic Commit Plan. It never replaces local facts or the user's final decision.
+
+Top navigation display labels are fixed as follows while internal view ids remain compatible:
+
+| Internal id | 中文 | English |
+|-------------|------|---------|
+| `overview` | 概览 | Overview |
+| `session` | 审查 | Review |
+| `changes` | 提交准备 | Commit Prep |
+| `agent` | 智能体 | Agent |
 
 ### Evidence Attribution Labels (fixed taxonomy)
 

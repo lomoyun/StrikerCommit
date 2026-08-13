@@ -24,13 +24,23 @@ Expected component families:
 
 ## Workspace View Architecture
 
-The ADW workbench is organized into three top-level views. Do not collapse these responsibilities back into one page:
+The ADW workbench is organized into four top-level views. Do not collapse these responsibilities back into one page:
 
 - `Overview`: project cockpit for Git status, Session/Turn flow, file impact, and the Git Repository -> Session -> Turn -> File relationship.
-- `Session`: detailed agent review workspace with compact Session list, vertical Turn timeline, scoped file list, Diff Viewer, and AI Insight.
-- `Changes`: focused Git change review with grouped files, full Diff Viewer, risk/test context, and commit suggestion panel.
+- `Review`: detailed agent review workspace with compact Session list, vertical Turn timeline, scoped file list, Diff Viewer, and AI Insight. Its internal view id remains `session`.
+- `Commit Prep`: focused Git change review with grouped files, full Diff Viewer, risk/test context, and Commit Plan. Its internal view id remains `changes`.
+- `Agent`: contextual assistant surface. Its internal view id remains `agent`.
 
 Use URL query state such as `?view=overview`, `?view=session`, and `?view=changes` plus local UI persistence for selected view, selected Turn, theme, language, and panel preferences. Keep backend data as the source of truth; the frontend may only derive view models and UI preferences.
+
+### Convention: Workspace Entry State
+
+The workbench entry is a six-state discriminated union: `unselected | loading | error | empty | live | demo`.
+
+- Only `live` and `demo` render the complete workbench.
+- Browser preview may select Demo by default.
+- Desktop errors render the structured error and recovery actions; they never substitute Demo data.
+- Empty means the repository and Session list both loaded successfully but neither has reviewable content.
 
 ### Convention: Vertical Turn Timeline
 
@@ -69,6 +79,12 @@ Git, Session, Turn, File, and commit-proposal relationships must show the eviden
 - `Inferred`: derived from surrounding context and should expose a follow-up action when possible.
 
 Use the shared evidence copy helpers for labels and descriptions. Do not render raw internal strength values such as `weak`, `manual`, or `captured` directly in user-facing UI.
+
+### Convention: Task And Session
+
+- Task is an optional user goal used to group Sessions.
+- Session is the primary review object and remains directly selectable.
+- Do not add a Task Timeline top-level view. Unknown Session ownership stays ungrouped; never infer Task ownership from the currently selected Task.
 
 ## Interaction Rules
 

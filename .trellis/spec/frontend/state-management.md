@@ -2,6 +2,61 @@
 
 State should mirror the ADW workflow: selected workspace, current task, selected change, active panel, and async results.
 
+## Workspace Entry State
+
+Derive the application entry as `unselected | loading | error | empty | live | demo` from runtime identity, repository request state, Session-list request state, and live data availability. Do not use `liveData ? live : demo`; that pattern turns real desktop failures into synthetic success.
+
+Demo is explicit: browser preview selects it by runtime contract, while desktop users enter it through a deliberate action. A retry leaves Demo and attempts the real repository again.
+
+```ts
+const entry = deriveWorkspaceEntryState({
+  runtime,
+  demoRequested,
+  repositoryPath,
+  repositoryStatus,
+  repositoryError,
+  reviewSessionStatus,
+  reviewSessionError,
+  liveData,
+  demoData,
+});
+```
+
+### Validation And Error Matrix
+
+| Condition | Entry state |
+|-----------|-------------|
+| Browser runtime | `demo` with source `browserPreview` |
+| User explicitly selects Demo | `demo` with source `userRequested` |
+| Runtime identity is pending | `loading` |
+| Desktop repository path is empty | `unselected` |
+| Repository or Session list fails | `error`, preserving structured `AppError` |
+| Repository and Session list succeed with no changes or Sessions | `empty` |
+| Reviewable real data exists | `live` |
+
+`app_health` failure is not proof that the application is a browser preview. Check for Tauri internals separately: a desktop health-check failure remains a desktop runtime and must not unlock implicit Demo.
+
+### Required Cases And Tests
+
+- Good: valid desktop repository reaches `live` and renders real data.
+- Base: clean repository without Sessions reaches `empty` and offers a new Review Session.
+- Bad: desktop repository load fails; assert `error`, the original error code, and no Demo data.
+- Unit tests must cover all six state tags and dictionary key symmetry.
+- Browser Smoke must assert the Demo badge and the fixed top-navigation labels.
+
+Wrong:
+
+```ts
+const data = liveData ?? demoData;
+```
+
+Correct:
+
+```ts
+if (entry.kind === "live" || entry.kind === "demo") renderWorkbench(entry.data);
+else renderEntryState(entry);
+```
+
 ## State Categories
 
 - Local UI state: open dialogs, selected tab, pane sizing, expanded groups.

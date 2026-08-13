@@ -91,8 +91,8 @@ export const demoV2Data: V2Data = {
   repositoryStatus: demoRepositoryStatus,
   gitVisualization: demoGitVisualization,
   activities: [
-    { id: "1", title: "Fix AsyncSession Loading", status: "Reviewing", source: "codex", time: "Today 16:02", branch: "main", headCommit: "a1b2c3d", fileCount: 7, turnCount: 3, additions: 248, deletions: 63 },
-    { id: "2", title: "Add O-Ring Order Field", status: "Committed", source: "manual", time: "Today 13:40", branch: "main", headCommit: "b2c3d4e", fileCount: 3, turnCount: 2, additions: 56, deletions: 4 },
+    { id: "1", title: "Fix AsyncSession Loading", status: "Reviewing", source: "codex", time: "Today 16:02", branch: "main", headCommit: "a1b2c3d", fileCount: 7, turnCount: 3, additions: 248, deletions: 63, taskGroup: { id: "task-oring", title: "O-Ring Platform polish" } },
+    { id: "2", title: "Add O-Ring Order Field", status: "Committed", source: "manual", time: "Today 13:40", branch: "main", headCommit: "b2c3d4e", fileCount: 3, turnCount: 2, additions: 56, deletions: 4, taskGroup: { id: "task-oring", title: "O-Ring Platform polish" } },
     { id: "3", title: "Refactor Selection Flow", status: "Risk Medium", source: "codex", time: "Yesterday", branch: "feature/review", headCommit: "c3d4e5f", fileCount: 12, turnCount: 4, additions: 391, deletions: 122 },
   ],
   selectedActivityId: "1",

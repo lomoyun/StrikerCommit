@@ -9,7 +9,10 @@ const previewPort = Number(process.env.ADW_SMOKE_PORT ?? "1421");
 const cdpPort = Number(process.env.ADW_SMOKE_CDP_PORT ?? "9223");
 const previewUrl = `http://${host}:${previewPort}/?view=session`;
 const chromePath = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const screenshotPath = resolve(process.env.ADW_SMOKE_SCREENSHOT ?? ".trellis/tasks/06-18-session-progressive-loading-performance/research/session-ui-smoke-cdp.png");
+const screenshotPath = resolve(
+  process.env.ADW_SMOKE_SCREENSHOT ??
+    ".trellis/tasks/08-13-v2-1-trust-concept-foundation/research/p0-session-ui-smoke.png",
+);
 const userDataDir = resolve(".tmp-chrome-smoke-profile");
 const nodeFetch = globalThis.fetch;
 const NodeWebSocket = globalThis.WebSocket;
@@ -63,7 +66,7 @@ async function main() {
 
   const metrics = await evaluate(client, `(() => ({
     bodyLength: document.body.innerText.length,
-    sessionCards: [...document.querySelectorAll("button")].filter((button) => button.innerText.includes("files") && button.innerText.includes("turns")).length,
+    sessionCards: [...document.querySelectorAll("button")].filter((button) => (button.innerText.includes("文件") || button.innerText.includes("files")) && (button.innerText.includes("Turns") || button.innerText.includes("turns"))).length,
     separators: document.querySelectorAll('[role="separator"]').length,
     screenshotPath: ${JSON.stringify(screenshotPath)}
   }))()`);
@@ -80,7 +83,9 @@ async function assertRendered(cdp, label) {
   const state = await evaluate(cdp, `(() => {
     const text = document.body.innerText;
     return {
-      hasTopNav: text.includes("Session") && text.includes("Changes"),
+      hasTopNav: text.includes("审查") && text.includes("提交准备") && text.includes("智能体"),
+      hasDemoMode: text.includes("演示模式"),
+      hasTaskGrouping: text.includes("任务:") && text.includes("未分组"),
       hasSessionList: text.includes("Fix AsyncSession Loading"),
       hasTurnTimeline: text.includes("Turn 时间线") || text.includes("Turn"),
       hasDiff: text.includes("统一视图") || text.includes("Copy Diff"),

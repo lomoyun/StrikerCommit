@@ -29,6 +29,9 @@
     "src/features/workspace/persistedActivityModel.ts",
     "src/features/workspace/v2Model.ts",
     "src/features/workspace/v2DemoData.ts",
+    "src/features/workspace/workspaceEntryModel.ts",
+    "src/lib/i18n/v2CopyEn.ts",
+    "src/lib/i18n/v2CopyZh.ts",
     "src/types/contracts.ts",
     "src/types/reviewSession.ts"
   ]

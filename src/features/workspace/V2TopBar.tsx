@@ -1,6 +1,6 @@
 import { AlertTriangle, Code2, FileText, FolderOpen, GitBranch, GitCommit, Moon, MoreHorizontal, RefreshCw, Search, Settings, Sidebar, Sun, Users } from "lucide-react";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/Button";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
@@ -122,6 +122,11 @@ function Toolbar({
   onDrawerOpen: () => void;
 }) {
   const [searchValue, setSearchValue] = useState("");
+  const [pathDraft, setPathDraft] = useState(path);
+
+  useEffect(() => {
+    setPathDraft(path);
+  }, [path]);
 
   return (
     <div className="relative flex min-w-0 items-center justify-end gap-2">
@@ -172,10 +177,14 @@ function Toolbar({
             <div className="mb-1 font-semibold text-foreground">{text.top.openProject}</div>
             <input
               className="w-full rounded-md border border-border bg-background p-2 font-mono text-muted-foreground outline-none focus:ring-2 focus:ring-accent"
-              onChange={(event) => onPathChange(event.target.value)}
-              title={path}
-              value={path}
+              onChange={(event) => setPathDraft(event.target.value)}
+              title={pathDraft}
+              value={pathDraft}
             />
+            <Button className="mt-2 w-full" disabled={!pathDraft.trim()} onClick={() => onPathChange(pathDraft.trim())} size="sm" variant="outline">
+              <FolderOpen className="h-3.5 w-3.5" />
+              {text.top.openProject}
+            </Button>
           </div>
           <div className="mb-3 grid grid-cols-2 gap-2">
             <button className="rounded-md border border-border bg-background px-2 py-2 text-left hover:bg-muted" onClick={() => onThemeChange(theme === "dark" ? "light" : "dark")} type="button">

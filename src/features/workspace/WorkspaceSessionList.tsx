@@ -8,7 +8,7 @@ import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { AsyncStatus } from "../../types/contracts";
 import { activityStatusLabel, activityTone, shortCommit } from "./workspaceSelectors";
-import type { ActivityCard, V2Data } from "./v2Model";
+import { groupActivitiesByTask, type ActivityCard, type V2Data } from "./v2Model";
 
 interface WorkspaceSessionListProps {
   activityError?: string | null;
@@ -44,6 +44,8 @@ export function WorkspaceSessionList({
       return matchText && matchStatus;
     });
   }, [data.activities, query, statusFilter]);
+  const taskGroups = useMemo(() => groupActivitiesByTask(sessions), [sessions]);
+  const showTaskGroups = taskGroups.some((group) => group.taskGroup);
 
   return (
     <aside className="grid min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] border-r border-border bg-panel">
@@ -89,14 +91,23 @@ export function WorkspaceSessionList({
           <EmptyState description={text.workspace.sessions.empty} title={text.workspace.overview.noSessions} />
         ) : (
           <div className="space-y-2">
-            {sessions.map((activity, index) => (
-              <SessionListItem
-                activity={activity}
-                active={activity.id === data.selectedActivityId || (!data.selectedActivityId && index === 0)}
-                key={activity.id}
-                text={text}
-                onSelect={() => onSelectActivity(activity.id)}
-              />
+            {taskGroups.map((group) => (
+              <section className="space-y-2" key={group.id}>
+                {showTaskGroups ? (
+                  <h3 className="px-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {group.taskGroup ? `${text.workspace.sessions.taskGroup}: ${group.taskGroup.title}` : text.workspace.sessions.unassigned}
+                  </h3>
+                ) : null}
+                {group.activities.map((activity) => (
+                  <SessionListItem
+                    activity={activity}
+                    active={activity.id === data.selectedActivityId || (!data.selectedActivityId && activity.id === sessions[0]?.id)}
+                    key={activity.id}
+                    text={text}
+                    onSelect={() => onSelectActivity(activity.id)}
+                  />
+                ))}
+              </section>
             ))}
           </div>
         )}

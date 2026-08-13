@@ -20,6 +20,10 @@ function getTauriInternals(): TauriInternals | null {
   };
 }
 
+export function hasTauriRuntime(): boolean {
+  return getTauriInternals() !== null;
+}
+
 export async function invokeCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   const tauri = getTauriInternals();
 

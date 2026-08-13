@@ -4,11 +4,14 @@ import { useCommitSuggestion } from "../features/commit/useCommitSuggestion";
 import { useSummary } from "../features/summary/useSummary";
 import { useTasks } from "../features/timeline/useTasks";
 import { V2Workbench } from "../features/workspace/V2Workbench";
+import { WorkspaceEntryScreen } from "../features/workspace/WorkspaceEntryScreen";
 import { demoV2Data } from "../features/workspace/v2DemoData";
 import { buildLiveV2Data, type ThemeMode } from "../features/workspace/v2Model";
+import { deriveWorkspaceEntryState } from "../features/workspace/workspaceEntryModel";
 import { useReviewSessions } from "../features/workspace/useReviewSessions";
 import { useRepositoryWorkspace } from "../features/workspace/useRepositoryWorkspace";
 import { getAppHealth } from "../lib/tauri/app";
+import { hasTauriRuntime } from "../lib/tauri/invoke";
 import { openProjectDirectory } from "../lib/tauri/dialog";
 import { type Language } from "../lib/i18n/copy";
 import { v2Copy } from "../lib/i18n/v2Copy";
@@ -27,13 +30,14 @@ export function App() {
   const reviewSessions = useReviewSessions(workspace.repositoryPath);
   const initialRepositoryLoadStarted = useRef(false);
   const [projectDropMessage, setProjectDropMessage] = useState<string | null>(null);
+  const [demoRequested, setDemoRequested] = useState(false);
 
   useEffect(() => {
     void getAppHealth().then(setHealth).catch(() => {
       setHealth({
         appName: "ADW",
         version: "unavailable",
-        runtime: "browser-preview",
+        runtime: hasTauriRuntime() ? "tauri" : "browser-preview",
       });
     });
   }, []);
@@ -85,14 +89,35 @@ export function App() {
     reviewSessions.selectedSessionId,
     selectedReviewSession,
   ]);
-  const isBrowserPreview = health?.runtime === "browser-preview";
-  const data = isBrowserPreview || !liveData ? demoV2Data : liveData;
+  const entryState = useMemo(() => deriveWorkspaceEntryState({
+    runtime: health?.runtime ?? null,
+    demoRequested,
+    repositoryPath: workspace.repositoryPath,
+    repositoryStatus: workspace.status,
+    repositoryError: workspace.error,
+    reviewSessionStatus: reviewSessions.listStatus,
+    reviewSessionError: reviewSessions.listError,
+    liveData,
+    demoData: demoV2Data,
+  }), [
+    demoRequested,
+    health?.runtime,
+    liveData,
+    reviewSessions.listError,
+    reviewSessions.listStatus,
+    workspace.error,
+    workspace.repositoryPath,
+    workspace.status,
+  ]);
+  const usingDemoData = entryState.kind === "demo";
+  const browserPreview = entryState.kind === "demo" && entryState.source === "browserPreview";
 
   async function openProjectPath(path: string | null) {
     if (!path) {
       return;
     }
 
+    setDemoRequested(false);
     await workspace.refreshRepository(path);
     void tasks.refresh();
     void reviewSessions.refresh(path);
@@ -136,6 +161,33 @@ export function App() {
     void reviewSessions.refresh(workspace.repositoryPath);
   }
 
+  function refreshWorkspace() {
+    if (browserPreview) return;
+    setDemoRequested(false);
+    void workspace.refreshRepository();
+    void tasks.refresh();
+    void reviewSessions.refresh();
+  }
+
+  if (entryState.kind !== "live" && entryState.kind !== "demo") {
+    return (
+      <WorkspaceEntryScreen
+        language={language}
+        state={entryState}
+        text={v2Copy[language]}
+        theme={theme}
+        onLanguageChange={setLanguage}
+        onOpenProject={() => void openProject()}
+        onRetry={refreshWorkspace}
+        onShowDemo={() => setDemoRequested(true)}
+        onStartSession={() => void startActivity()}
+        onThemeChange={setTheme}
+      />
+    );
+  }
+
+  const data = entryState.data;
+
   return (
     <V2Workbench
       activityDetailError={reviewSessions.detailError?.message}
@@ -149,14 +201,14 @@ export function App() {
       language={language}
       text={v2Copy[language]}
       theme={theme}
-      onAnalyzeCleanup={() => void cleanup.refresh(workspace.repositoryPath)}
-      onCaptureActivity={() => void captureActivity()}
-      onGenerateSummary={() => void summary.refresh(workspace.repositoryPath)}
+      onAnalyzeCleanup={() => { if (!usingDemoData) void cleanup.refresh(workspace.repositoryPath); }}
+      onCaptureActivity={() => { if (!usingDemoData) void captureActivity(); }}
+      onGenerateSummary={() => { if (!usingDemoData) void summary.refresh(workspace.repositoryPath); }}
       onLanguageChange={setLanguage}
-      onImportCodexActivity={() => void importCodexActivity()}
-      onNewActivity={() => void startActivity()}
+      onImportCodexActivity={() => { if (!usingDemoData) void importCodexActivity(); }}
+      onNewActivity={() => { if (!usingDemoData) void startActivity(); }}
       onOpenProject={() => void openProject()}
-      onPathChange={workspace.setRepositoryPath}
+      onPathChange={(path) => void openProjectPath(path)}
       onProjectDrop={(paths) => {
         const [path] = paths;
         setProjectDropMessage(null);
@@ -164,35 +216,31 @@ export function App() {
       }}
       onProjectDropMessageDismiss={() => setProjectDropMessage(null)}
       onProjectDropUnsupported={() => setProjectDropMessage(language === "zh" ? "请在桌面应用中拖入项目文件夹，或使用“打开项目”选择目录。" : "Use the desktop app or Open Project to choose a folder. Browser drops do not expose folder paths.")}
-      onRefresh={() => {
-        void workspace.refreshRepository();
-        void tasks.refresh();
-        void reviewSessions.refresh();
-      }}
-      onRefreshRepository={() => void workspace.refreshRepository()}
-      onLoadGitBranchLog={(branchName) => void workspace.loadGitBranchLog(branchName)}
-      onSwitchGitBranch={(branchName) => switchGitBranch(branchName)}
+      onRefresh={refreshWorkspace}
+      onRefreshRepository={refreshWorkspace}
+      onLoadGitBranchLog={(branchName) => { if (!usingDemoData) void workspace.loadGitBranchLog(branchName); }}
+      onSwitchGitBranch={(branchName) => usingDemoData ? undefined : switchGitBranch(branchName)}
       onLoadTurn={(sessionId, turnId) => {
-        if (!isBrowserPreview) void reviewSessions.loadTurn(sessionId, turnId);
+        if (!usingDemoData) void reviewSessions.loadTurn(sessionId, turnId);
       }}
       onLoadSessionFileDiff={(sessionId, filePath, turnId) => {
-        if (!isBrowserPreview) void reviewSessions.loadFileDiff(sessionId, filePath, turnId);
+        if (!usingDemoData) void reviewSessions.loadFileDiff(sessionId, filePath, turnId);
       }}
       onLoadInsight={(scope) => {
-        if (!isBrowserPreview) void reviewSessions.loadInsight(scope);
+        if (!usingDemoData) void reviewSessions.loadInsight(scope);
       }}
       onPreloadSessionResources={(request) => {
-        if (!isBrowserPreview) reviewSessions.preloadSessionResources(request);
+        if (!usingDemoData) reviewSessions.preloadSessionResources(request);
       }}
       onEnsureActivityLoaded={() => {
-        if (!isBrowserPreview) void reviewSessions.ensureSelectedSessionLoaded();
+        if (!usingDemoData) void reviewSessions.ensureSelectedSessionLoaded();
       }}
       onLoadActivity={(activityId) => {
-        if (!isBrowserPreview) void reviewSessions.load(activityId);
+        if (!usingDemoData) void reviewSessions.load(activityId);
       }}
-      onSelectFile={(change) => void workspace.selectFile(change)}
+      onSelectFile={(change) => { if (!usingDemoData) void workspace.selectFile(change); }}
       onSelectActivity={(activityId) => reviewSessions.selectSession(activityId)}
-      onSuggestCommit={() => void commit.refresh(workspace.repositoryPath)}
+      onSuggestCommit={() => { if (!usingDemoData) void commit.refresh(workspace.repositoryPath); }}
       onThemeChange={setTheme}
       projectDropActive={projectDropActive}
       projectDropMessage={projectDropMessage}

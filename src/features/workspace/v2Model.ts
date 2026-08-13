@@ -32,6 +32,18 @@ export interface ActivityCard {
   turnCount: number;
   additions: number;
   deletions: number;
+  taskGroup?: ActivityTaskGroup;
+}
+
+export interface ActivityTaskGroup {
+  id: string;
+  title: string;
+}
+
+export interface ActivityListGroup {
+  id: string;
+  taskGroup: ActivityTaskGroup | null;
+  activities: ActivityCard[];
 }
 
 export interface ActivitySessionContext {
@@ -124,7 +136,7 @@ export function buildLiveV2Data(input: {
     riskLabel: riskLabel(reviewSession.riskAssessment.level),
     repositoryStatus: displayStatus,
     gitVisualization: input.gitVisualization ?? null,
-    activities: buildActivities(displayStatus, title, input.reviewSessions),
+    activities: buildActivities(displayStatus, title, input.reviewSessions, input.selectedTask),
     selectedActivityId: input.selectedReviewSessionId ?? input.selectedReviewSession?.id ?? input.reviewSessions?.[0]?.id ?? null,
     activitySession,
     review: {
@@ -159,7 +171,18 @@ export function groupReviewFiles(changes: FileChange[]): ReviewGroup[] {
   ] satisfies ReviewGroup[];
 }
 
-function buildActivities(status: RepositoryStatus, title: string, sessions: ReviewSessionSummary[] = []): ActivityCard[] {
+export function groupActivitiesByTask(activities: ActivityCard[]): ActivityListGroup[] {
+  const groups = new Map<string, ActivityListGroup>();
+  activities.forEach((activity) => {
+    const id = activity.taskGroup?.id ?? "unassigned";
+    const existing = groups.get(id) ?? { id, taskGroup: activity.taskGroup ?? null, activities: [] };
+    existing.activities.push(activity);
+    groups.set(id, existing);
+  });
+  return [...groups.values()];
+}
+
+function buildActivities(status: RepositoryStatus, title: string, sessions: ReviewSessionSummary[] = [], selectedTask: Task | null): ActivityCard[] {
   if (sessions.length) {
     return sessions.map((session) => ({
       id: session.id,
@@ -176,6 +199,10 @@ function buildActivities(status: RepositoryStatus, title: string, sessions: Revi
     }));
   }
 
+  if (!status.changes.length) {
+    return [];
+  }
+
   return [{
     id: "current",
     title,
@@ -188,6 +215,7 @@ function buildActivities(status: RepositoryStatus, title: string, sessions: Revi
     turnCount: 1,
     additions: status.changes.reduce((total, change) => total + change.additions, 0),
     deletions: status.changes.reduce((total, change) => total + change.deletions, 0),
+    taskGroup: selectedTask ? { id: selectedTask.id, title: selectedTask.title } : undefined,
   }];
 }
 

@@ -463,6 +463,14 @@ AI-enhanced features must expose fallback mode:
 - `CommitSuggestion.warnings` explains when AI was skipped or failed.
 - Provider errors should not invalidate local Git status, cleanup suggestions, or task timeline.
 
+## Commit Planning Terminology Contract
+
+- Deterministic local rules produce the base `Commit Plan`.
+- A `Commit Plan` contains zero or more `Commit Proposal` items plus excluded files and review checks.
+- `CommitSuggestion` is the legacy IPC payload used as optional `AI Enhancement`; it may refine copy or splitting hints but is not the plan's factual source of truth.
+- File inclusion, exclusion, message edits, and final command execution remain explicit user decisions.
+- `Commit Proposal` is never presented as a real Git commit. A proposal may only become known attribution after a real commit is recorded.
+
 ## Manual Review Session Contract
 
 Dashboard-managed sessions are created explicitly by the user, not implicitly by an external agent runtime.

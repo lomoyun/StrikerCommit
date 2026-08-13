@@ -14,7 +14,57 @@ import { decodeReviewContextSearch, encodeReviewContextSearch, sanitizeReviewCon
 import { fileExtensionLabel, groupTurnFiles } from "../.tmp/review-session-test/src/features/workspace/turnFileGroupingModel.js";
 import { buildTurnEventGroups, eventsForTurn } from "../.tmp/review-session-test/src/features/workspace/turnEventModel.js";
 import { buildTurnScopeSummary, pathsForTurn, scopedCleanup, scopedCommitCounts, scopedRisk } from "../.tmp/review-session-test/src/features/workspace/turnScopeModel.js";
-import { buildLiveV2Data } from "../.tmp/review-session-test/src/features/workspace/v2Model.js";
+import { buildLiveV2Data, groupActivitiesByTask } from "../.tmp/review-session-test/src/features/workspace/v2Model.js";
+import { deriveWorkspaceEntryState } from "../.tmp/review-session-test/src/features/workspace/workspaceEntryModel.js";
+import { v2CopyEn } from "../.tmp/review-session-test/src/lib/i18n/v2CopyEn.js";
+import { v2CopyZh } from "../.tmp/review-session-test/src/lib/i18n/v2CopyZh.js";
+
+run("derives all six workspace entry states explicitly", () => {
+  const liveData = liveV2Data([file("src/app.ts", "modified")]);
+  const emptyData = liveV2Data([]);
+  const base = workspaceEntryInput(liveData);
+
+  assert.equal(deriveWorkspaceEntryState({ ...base, runtime: "browser-preview" }).kind, "demo");
+  assert.equal(deriveWorkspaceEntryState({ ...base, demoRequested: true }).kind, "demo");
+  assert.equal(deriveWorkspaceEntryState({ ...base, runtime: null }).kind, "loading");
+  assert.equal(deriveWorkspaceEntryState({ ...base, repositoryPath: "" }).kind, "unselected");
+  assert.equal(deriveWorkspaceEntryState({ ...base, repositoryStatus: "loading" }).kind, "loading");
+  assert.equal(deriveWorkspaceEntryState({ ...base, liveData: emptyData }).kind, "empty");
+  assert.equal(deriveWorkspaceEntryState(base).kind, "live");
+});
+
+run("keeps desktop repository failures out of demo mode", () => {
+  const base = workspaceEntryInput(liveV2Data([file("src/app.ts", "modified")]));
+  const state = deriveWorkspaceEntryState({
+    ...base,
+    repositoryError: { code: "RepositoryAccess", message: "not a git repository", recoverable: true },
+    repositoryStatus: "error",
+  });
+
+  assert.equal(state.kind, "error");
+  assert.equal(state.error.code, "RepositoryAccess");
+});
+
+run("groups sessions under optional tasks without requiring task ownership", () => {
+  const groups = groupActivitiesByTask([
+    activity("session-1", { id: "task-1", title: "Polish review" }),
+    activity("session-2", { id: "task-1", title: "Polish review" }),
+    activity("session-3"),
+  ]);
+
+  assert.deepEqual(groups.map((group) => [group.id, group.activities.length]), [["task-1", 2], ["unassigned", 1]]);
+  assert.equal(groups[1].taskGroup, null);
+});
+
+run("keeps navigation ids stable while exposing the V2.1 product labels", () => {
+  assert.deepEqual(v2CopyZh.workspace.nav, { overview: "概览", session: "审查", changes: "提交准备", agent: "智能体" });
+  assert.deepEqual(v2CopyEn.workspace.nav, { overview: "Overview", session: "Review", changes: "Commit Prep", agent: "Agent" });
+  assert.deepEqual(decodeReviewContextSearch("?view=agent"), { view: "agent" });
+});
+
+run("keeps zh and en dictionary key structures aligned", () => {
+  assert.deepEqual(dictionaryKeys(v2CopyZh), dictionaryKeys(v2CopyEn));
+});
 
 run("classifies review files and assigns safe default decisions", () => {
   const cleanup = [cleanupItem("tmp/result.json", "delete")];
@@ -768,6 +818,59 @@ function reviewSessionDetails(changes) {
       updatedAt: "1765321300",
     })),
   };
+}
+
+function liveV2Data(changes) {
+  const data = buildLiveV2Data({
+    repositoryPath: "E:/repo",
+    repositoryStatus: repositoryStatus(changes),
+    selectedDiff: null,
+    selectedTask: null,
+    reviewSessions: [],
+    summary: null,
+    cleanup: [],
+    commit: null,
+  });
+  assert.ok(data);
+  return data;
+}
+
+function workspaceEntryInput(liveData) {
+  return {
+    runtime: "tauri",
+    demoRequested: false,
+    repositoryPath: "E:/repo",
+    repositoryStatus: "success",
+    repositoryError: null,
+    reviewSessionStatus: "success",
+    reviewSessionError: null,
+    liveData,
+    demoData: liveData,
+  };
+}
+
+function activity(id, taskGroup) {
+  return {
+    id,
+    title: id,
+    status: "Reviewing",
+    source: "codex",
+    time: "now",
+    branch: "main",
+    headCommit: "abc123",
+    fileCount: 1,
+    turnCount: 1,
+    additions: 1,
+    deletions: 0,
+    taskGroup,
+  };
+}
+
+function dictionaryKeys(value, prefix = "") {
+  return Object.entries(value).flatMap(([key, item]) => {
+    const path = prefix ? `${prefix}.${key}` : key;
+    return item && typeof item === "object" && !Array.isArray(item) ? [path, ...dictionaryKeys(item, path)] : [path];
+  }).sort();
 }
 
 function run(name, assertion) {

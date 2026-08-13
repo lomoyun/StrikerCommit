@@ -2,7 +2,6 @@ import { useCallback, useState } from "react";
 import { getFileDiff, getGitBranchLog, getGitVisualization, getRepositoryStatus, switchGitBranch as switchGitBranchCommand } from "../../lib/tauri/repository";
 import type { AppError, AsyncStatus, FileChange, FileDiff, GitCommitNode, GitVisualization, RepositoryStatus } from "../../types/contracts";
 
-const defaultRepositoryPath = "E:\\projects\\StrikerCommit";
 const repositoryPathPreferenceKey = "adw.repositoryPath";
 const selectedFilePreferenceKey = "adw.selectedFilePath";
 
@@ -40,20 +39,47 @@ export function useRepositoryWorkspace(): RepositoryWorkspaceState {
   const [diffError, setDiffError] = useState<AppError | null>(null);
   const [gitBranchLogError, setGitBranchLogError] = useState<AppError | null>(null);
 
+  const clearRepositoryResult = useCallback(() => {
+    setRepositoryStatus(null);
+    setGitVisualization(null);
+    setSelectedFile(null);
+    setSelectedDiff(null);
+    setGitBranchLogs({});
+    setStatus("idle");
+    setDiffStatus("idle");
+    setError(null);
+    setDiffError(null);
+    setGitBranchLogError(null);
+  }, []);
+
   const setRepositoryPath = useCallback((path: string) => {
     setRepositoryPathState(path);
-    window.localStorage.setItem(repositoryPathPreferenceKey, path);
+    if (path.trim()) {
+      window.localStorage.setItem(repositoryPathPreferenceKey, path);
+    } else {
+      window.localStorage.removeItem(repositoryPathPreferenceKey);
+    }
   }, []);
 
   const refreshRepository = useCallback(async (pathOverride?: string) => {
     const targetPath = pathOverride ?? repositoryPath;
+    const repositoryChanged = Boolean(pathOverride && pathOverride !== repositoryStatus?.path);
 
     if (pathOverride) {
       setRepositoryPath(pathOverride);
     }
 
+    if (!targetPath.trim()) {
+      clearRepositoryResult();
+      return;
+    }
+    if (repositoryChanged) {
+      clearRepositoryResult();
+    }
+
     setStatus("loading");
     setError(null);
+    setDiffError(null);
 
     try {
       const [statusResult, gitResult] = await Promise.all([
@@ -86,7 +112,7 @@ export function useRepositoryWorkspace(): RepositoryWorkspaceState {
       setError(toAppError(cause));
       setStatus("error");
     }
-  }, [repositoryPath, setRepositoryPath]);
+  }, [clearRepositoryResult, repositoryPath, repositoryStatus?.path, setRepositoryPath]);
 
   const selectFile = useCallback(
     async (change: FileChange) => {
@@ -167,7 +193,7 @@ export function useRepositoryWorkspace(): RepositoryWorkspaceState {
 }
 
 function readRepositoryPathPreference() {
-  return window.localStorage.getItem(repositoryPathPreferenceKey) ?? defaultRepositoryPath;
+  return window.localStorage.getItem(repositoryPathPreferenceKey) ?? "";
 }
 
 function restoreSelectedFile(status: RepositoryStatus) {

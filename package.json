@@ -15,7 +15,8 @@
     "lint": "eslint . --max-warnings=0",
     "test:review-session": "tsc -p tsconfig.review-session-test.json && node scripts/prepare-review-session-test.mjs && node tests/reviewSessionModel.test.mjs",
     "test:session-perf": "tsc -p tsconfig.review-session-test.json && node scripts/prepare-review-session-test.mjs && node tests/sessionProgressivePerf.mjs",
-    "smoke:session": "node scripts/session-ui-smoke.mjs"
+    "smoke:session": "node scripts/session-ui-smoke.mjs",
+    "check:legacy-ui": "node scripts/check-legacy-ui-boundary.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",
