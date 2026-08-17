@@ -535,3 +535,25 @@ Implemented the manual Activity user flow with Start Activity, Capture Snapshot,
 ### Next Steps
 
 - None - task complete
+
+
+## Session 14: 完成 V2.1 旗舰审查与提交闭环
+
+**Date**: 2026-08-17
+**Task**: 完成 V2.1 旗舰审查与提交闭环
+**Branch**: `lomoyun`
+
+### Summary
+
+实现 Rust 确定性 Commit Plan、空态 Codex 导入、跨视图审查闭环与完整验证
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0da2e84` | (see git log) |
+| `0e7a34b` | (see git log) |
+
+### Status
+
+[OK] **Completed**
