@@ -141,6 +141,9 @@ export function App() {
   }
 
   async function importCodexActivity() {
+    const url = new window.URL(window.location.href);
+    url.searchParams.set("view", "session");
+    window.history.replaceState(null, "", url);
     await reviewSessions.importLatestCodex(workspace.repositoryPath);
     await workspace.refreshRepository();
   }
@@ -177,6 +180,7 @@ export function App() {
         text={v2Copy[language]}
         theme={theme}
         onLanguageChange={setLanguage}
+        onImportCodex={() => void importCodexActivity()}
         onOpenProject={() => void openProject()}
         onRetry={refreshWorkspace}
         onShowDemo={() => setDemoRequested(true)}

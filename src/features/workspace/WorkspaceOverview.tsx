@@ -70,11 +70,10 @@ export function WorkspaceOverview(props: WorkspaceOverviewProps) {
   const scopedTurn = selectedTurn(props.data, props.selectedTurnId);
   const hasFactChainData = props.data.reviewSession.turns.length > 0;
   const commitDraft = useMemo(() => buildCommitPlanDraft({
-    fallbackMessage: props.data.reviewSession.commitPlan.message,
     files: props.data.reviewSession.reviewFiles,
     riskAssessment: props.data.reviewSession.riskAssessment,
     turns: props.data.reviewSession.turns,
-  }), [props.data.reviewSession.commitPlan.message, props.data.reviewSession.reviewFiles, props.data.reviewSession.riskAssessment, props.data.reviewSession.turns]);
+  }), [props.data.reviewSession.reviewFiles, props.data.reviewSession.riskAssessment, props.data.reviewSession.turns]);
   const factGraph = useMemo(() => buildFactChainGraph({
     branch: props.data.branch,
     commitProposals: commitDraft.proposals,

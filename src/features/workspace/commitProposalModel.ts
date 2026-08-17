@@ -1,30 +1,21 @@
 import type { SessionTurn } from "../../types/contracts";
+import type {
+  CommitPlanConfidence as ContractCommitPlanConfidence,
+  CommitPlanEvidenceLevel as ContractEvidenceLevel,
+  CommitPlanExcludedFile as ContractExcludedFileProposal,
+  CommitPlanProposal as ContractCommitProposal,
+  CommitPlanProposalType as ContractCommitProposalType,
+} from "../../types/commitPlan";
 import type { ReviewFile, RiskAssessment } from "../../types/reviewSession";
-import { evidenceLabel, type EvidenceLevel } from "./evidenceModel";
+import { evidenceLabel } from "./evidenceModel";
 import { turnFileGroupFor, turnFileGroupLabels, type TurnFileGroupId } from "./turnFileGroupingModel";
 import { v2CopyEn } from "../../lib/i18n/v2CopyEn";
 
-export type CommitProposalType = "feat" | "fix" | "test" | "docs" | "chore" | "refactor";
-export type CommitProposalConfidence = "low" | "medium" | "high";
-export type { EvidenceLevel } from "./evidenceModel";
-
-export interface CommitProposal {
-  confidence: CommitProposalConfidence;
-  evidenceLevel: EvidenceLevel;
-  files: string[];
-  id: string;
-  message: string;
-  reason: string;
-  sourceTurnIds: string[];
-  type: CommitProposalType;
-}
-
-export interface ExcludedFileProposal {
-  evidenceLevel: EvidenceLevel;
-  path: string;
-  reason: string;
-  sourceTurnIds: string[];
-}
+export type CommitProposalType = ContractCommitProposalType;
+export type CommitProposalConfidence = ContractCommitPlanConfidence;
+export type EvidenceLevel = ContractEvidenceLevel;
+export type CommitProposal = ContractCommitProposal;
+export type ExcludedFileProposal = ContractExcludedFileProposal;
 
 export interface CommitPlanDraft {
   excludedFiles: ExcludedFileProposal[];
@@ -38,7 +29,6 @@ export interface CommitPlanAdjustments {
 }
 
 interface CommitPlanDraftInput {
-  fallbackMessage?: string;
   files: ReviewFile[];
   riskAssessment: RiskAssessment;
   turns: SessionTurn[];
@@ -112,7 +102,7 @@ export function commitProposalText(proposal: CommitProposal): string {
 }
 
 function proposalForGroup(group: ProposalGroup, input: CommitPlanDraftInput): CommitProposal {
-  const type = proposalType(group, input.fallbackMessage);
+  const type = proposalType(group);
   const scope = proposalScope(group.files);
   return {
     confidence: confidenceFor(group, input.riskAssessment),
@@ -136,11 +126,10 @@ function exclusionReason(file: ReviewFile): string | null {
   return null;
 }
 
-function proposalType(group: ProposalGroup, fallbackMessage?: string): CommitProposalType {
+function proposalType(group: ProposalGroup): CommitProposalType {
   if (group.bucket === "docs") return "docs";
   if (group.bucket === "tests") return "test";
   if (group.bucket === "config" || group.bucket === "generated" || group.bucket === "data") return "chore";
-  if (fallbackMessage?.startsWith("fix")) return "fix";
   if (group.files.some((file) => file.status === "deleted")) return "fix";
   return group.bucket === "core" ? "feat" : "chore";
 }

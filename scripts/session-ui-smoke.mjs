@@ -59,6 +59,8 @@ async function main() {
   await clickByText(client, "task.py");
   await clickByText(client, "test_task");
   await assertRendered(client, "after rapid session/turn/file switching");
+  await clickByText(client, "提交准备");
+  await assertCommitPrep(client);
 
   const screenshot = await client.send("Page.captureScreenshot", { format: "png", fromSurface: true });
   await mkdir(resolve(screenshotPath, ".."), { recursive: true });
@@ -76,6 +78,23 @@ async function main() {
     chrome?.kill();
     server.kill();
     await delay(300);
+  }
+}
+
+async function assertCommitPrep(cdp) {
+  const state = await evaluate(cdp, `(() => {
+    const text = document.body.innerText;
+    return {
+      hasCommitPlan: text.includes("提交计划"),
+      hasFallbackDisclosure: text.includes("本地回退计划"),
+      hasProposalStack: text.includes("提交提案"),
+      hasInferredEnhancement: text.includes("AI Enhancement") && text.includes("Inferred"),
+      hasCopyCommands: text.includes("全部命令") && text.includes("复制计划")
+    };
+  })()`);
+  const missing = Object.entries(state).filter(([, value]) => !value).map(([key]) => key);
+  if (missing.length) {
+    throw new Error(`commit prep render failed: ${JSON.stringify(state)}`);
   }
 }
 

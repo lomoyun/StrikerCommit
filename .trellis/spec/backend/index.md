@@ -1,6 +1,6 @@
 # Backend Development Guidelines
 
-This project backend is the Tauri/Rust core for AI Development Workspace (ADW). It owns local-first repository analysis, task storage, cleanup analysis, commit suggestions, and the IPC commands consumed by the React UI.
+This project backend is the Tauri/Rust core for AI Development Workspace (ADW). It owns local-first repository analysis, task storage, cleanup analysis, deterministic Commit Plans, optional commit suggestions, and the IPC commands consumed by the React UI.
 
 Requirements source:
 - `docs/AI Development Workspace Overview.docx`

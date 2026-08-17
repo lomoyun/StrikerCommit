@@ -7,6 +7,7 @@ import { StatusBadge, type StatusTone } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type { AppError, AsyncStatus, FileChange, GitCommitNode } from "../../types/contracts";
+import { commitPlanInput } from "../../types/commitPlan";
 import type { ReviewFile } from "../../types/reviewSession";
 import {
   applyCommitPlanAdjustments,
@@ -24,6 +25,7 @@ import { evidenceLabel } from "./evidenceModel";
 import { GitBindingPanel } from "./GitBindingPanel";
 import { GitTreePanel } from "./GitContextPanels";
 import { ScopedDiffPane } from "./V2ScopedDiffPane";
+import { useCommitPlan, type CommitPlanSource } from "./useCommitPlan";
 import { fileExtensionLabel, groupTurnFiles } from "./turnFileGroupingModel";
 import {
   fileStats,
@@ -67,6 +69,17 @@ export function WorkspaceChanges(props: WorkspaceChangesProps) {
     const normalized = query.trim().toLowerCase();
     return scopedFiles.filter((file) => !normalized || file.path.toLowerCase().includes(normalized));
   }, [scopedFiles, query]);
+  const fallbackCommitPlan = useMemo(() => buildCommitPlanDraft({
+    files,
+    riskAssessment: props.data.reviewSession.riskAssessment,
+    turns: props.data.reviewSession.turns,
+  }), [files, props.data.reviewSession.riskAssessment, props.data.reviewSession.turns]);
+  const deterministicInput = useMemo(() => commitPlanInput(
+    files,
+    props.data.reviewSession.turns,
+    props.data.reviewSession.riskAssessment.level,
+  ), [files, props.data.reviewSession.riskAssessment.level, props.data.reviewSession.turns]);
+  const commitPlan = useCommitPlan(deterministicInput, fallbackCommitPlan);
 
   return (
     <ResizableColumns
@@ -99,6 +112,10 @@ export function WorkspaceChanges(props: WorkspaceChangesProps) {
           maxSize: 440,
           children: (
             <CommitPanel
+              baseDraft={commitPlan.data}
+              commitPlanError={commitPlan.error}
+              commitPlanSource={commitPlan.source}
+              commitPlanStatus={commitPlan.status}
               data={props.data}
               selectedCommitProposalId={props.selectedCommitProposalId}
               text={props.text}
@@ -339,6 +356,10 @@ function ChangesToolbar({
 }
 
 function CommitPanel({
+  baseDraft,
+  commitPlanError,
+  commitPlanSource,
+  commitPlanStatus,
   data,
   selectedCommitProposalId,
   text,
@@ -347,6 +368,10 @@ function CommitPanel({
   onSelectCommitProposal,
   onSelectFile,
 }: {
+  baseDraft: CommitPlanDraft;
+  commitPlanError: AppError | null;
+  commitPlanSource: CommitPlanSource;
+  commitPlanStatus: AsyncStatus;
   data: V2Data;
   selectedCommitProposalId?: string | null;
   text: V2Copy;
@@ -355,14 +380,7 @@ function CommitPanel({
   onSelectCommitProposal: (proposalId: string, filePath?: string) => void;
   onSelectFile: (change: FileChange) => void;
 }) {
-  const plan = data.reviewSession.commitPlan;
   const stats = fileStats(data.reviewSession.reviewFiles);
-  const baseDraft = useMemo(() => buildCommitPlanDraft({
-    fallbackMessage: plan.message,
-    files: data.reviewSession.reviewFiles,
-    riskAssessment: data.reviewSession.riskAssessment,
-    turns: data.reviewSession.turns,
-  }), [data.reviewSession.reviewFiles, data.reviewSession.riskAssessment, data.reviewSession.turns, plan.message]);
   const [manuallyExcludedPaths, setManuallyExcludedPaths] = useState<string[]>([]);
   const [manuallyIncludedPaths, setManuallyIncludedPaths] = useState<string[]>([]);
   const [messageOverrides, setMessageOverrides] = useState<Record<string, string>>({});
@@ -397,7 +415,15 @@ function CommitPanel({
       <div className="mb-4 flex items-center gap-2">
         <GitCommitHorizontal className="h-4 w-4 text-accent" />
         <h2 className="text-base font-semibold">{text.workspace.changes.commitPanel}</h2>
+        <StatusBadge dot={false} tone={commitPlanSource === "rust" ? "success" : "warning"}>
+          {commitPlanStatus === "loading"
+            ? text.workspace.changes.basePlanLoading
+            : commitPlanSource === "rust"
+              ? text.workspace.changes.basePlanRust
+              : text.workspace.changes.basePlanFallback}
+        </StatusBadge>
       </div>
+      {commitPlanError ? <p className="mb-4 rounded-md border border-warning/40 bg-warning/10 p-2 text-warning" role="alert">{commitPlanError.message}</p> : null}
       <GitBindingPanel branches={data.gitVisualization?.branches} className="mb-4" session={data.reviewSession} text={text} />
       <section className="mb-4 rounded-lg border border-border bg-background p-3">
         <div className="mb-2 flex items-center justify-between">
@@ -406,6 +432,16 @@ function CommitPanel({
         </div>
         {(data.reviewSession.summary?.mainChanges ?? [text.empty.noSummary]).slice(0, 3).map((item) => <p className="leading-5 text-muted-foreground" key={item}>- {item}</p>)}
       </section>
+      {data.commit ? (
+        <section className="mb-4 rounded-lg border border-border bg-background p-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="font-semibold">{text.workspace.changes.aiEnhancement}</h3>
+            <StatusBadge dot={false} tone="warning">Inferred</StatusBadge>
+          </div>
+          <p className="font-mono text-foreground">{data.commit.message}</p>
+          <p className="mt-2 leading-5 text-muted-foreground">{text.workspace.changes.aiEnhancementDescription}</p>
+        </section>
+      ) : null}
       <section className="mb-4 rounded-lg border border-border bg-background p-3">
         <h3 className="mb-2 font-semibold">{text.workspace.changes.tests}</h3>
         {data.reviewSession.riskAssessment.suggestedVerification.map((item) => <p className="leading-5 text-muted-foreground" key={item}>- {item}</p>)}
@@ -424,8 +460,8 @@ function CommitPanel({
         <div className="mb-3 grid grid-cols-2 gap-2 rounded-md border border-border bg-subtle p-2 font-mono text-muted-foreground">
           <span>{stats.total} {text.review.files}</span>
           <span><span className="text-success">+{stats.additions}</span> <span className="text-danger">-{stats.deletions}</span></span>
-          <span>{plan.recommendedFiles.length} {text.commitRail.included}</span>
-          <span>{plan.excludedFiles.length} {text.commitRail.excluded}</span>
+          <span>{draft.proposals.reduce((count, proposal) => count + proposal.files.length, 0)} {text.commitRail.included}</span>
+          <span>{draft.excludedFiles.length} {text.commitRail.excluded}</span>
         </div>
         <div className="space-y-3">
           {!draft.proposals.length ? <EmptyState title={text.empty.noCommit} /> : null}

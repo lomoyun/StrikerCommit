@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { commitPlanInput } from "../.tmp/review-session-test/src/types/commitPlan.js";
 import { applyCommitPlanAdjustments, buildCommitPlanDraft, commitPlanCommands, commitProposalCommands } from "../.tmp/review-session-test/src/features/workspace/commitProposalModel.js";
 import { addContextPackItem, contextItemFromFile, contextItemFromHumanNote, contextItemFromTurn, contextItemFromTurnEvent, contextPackSummary, createContextPack, moveContextPackItem, recordContextItemFeedback, removeContextPackItem, seedPromptFromContextPack, serializeContextPackAsAgentsSnippet, serializeContextPackAsContext, stalenessForFiles } from "../.tmp/review-session-test/src/features/workspace/contextPackModel.js";
 import { annotateCuratedTurn, createCuratedReviewView, curatedDisclosure, curatedDownstreamDisclosure, curatedReviewSummary, ensureCuratedReviewView, moveCuratedTurn, toggleCuratedTurn, visibleCuratedTurns } from "../.tmp/review-session-test/src/features/workspace/curatedReviewModel.js";
@@ -376,6 +377,24 @@ run("builds commit proposal stack from turn attribution and file roles", () => {
   assert.deepEqual(draft.excludedFiles.map((item) => item.path), ["debug/session.log"]);
   assert.equal(draft.proposals[0].evidenceLevel, "captured");
   assert.equal(draft.proposals[0].confidence, "high");
+});
+
+run("maps review facts to the Rust Commit Plan contract without AI fields", () => {
+  const files = [buildReviewFile(file("src/services/task.ts", "modified", 18, 2), [])];
+  const turns = [sessionTurn("turn-1", files)];
+
+  const input = commitPlanInput(files, turns, "high");
+
+  assert.deepEqual(input.files[0], {
+    decision: "pending",
+    group: "task",
+    path: "src/services/task.ts",
+    role: "core_change",
+    status: "modified",
+  });
+  assert.deepEqual(input.turns, [{ changedFiles: ["src/services/task.ts"], id: "turn-1" }]);
+  assert.equal(input.riskLevel, "high");
+  assert.equal("fallbackMessage" in input, false);
 });
 
 run("applies manual commit proposal include exclude adjustments", () => {

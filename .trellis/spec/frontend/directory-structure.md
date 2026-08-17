@@ -41,6 +41,7 @@ src/
 - `components/layout` contains reusable workbench layout shells, resizable panes, tabs, and status bars.
 - `lib/tauri` owns typed wrappers around Tauri `invoke`.
 - `types/contracts.ts` mirrors backend IPC payloads and must stay aligned with `.trellis/spec/shared/contracts.md`.
+- Large capability-specific IPC families may live in focused files such as `types/commitPlan.ts`; wrappers must import those types directly and keep the shared contract documented.
 
 ## Naming
 

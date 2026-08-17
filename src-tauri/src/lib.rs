@@ -29,6 +29,7 @@ pub fn run() {
             commands::cleanup::analyze_cleanup,
             commands::codex_sessions::import_latest_codex_session,
             commands::codex_sessions::list_codex_sessions,
+            commands::commit::generate_commit_plan,
             commands::commit::generate_commit_suggestion,
             commands::sessions::get_review_session_file_diff,
             commands::sessions::get_review_session_insight,

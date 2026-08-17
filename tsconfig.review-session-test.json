@@ -33,6 +33,7 @@
     "src/lib/i18n/v2CopyEn.ts",
     "src/lib/i18n/v2CopyZh.ts",
     "src/types/contracts.ts",
+    "src/types/commitPlan.ts",
     "src/types/reviewSession.ts"
   ]
 }

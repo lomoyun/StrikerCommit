@@ -37,6 +37,7 @@ export const v2CopyZh = {
       openProject: "打开项目",
       chooseAnother: "选择其他项目",
       startSession: "新建 Review Session",
+      importCodex: "导入最新 Codex Session",
       showDemo: "查看演示",
     },
     metrics: {
@@ -174,6 +175,11 @@ export const v2CopyZh = {
       source: "来源",
       sourceCurrentScan: "来源：当前扫描",
       openTurnInSession: "在 Session 中打开 Turn {index}",
+      basePlanLoading: "正在加载 Rust 计划",
+      basePlanRust: "Rust 确定性计划",
+      basePlanFallback: "本地回退计划",
+      aiEnhancement: "AI Enhancement",
+      aiEnhancementDescription: "仅提供可选的 Inferred 文案，不会改变确定性文件分组或用户决定。",
     },
     relationship: {
       git: "Git 仓库",

@@ -1,4 +1,4 @@
-import { AlertTriangle, Code2, FolderOpen, Inbox, LoaderCircle, Moon, Play, RefreshCw, Sun } from "lucide-react";
+import { AlertTriangle, Code2, Download, FolderOpen, Inbox, LoaderCircle, Moon, Play, RefreshCw, Sun } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../components/ui/Button";
 import type { Language } from "../../lib/i18n/copy";
@@ -15,6 +15,7 @@ interface WorkspaceEntryScreenProps {
   text: V2Copy;
   theme: ThemeMode;
   onLanguageChange: (language: Language) => void;
+  onImportCodex: () => void;
   onOpenProject: () => void;
   onRetry: () => void;
   onShowDemo: () => void;
@@ -87,6 +88,7 @@ function EntryActions(props: WorkspaceEntryScreenProps) {
   return (
     <div className="flex flex-wrap gap-2">
       {props.state.kind === "empty" ? <Button onClick={props.onStartSession}><Play className="h-4 w-4" />{props.text.workspace.entry.startSession}</Button> : null}
+      {props.state.kind === "empty" ? <Button onClick={props.onImportCodex} variant="outline"><Download className="h-4 w-4" />{props.text.workspace.entry.importCodex}</Button> : null}
       {props.state.kind === "error" ? <Button onClick={props.onRetry}><RefreshCw className="h-4 w-4" />{props.text.workspace.entry.retry}</Button> : null}
       <Button onClick={props.onOpenProject} variant="outline"><FolderOpen className="h-4 w-4" />{props.text.workspace.entry.openProject}</Button>
       <Button onClick={props.onShowDemo} variant="ghost">{props.text.workspace.entry.showDemo}</Button>

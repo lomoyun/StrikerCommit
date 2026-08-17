@@ -671,7 +671,6 @@ function isCuratedReviewView(value: unknown): value is CuratedReviewView {
 function reviewContextOptions(data: V2Data) {
   if (data.mode === "demo") return {};
   const commitDraft = buildCommitPlanDraft({
-    fallbackMessage: data.reviewSession.commitPlan.message,
     files: data.reviewSession.reviewFiles,
     riskAssessment: data.reviewSession.riskAssessment,
     turns: data.reviewSession.turns,

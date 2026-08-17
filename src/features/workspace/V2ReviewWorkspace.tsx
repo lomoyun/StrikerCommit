@@ -117,11 +117,10 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
     return props.data.reviewSession.turns.filter((turn) => hiddenIds.has(turn.id));
   }, [props.curatedEnabled, props.curatedView, props.data.reviewSession.turns, props.showRawSession]);
   const commitDraft = useMemo(() => buildCommitPlanDraft({
-    fallbackMessage: props.data.reviewSession.commitPlan.message,
     files: props.data.reviewSession.reviewFiles,
     riskAssessment: props.data.reviewSession.riskAssessment,
     turns: props.data.reviewSession.turns,
-  }), [props.data.reviewSession.commitPlan.message, props.data.reviewSession.reviewFiles, props.data.reviewSession.riskAssessment, props.data.reviewSession.turns]);
+  }), [props.data.reviewSession.reviewFiles, props.data.reviewSession.riskAssessment, props.data.reviewSession.turns]);
   const proposalByFile = useMemo(() => proposalMapByFile(commitDraft.proposals), [commitDraft.proposals]);
   const onLoadFileDiff = props.onLoadFileDiff;
   const onPreloadResources = props.onPreloadResources;

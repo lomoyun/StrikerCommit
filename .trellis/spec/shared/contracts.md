@@ -471,6 +471,83 @@ AI-enhanced features must expose fallback mode:
 - File inclusion, exclusion, message edits, and final command execution remain explicit user decisions.
 - `Commit Proposal` is never presented as a real Git commit. A proposal may only become known attribution after a real commit is recorded.
 
+### Deterministic Commit Plan IPC
+
+#### 1. Scope / Trigger
+
+- Trigger: Commit Prep needs a base plan from reviewed file facts, Turn attribution, decisions, and risk.
+- Rust owns deterministic grouping, exclusion, confidence, stable plan ids, and review checks. The command does not read provider configuration, call AI, stage files, or execute Git.
+
+#### 2. Signatures
+
+- `generate_commit_plan(input: GenerateCommitPlanInput) -> Result<CommitPlan, AppError>`
+
+#### 3. Contracts
+
+- `GenerateCommitPlanInput` contains reviewed file facts (`path/status/group/role/decision`), Turn-to-file attribution, and the deterministic risk level.
+- `CommitPlan` contains a stable `id`, numeric `version`, ordered `proposals`, ordered `excludedFiles`, and `reviewChecks`.
+- Each proposal contains raw repo-relative file arguments, message, type, reason, source Turn ids, evidence level, and confidence. Command serialization happens at one reviewed UI boundary.
+- Base-plan evidence is only `Captured` or `Scanned`. `Assigned` belongs to unsaved user adjustments; `Inferred` belongs to optional enhancement output.
+- Desktop success renders the Rust response. Browser preview or recoverable IPC failure may use the compatible TypeScript rule builder and must disclose that fallback.
+- Legacy `CommitSuggestion` is displayed separately and must never enter `GenerateCommitPlanInput` or silently change proposal membership.
+
+```text
+GenerateCommitPlanInput
+  files[] { path, status, group, role, decision }
+  turns[] { id, changedFiles[] }
+  riskLevel: low | medium | high
+
+CommitPlan
+  id
+  version
+  proposals[] {
+    id, type, message, files[], reason,
+    sourceTurnIds[], evidenceLevel, confidence
+  }
+  excludedFiles[] { path, reason, sourceTurnIds[], evidenceLevel }
+  reviewChecks[] { id, status, reason }
+```
+
+#### 4. Validation & Error Matrix
+
+- Any empty or whitespace-only file path -> recoverable `Validation`; no plan returned.
+- High-risk scope -> valid plan with lowered proposal confidence and a warning review check.
+- Untracked, ignored, cleanup-candidate, explicitly excluded, debug, or temporary file -> fail closed into `excludedFiles`.
+- Missing AI provider or API key -> no effect on the base command; no provider access occurs.
+- Tauri unavailable or recoverable command failure -> keep the TypeScript fallback plan, disclose fallback source, and surface an actionable error.
+
+#### 5. Good / Base / Bad Cases
+
+- Good: captured Turn attribution plus reviewed core/test files produces stable ordered proposals with `Captured` evidence.
+- Base: no eligible files produces an empty proposal list and warning review check without executing side effects.
+- Bad: a `CommitSuggestion.message` is passed as base input or changes proposal groups; reject this design and keep it as a separate `Inferred` enhancement.
+
+#### 6. Tests Required
+
+- Same input twice -> full `CommitPlan` equality, including stable id and proposal order.
+- High risk -> `Low` confidence and `risk-isolation` warning.
+- Untracked and review-blocked files -> excluded with reasons.
+- Spaces, quotes, and backslashes -> raw paths preserved in proposal file arguments; UI serializer escapes copied command text.
+- Empty path -> `Validation`.
+- Serde output -> camelCase fields plus `type`, `captured`, `excludedFiles`, and `reviewChecks`.
+- Frontend contract mapping -> no `fallbackMessage` or AI field.
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+```typescript
+buildCommitPlanDraft({ files, turns, fallbackMessage: aiSuggestion.message });
+```
+
+Correct:
+
+```typescript
+const input = commitPlanInput(files, turns, riskLevel);
+const basePlan = await generateCommitPlan(input);
+const enhancement = aiSuggestion; // displayed separately as Inferred
+```
+
 ## Manual Review Session Contract
 
 Dashboard-managed sessions are created explicitly by the user, not implicitly by an external agent runtime.

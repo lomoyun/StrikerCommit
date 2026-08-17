@@ -37,6 +37,7 @@ export const v2CopyEn = {
       openProject: "Open Project",
       chooseAnother: "Choose another project",
       startSession: "New Review Session",
+      importCodex: "Import latest Codex Session",
       showDemo: "View Demo",
     },
     metrics: {
@@ -174,6 +175,11 @@ export const v2CopyEn = {
       source: "Source",
       sourceCurrentScan: "Source: current scan",
       openTurnInSession: "Open Turn {index} in Session",
+      basePlanLoading: "Loading Rust plan",
+      basePlanRust: "Rust deterministic",
+      basePlanFallback: "Local fallback",
+      aiEnhancement: "AI Enhancement",
+      aiEnhancementDescription: "Optional inferred copy only. It does not change deterministic file groups or user decisions.",
     },
     relationship: {
       git: "Git Repository",
