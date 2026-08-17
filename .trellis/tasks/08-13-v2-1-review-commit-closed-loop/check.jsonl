@@ -1,1 +1,7 @@
-{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "后端本地优先、安全与测试审查"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "错误和 AI fallback 审查"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "前端构建、交互和 Smoke 门禁"}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "ReviewContext 和按需加载回归审查"}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "IPC 类型一致性审查"}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "Rust TypeScript 合同一致性审查"}
+{"file": ".trellis/spec/guides/project-capabilities.md", "reason": "能力边界与历史实现回归检查"}

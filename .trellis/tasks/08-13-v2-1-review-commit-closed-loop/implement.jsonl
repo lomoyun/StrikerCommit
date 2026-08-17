@@ -1,1 +1,12 @@
-{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": ".trellis/spec/backend/index.md", "reason": "后端确定性 Commit Plan、IPC 与本地优先边界"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Rust 服务与 Tauri command 分层"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "AI 降级与 IPC 错误边界"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Rust 安全和测试门禁"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "旗舰工作台视图边界"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "审查和 Commit Prep 交互规范"}
+{"file": ".trellis/spec/frontend/hook-guidelines.md", "reason": "typed Tauri 调用与异步状态"}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "ReviewContext 与 progressive loading"}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "Rust TypeScript 合同同步"}
+{"file": ".trellis/spec/frontend/glossary.md", "reason": "Commit Plan 和证据术语"}
+{"file": ".trellis/spec/shared/contracts.md", "reason": "跨层 IPC 与 Commit Planning 合同"}
+{"file": ".trellis/spec/guides/project-capabilities.md", "reason": "现有归因工作台能力与实现入口"}

@@ -16,14 +16,22 @@
 
 ## Acceptance Criteria
 
-- [ ] 最新 Codex Session 可在两步内导入并进入 Session/Turn 审查。
-- [ ] File → Turn、Turn/File → Proposal、Proposal → Turn/File 的导航均可用并有目标高亮。
-- [ ] 刷新页面或切换视图后，有效 ReviewContext 被恢复；无效坐标安全降级。
-- [ ] Session shell 首屏不自动加载全部深层 Turn/Diff/Prompt 数据。
-- [ ] 相同输入生成相同 Commit Plan；无 API Key 时仍可完成整个流程。
-- [ ] AI 增强明确标记为 Inferred，不能静默改变文件分组。
-- [ ] Proposal 调整与复制命令具有模型测试和路径转义测试。
-- [ ] 前端门禁、Rust 定向测试和旗舰流程 Smoke 通过。
+- [x] 最新 Codex Session 可在两步内导入并进入 Session/Turn 审查。
+- [x] File → Turn、Turn/File → Proposal、Proposal → Turn/File 的导航均可用并有目标高亮。
+- [x] 刷新页面或切换视图后，有效 ReviewContext 被恢复；无效坐标安全降级。
+- [x] Session shell 首屏不自动加载全部深层 Turn/Diff/Prompt 数据。
+- [x] 相同输入生成相同 Commit Plan；无 API Key 时仍可完成整个流程。
+- [x] AI 增强明确标记为 Inferred，不能静默改变文件分组。
+- [x] Proposal 调整与复制命令具有模型测试和路径转义测试。
+- [x] 前端门禁、Rust 定向测试和旗舰流程 Smoke 通过。
+
+## Verification Evidence
+
+- `npm run build`：TypeScript 与 Vite production build 通过。
+- `npm run lint`、`npm run test:review-session`、`npm run test:session-perf`、`npm run check:legacy-ui`：全部通过。
+- `cargo test`：107 项 Rust 测试通过；新增 6 项 Commit Plan 合同、确定性、风险、特殊路径和校验测试。
+- `cargo fmt --check`、`git diff --check`：通过。
+- `npm run smoke:session`：覆盖 Review 快速切换与 Commit Prep Proposal Stack；截图位于 `research/p0-commit-plan-ui-smoke.png`。
 
 ## Dependencies
 
