@@ -2,6 +2,10 @@
 
 Striker Commit is a local-first AI Development Workspace MVP built with Tauri, Rust, React, and TypeScript. It helps inspect repository changes, track local tasks, summarize work, review cleanup candidates, and preview commit messages.
 
+The workbench now includes portable TLL Tasks: PRD / Plan editing, revision checks, checkpoints and handoffs, bounded Agent context, explicit review evidence links, and task-scoped commit preparation. See [TLL workbench guide](docs/tll-workbench.md). Task records remain in `.tll`; Git execution remains manual. Build with Node 22.20.0 to package the pinned TLL runtime.
+
+The Task-centered workbench uses a shared light/dark visual system, Markdown documents, responsive panels and native conversation controls. See [visual upgrade and acceptance](docs/ui-visual-upgrade.md) for usage and before/after screenshots.
+
 ## MVP Capabilities
 
 - Open a Git repository and inspect working tree status.
@@ -13,6 +17,10 @@ Striker Commit is a local-first AI Development Workspace MVP built with Tauri, R
 - Preview smart commit type, message, body, and split suggestions.
 
 ## Local Commands
+
+DSH Agent now powers new built-in conversations, with native model/prompt settings,
+streaming replies, session recovery and usage. See [DSH workbench usage](docs/dsh-agent-workbench.md).
+Task context and commit preparation remain governed by [the TLL workflow](docs/tll-workbench.md).
 
 ```powershell
 npm install

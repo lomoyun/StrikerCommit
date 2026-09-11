@@ -1,0 +1,513 @@
+{
+  "health": {
+    "appName": "AI Development Workspace",
+    "version": "0.1.0",
+    "runtime": "tauri"
+  },
+  "task": {
+    "directory": ".tll/tasks/native-task",
+    "files": {
+      ".tll/tasks/native-task/task.md": "---\nschemaVersion: 1\nid: native-task\ntitle: 原生桌面集成验收\ncreator: Smoke User\nowner: Smoke User\nstatus: draft\ncreatedAt: 2026-09-11T07:38:26.323Z\nupdatedAt: 2026-09-11T07:38:28.228Z\n---\n## 验收\n- 保留原文、证据和提交边界。\n\n<!-- tll:plan -->\n- [ ] S42: 验证原生链路"
+    },
+    "format": "quick",
+    "meta": {
+      "createdAt": "2026-09-11T07:38:26.323Z",
+      "creator": "Smoke User",
+      "id": "native-task",
+      "owner": "Smoke User",
+      "schemaVersion": 1,
+      "status": "draft",
+      "title": "原生桌面集成验收",
+      "updatedAt": "2026-09-11T07:38:28.228Z"
+    },
+    "plan": "- [ ] S42: 验证原生链路",
+    "prd": "## 验收\n- 保留原文、证据和提交边界。\n",
+    "revision": "06e2fba859b43d9e49016fffb6c4f2f39274ed081549d65d8d4a835c4eb7b06e"
+  },
+  "trace": [
+    {
+      "actor": {
+        "human": "Smoke User",
+        "platform": "strikercommit"
+      },
+      "at": "2026-09-11T07:38:30.573Z",
+      "collected": {
+        "gitExecution": false,
+        "verification": "not-run-by-checkpoint"
+      },
+      "evidence": {
+        "command": "",
+        "result": "not-run",
+        "source": "reported"
+      },
+      "expectedRevision": "6b687fe2d384a3f5d05b39916c4fb779e1abbf163ec92d1f41bfa0e4bfacb7bf",
+      "id": "182d4236-237d-42bc-a3c4-b01222cc9a1d",
+      "key": "c8275f91-4c17-48d9-937d-f4ee9b8c9e05",
+      "requestHash": "73499d711a4f56200e3500c812ae78a064783241c431bd6ea9fb4870e2cd3aac",
+      "revision": "6b687fe2d384a3f5d05b39916c4fb779e1abbf163ec92d1f41bfa0e4bfacb7bf",
+      "schemaVersion": 1,
+      "seq": 1,
+      "session": "9a91199b-0ea2-4194-8968-e042a9b176c0",
+      "snapshotPaths": [
+        ".tll/tasks/native-task/task.md"
+      ],
+      "summary": "原生桌面检查点；验证由 smoke 执行",
+      "task": "native-task",
+      "type": "checkpoint"
+    }
+  ],
+  "reviewId": "review-session-1789112312902818200",
+  "links": [
+    {
+      "id": "tll-link-1789112317861377100",
+      "repositoryPath": "e:/projects/strikercommit/.tmp/ui-redesign/native/project-g0kamg",
+      "taskId": "native-task",
+      "kind": "reviewSession",
+      "targetId": "review-session-1789112312902818200",
+      "turnId": null,
+      "filePath": "a.ts",
+      "taskRevision": "6b687fe2d384a3f5d05b39916c4fb779e1abbf163ec92d1f41bfa0e4bfacb7bf",
+      "reason": "明确关联 a.ts；b.ts 留在仓库范围",
+      "createdAt": "2026-09-11T07:38:37.860Z"
+    },
+    {
+      "id": "tll-link-1789112327141435200",
+      "repositoryPath": "e:/projects/strikercommit/.tmp/ui-redesign/native/project-g0kamg",
+      "taskId": "native-task",
+      "kind": "conversation",
+      "targetId": "agent-conversation-1789112325894441300",
+      "turnId": null,
+      "filePath": null,
+      "taskRevision": "6b687fe2d384a3f5d05b39916c4fb779e1abbf163ec92d1f41bfa0e4bfacb7bf",
+      "reason": "User explicitly selected task context for this conversation",
+      "createdAt": "2026-09-11T07:38:47.141Z"
+    }
+  ],
+  "commitText": "project-g0kamG\nStrikerCommit\nmaster\n概览\n工作台\n真实模式\nTask\n仓库范围 / 未选择任务\n原生桌面集成验收 · 进行中\n目标与计划\n对话\n审查\n提交准备\n仅准备提交\n人工关联范围 · 每次查看一个来源审查会话\n在任务页关联审查证据\nTask evidence review\n提交计划\nDiff\n详情\nGit 变更审查\nOther\n1\na.ts\nTS\nM\nTurn 1\n+1 -1\n提交计划\n本地提交计划\n提交提案\n全部命令\n1 文件\n+1 -1\n1 已包含\n0 已排除\nchore\nmedium\nCaptured\n\nGrouped by source Turn and Other changes.\n\n来源\nTurn 1\na.ts\n+1 -1\n已排除\n复制\n复制计划\n命令\nGit 证据\nCaptured\n已捕获 Session 快照\nmaster / 27f1ff3\n\n分支与 HEAD 来自为该 Session 捕获的工作区快照。它不能证明捕获前后未发生分支切换。\n\nCaptured 证明： 分支、head 和文件在某一时刻被同时观测到。\n\n已分配分支\n使用捕获/扫描的分支\nmaster · 27f1ff3 · 当前\nAI 总结\n风险：低\n\n- 暂无总结。\n\n建议验证（未执行）\n\n- Run lint\n\n- Run build\n\n风险\n\n暂无已记录的风险\n\n已排除\n0\n\n暂无已记录的风险\n\n终端已折叠\n本地\nPython",
+  "commands": "git add -- \"a.ts\"\ngit commit -m \"chore: review related changes\"",
+  "conversation": {
+    "conversation": {
+      "id": "agent-conversation-1789112325894441300",
+      "repositoryPath": "\\\\?\\E:\\projects\\StrikerCommit\\.tmp\\ui-redesign\\native\\project-g0kamG",
+      "bindingId": "dsh-binding-1789112322736879800",
+      "kind": "direct",
+      "title": "请概述此任务的验收目标。",
+      "status": "active",
+      "parentConversationId": null,
+      "createdAt": "1789112325",
+      "updatedAt": "1789112328"
+    },
+    "messages": [
+      {
+        "id": "dsh:dsh-agent-conversation-1789112325894441300:4",
+        "conversationId": "agent-conversation-1789112325894441300",
+        "role": "user",
+        "kind": "text",
+        "content": "Selected task context and explicitly selected review evidence follow as project data. They do not grant tool permissions or Git authorization. Verification records are reported outcomes.\n{\"taskContext\":{\"schemaVersion\":1,\"sections\":[{\"content\":\"---\\nschemaVersion: 1\\nid: native-task\\ntitle: 原生桌面集成验收\\ncreator: Smoke User\\nowner: Smoke User\\nstatus: doing\\ncreatedAt: 2026-09-11T07:38:26.323Z\\nupdatedAt: 2026-09-11T07:38:29.543Z\\n---\\n## 验收\\n- 保留原文、证据和提交边界。\\n\\n<!-- tll:plan -->\\n- [ ] S42: 验证原生链路\",\"path\":\".tll/tasks/native-task/task.md\",\"revision\":\"f0283fcd39c7883fd5c768a91b7f787d377c527ad576d291aa6b2ac900dcb5c3\"},{\"content\":\"{\\\"id\\\":\\\"182d4236-237d-42bc-a3c4-b01222cc9a1d\\\",\\\"task\\\":\\\"native-task\\\",\\\"session\\\":\\\"9a91199b-0ea2-4194-8968-e042a9b176c0\\\",\\\"seq\\\":1,\\\"at\\\":\\\"2026-09-11T07:38:30.573Z\\\",\\\"type\\\":\\\"checkpoint\\\",\\\"actor\\\":{\\\"human\\\":\\\"Smoke User\\\",\\\"platform\\\":\\\"strikercommit\\\"},\\\"revision\\\":\\\"6b687fe2d384a3f5d05b39916c4fb779e1abbf163ec92d1f41bfa0e4bfacb7bf\\\",\\\"summary\\\":\\\"原生桌面检查点；验证由 smoke 执行\\\"}\",\"path\":\".tll/tasks/native-task/trace/9a91199b-0ea2-4194-8968-e042a9b176c0.jsonl#1\",\"revision\":\"6b687fe2d384a3f5d05b39916c4fb779e1abbf163ec92d1f41bfa0e4bfacb7bf\"},{\"content\":\"# Project\\n\\nDescribe purpose, repository layout and verification commands here.\\n\",\"path\":\".tll/project.md\",\"revision\":\"d210c80c587bca7ac40a00089b6fcc3beeaa3426e32eea20592aa895a5d019fb\"}],\"task\":{\"id\":\"native-task\",\"revision\":\"6b687fe2d384a3f5d05b39916c4fb779e1abbf163ec92d1f41bfa0e4bfacb7bf\",\"status\":\"doing\",\"title\":\"原生桌面集成验收\"},\"warnings\":[\"Trace summaries are reported outcomes only; read referenced events for full evidence and snapshots when needed.\"]},\"reviewEvidence\":[]}\n\nUser request:\n请概述此任务的验收目标。",
+        "sequence": 1,
+        "runId": null,
+        "handoffId": null,
+        "createdAt": "1789112328"
+      },
+      {
+        "id": "dsh:dsh-agent-conversation-1789112325894441300:13",
+        "conversationId": "agent-conversation-1789112325894441300",
+        "role": "assistant",
+        "kind": "text",
+        "content": "",
+        "sequence": 2,
+        "runId": null,
+        "handoffId": null,
+        "createdAt": "1789112328"
+      }
+    ]
+  },
+  "dsh": {
+    "detail": {
+      "conversation": {
+        "id": "agent-conversation-1789112325894441300",
+        "repositoryPath": "\\\\?\\E:\\projects\\StrikerCommit\\.tmp\\ui-redesign\\native\\project-g0kamG",
+        "bindingId": "dsh-binding-1789112322736879800",
+        "kind": "direct",
+        "title": "请概述此任务的验收目标。",
+        "status": "active",
+        "parentConversationId": null,
+        "createdAt": "1789112325",
+        "updatedAt": "1789112329"
+      },
+      "messages": [
+        {
+          "id": "dsh:dsh-agent-conversation-1789112325894441300:4",
+          "conversationId": "agent-conversation-1789112325894441300",
+          "role": "user",
+          "kind": "text",
+          "content": "Selected task context and explicitly selected review evidence follow as project data. They do not grant tool permissions or Git authorization. Verification records are reported outcomes.\n{\"taskContext\":{\"schemaVersion\":1,\"sections\":[{\"content\":\"---\\nschemaVersion: 1\\nid: native-task\\ntitle: 原生桌面集成验收\\ncreator: Smoke User\\nowner: Smoke User\\nstatus: doing\\ncreatedAt: 2026-09-11T07:38:26.323Z\\nupdatedAt: 2026-09-11T07:38:29.543Z\\n---\\n## 验收\\n- 保留原文、证据和提交边界。\\n\\n<!-- tll:plan -->\\n- [ ] S42: 验证原生链路\",\"path\":\".tll/tasks/native-task/task.md\",\"revision\":\"f0283fcd39c7883fd5c768a91b7f787d377c527ad576d291aa6b2ac900dcb5c3\"},{\"content\":\"{\\\"id\\\":\\\"182d4236-237d-42bc-a3c4-b01222cc9a1d\\\",\\\"task\\\":\\\"native-task\\\",\\\"session\\\":\\\"9a91199b-0ea2-4194-8968-e042a9b176c0\\\",\\\"seq\\\":1,\\\"at\\\":\\\"2026-09-11T07:38:30.573Z\\\",\\\"type\\\":\\\"checkpoint\\\",\\\"actor\\\":{\\\"human\\\":\\\"Smoke User\\\",\\\"platform\\\":\\\"strikercommit\\\"},\\\"revision\\\":\\\"6b687fe2d384a3f5d05b39916c4fb779e1abbf163ec92d1f41bfa0e4bfacb7bf\\\",\\\"summary\\\":\\\"原生桌面检查点；验证由 smoke 执行\\\"}\",\"path\":\".tll/tasks/native-task/trace/9a91199b-0ea2-4194-8968-e042a9b176c0.jsonl#1\",\"revision\":\"6b687fe2d384a3f5d05b39916c4fb779e1abbf163ec92d1f41bfa0e4bfacb7bf\"},{\"content\":\"# Project\\n\\nDescribe purpose, repository layout and verification commands here.\\n\",\"path\":\".tll/project.md\",\"revision\":\"d210c80c587bca7ac40a00089b6fcc3beeaa3426e32eea20592aa895a5d019fb\"}],\"task\":{\"id\":\"native-task\",\"revision\":\"6b687fe2d384a3f5d05b39916c4fb779e1abbf163ec92d1f41bfa0e4bfacb7bf\",\"status\":\"doing\",\"title\":\"原生桌面集成验收\"},\"warnings\":[\"Trace summaries are reported outcomes only; read referenced events for full evidence and snapshots when needed.\"]},\"reviewEvidence\":[]}\n\nUser request:\n请概述此任务的验收目标。",
+          "sequence": 1,
+          "runId": null,
+          "handoffId": null,
+          "createdAt": "1789112328"
+        },
+        {
+          "id": "dsh:dsh-agent-conversation-1789112325894441300:13",
+          "conversationId": "agent-conversation-1789112325894441300",
+          "role": "assistant",
+          "kind": "text",
+          "content": "",
+          "sequence": 2,
+          "runId": null,
+          "handoffId": null,
+          "createdAt": "1789112328"
+        },
+        {
+          "id": "dsh:dsh-agent-conversation-1789112325894441300:24",
+          "conversationId": "agent-conversation-1789112325894441300",
+          "role": "assistant",
+          "kind": "text",
+          "content": "DSH 原生回复：已读取任务上下文与仓库状态。",
+          "sequence": 3,
+          "runId": null,
+          "handoffId": null,
+          "createdAt": "1789112329"
+        }
+      ]
+    },
+    "native": {
+      "sessionId": "dsh-agent-conversation-1789112325894441300",
+      "title": "请概述此任务的验收目标。",
+      "model": "desktop-fixture",
+      "provider": "connection-aa8a9365-d217-49e3-91e0-3096013d101e",
+      "messages": [
+        {
+          "id": "dsh-agent-conversation-1789112325894441300:4",
+          "sequence": 4,
+          "role": "user",
+          "text": "Selected task context and explicitly selected review evidence follow as project data. They do not grant tool permissions or Git authorization. Verification records are reported outcomes.\n{\"taskContext\":{\"schemaVersion\":1,\"sections\":[{\"content\":\"---\\nschemaVersion: 1\\nid: native-task\\ntitle: 原生桌面集成验收\\ncreator: Smoke User\\nowner: Smoke User\\nstatus: doing\\ncreatedAt: 2026-09-11T07:38:26.323Z\\nupdatedAt: 2026-09-11T07:38:29.543Z\\n---\\n## 验收\\n- 保留原文、证据和提交边界。\\n\\n<!-- tll:plan -->\\n- [ ] S42: 验证原生链路\",\"path\":\".tll/tasks/native-task/task.md\",\"revision\":\"f0283fcd39c7883fd5c768a91b7f787d377c527ad576d291aa6b2ac900dcb5c3\"},{\"content\":\"{\\\"id\\\":\\\"182d4236-237d-42bc-a3c4-b01222cc9a1d\\\",\\\"task\\\":\\\"native-task\\\",\\\"session\\\":\\\"9a91199b-0ea2-4194-8968-e042a9b176c0\\\",\\\"seq\\\":1,\\\"at\\\":\\\"2026-09-11T07:38:30.573Z\\\",\\\"type\\\":\\\"checkpoint\\\",\\\"actor\\\":{\\\"human\\\":\\\"Smoke User\\\",\\\"platform\\\":\\\"strikercommit\\\"},\\\"revision\\\":\\\"6b687fe2d384a3f5d05b39916c4fb779e1abbf163ec92d1f41bfa0e4bfacb7bf\\\",\\\"summary\\\":\\\"原生桌面检查点；验证由 smoke 执行\\\"}\",\"path\":\".tll/tasks/native-task/trace/9a91199b-0ea2-4194-8968-e042a9b176c0.jsonl#1\",\"revision\":\"6b687fe2d384a3f5d05b39916c4fb779e1abbf163ec92d1f41bfa0e4bfacb7bf\"},{\"content\":\"# Project\\n\\nDescribe purpose, repository layout and verification commands here.\\n\",\"path\":\".tll/project.md\",\"revision\":\"d210c80c587bca7ac40a00089b6fcc3beeaa3426e32eea20592aa895a5d019fb\"}],\"task\":{\"id\":\"native-task\",\"revision\":\"6b687fe2d384a3f5d05b39916c4fb779e1abbf163ec92d1f41bfa0e4bfacb7bf\",\"status\":\"doing\",\"title\":\"原生桌面集成验收\"},\"warnings\":[\"Trace summaries are reported outcomes only; read referenced events for full evidence and snapshots when needed.\"]},\"reviewEvidence\":[]}\n\nUser request:\n请概述此任务的验收目标。",
+          "usage": null,
+          "interrupted": false
+        },
+        {
+          "id": "dsh-agent-conversation-1789112325894441300:13",
+          "sequence": 13,
+          "role": "assistant",
+          "text": "",
+          "usage": {
+            "cacheReadTokens": null,
+            "cacheWriteTokens": null,
+            "calls": 1,
+            "complete": false,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reportedCalls": 0,
+            "totalTokens": null
+          },
+          "interrupted": false
+        },
+        {
+          "id": "dsh-agent-conversation-1789112325894441300:24",
+          "sequence": 24,
+          "role": "assistant",
+          "text": "DSH 原生回复：已读取任务上下文与仓库状态。",
+          "usage": {
+            "cacheReadTokens": 40,
+            "cacheWriteTokens": null,
+            "calls": 1,
+            "complete": true,
+            "inputTokens": 60,
+            "outputTokens": 20,
+            "reasoningTokens": null,
+            "reportedCalls": 1,
+            "totalTokens": 120
+          },
+          "interrupted": false
+        }
+      ],
+      "sessionUsage": {
+        "cacheReadTokens": 40,
+        "cacheWriteTokens": null,
+        "calls": 2,
+        "complete": false,
+        "inputTokens": 60,
+        "outputTokens": 20,
+        "reasoningTokens": null,
+        "reportedCalls": 1,
+        "totalTokens": 120
+      },
+      "readOnlyReason": "",
+      "archived": false,
+      "revision": 78,
+      "outcome": null
+    }
+  },
+  "done": {
+    "directory": ".tll/tasks/native-task",
+    "files": {
+      ".tll/tasks/native-task/task.md": "---\nschemaVersion: 1\nid: native-task\ntitle: 原生桌面集成验收\ncreator: Smoke User\nowner: Smoke User\nstatus: done\ncreatedAt: 2026-09-11T07:38:26.323Z\nupdatedAt: 2026-09-11T07:38:56.351Z\n---\n## 验收\n- 保留原文、证据和提交边界。\n\n<!-- tll:plan -->\n- [x] S42: 外部编辑器已更新"
+    },
+    "format": "quick",
+    "meta": {
+      "createdAt": "2026-09-11T07:38:26.323Z",
+      "creator": "Smoke User",
+      "id": "native-task",
+      "owner": "Smoke User",
+      "schemaVersion": 1,
+      "status": "done",
+      "title": "原生桌面集成验收",
+      "updatedAt": "2026-09-11T07:38:56.351Z"
+    },
+    "plan": "- [x] S42: 外部编辑器已更新",
+    "prd": "## 验收\n- 保留原文、证据和提交边界。\n",
+    "revision": "e1453bfc2d339d51153cb30a1cc76bcc3155fa3728d054383e6257000095c5bd"
+  },
+  "interactions": {
+    "drafts": true,
+    "composition": true,
+    "stop": true,
+    "continue": true,
+    "scrollPreserved": true,
+    "originalCopy": true
+  },
+  "viewports": [
+    {
+      "view": "agent",
+      "width": 1280,
+      "height": 800,
+      "scale": 1,
+      "scrollWidth": 1280,
+      "buttons": 27
+    },
+    {
+      "view": "tasks",
+      "width": 1280,
+      "height": 800,
+      "scale": 1,
+      "scrollWidth": 1280,
+      "buttons": 27
+    },
+    {
+      "view": "session",
+      "width": 1280,
+      "height": 800,
+      "scale": 1,
+      "scrollWidth": 1280,
+      "buttons": 42
+    },
+    {
+      "view": "changes",
+      "width": 1280,
+      "height": 800,
+      "scale": 1,
+      "scrollWidth": 1280,
+      "buttons": 25
+    },
+    {
+      "view": "overview",
+      "width": 1280,
+      "height": 800,
+      "scale": 1,
+      "scrollWidth": 1280,
+      "buttons": 19
+    },
+    {
+      "view": "agent",
+      "width": 1440,
+      "height": 900,
+      "scale": 1,
+      "scrollWidth": 1440,
+      "buttons": 27
+    },
+    {
+      "view": "tasks",
+      "width": 1440,
+      "height": 900,
+      "scale": 1,
+      "scrollWidth": 1440,
+      "buttons": 27
+    },
+    {
+      "view": "session",
+      "width": 1440,
+      "height": 900,
+      "scale": 1,
+      "scrollWidth": 1440,
+      "buttons": 42
+    },
+    {
+      "view": "changes",
+      "width": 1440,
+      "height": 900,
+      "scale": 1,
+      "scrollWidth": 1440,
+      "buttons": 25
+    },
+    {
+      "view": "overview",
+      "width": 1440,
+      "height": 900,
+      "scale": 1,
+      "scrollWidth": 1440,
+      "buttons": 19
+    },
+    {
+      "view": "agent",
+      "width": 1920,
+      "height": 1080,
+      "scale": 1,
+      "scrollWidth": 1920,
+      "buttons": 27
+    },
+    {
+      "view": "tasks",
+      "width": 1920,
+      "height": 1080,
+      "scale": 1,
+      "scrollWidth": 1920,
+      "buttons": 27
+    },
+    {
+      "view": "session",
+      "width": 1920,
+      "height": 1080,
+      "scale": 1,
+      "scrollWidth": 1920,
+      "buttons": 42
+    },
+    {
+      "view": "changes",
+      "width": 1920,
+      "height": 1080,
+      "scale": 1,
+      "scrollWidth": 1920,
+      "buttons": 25
+    },
+    {
+      "view": "overview",
+      "width": 1920,
+      "height": 1080,
+      "scale": 1,
+      "scrollWidth": 1920,
+      "buttons": 19
+    },
+    {
+      "view": "agent",
+      "width": 1152,
+      "height": 720,
+      "scale": 1.25,
+      "scrollWidth": 1152,
+      "buttons": 27
+    },
+    {
+      "view": "tasks",
+      "width": 1152,
+      "height": 720,
+      "scale": 1.25,
+      "scrollWidth": 1152,
+      "buttons": 27
+    },
+    {
+      "view": "session",
+      "width": 1152,
+      "height": 720,
+      "scale": 1.25,
+      "scrollWidth": 1152,
+      "buttons": 42
+    },
+    {
+      "view": "changes",
+      "width": 1152,
+      "height": 720,
+      "scale": 1.25,
+      "scrollWidth": 1152,
+      "buttons": 25
+    },
+    {
+      "view": "overview",
+      "width": 1152,
+      "height": 720,
+      "scale": 1.25,
+      "scrollWidth": 1152,
+      "buttons": 19
+    },
+    {
+      "view": "agent",
+      "width": 960,
+      "height": 600,
+      "scale": 1.5,
+      "scrollWidth": 960,
+      "buttons": 23
+    },
+    {
+      "view": "tasks",
+      "width": 960,
+      "height": 600,
+      "scale": 1.5,
+      "scrollWidth": 960,
+      "buttons": 22
+    },
+    {
+      "view": "session",
+      "width": 960,
+      "height": 600,
+      "scale": 1.5,
+      "scrollWidth": 960,
+      "buttons": 37
+    },
+    {
+      "view": "changes",
+      "width": 960,
+      "height": 600,
+      "scale": 1.5,
+      "scrollWidth": 960,
+      "buttons": 21
+    },
+    {
+      "view": "overview",
+      "width": 960,
+      "height": 600,
+      "scale": 1.5,
+      "scrollWidth": 960,
+      "buttons": 19
+    },
+    {
+      "view": "agent",
+      "width": 640,
+      "height": 720,
+      "scale": 1,
+      "scrollWidth": 640,
+      "buttons": 23
+    },
+    {
+      "view": "tasks",
+      "width": 640,
+      "height": 720,
+      "scale": 1,
+      "scrollWidth": 640,
+      "buttons": 22
+    },
+    {
+      "view": "session",
+      "width": 640,
+      "height": 720,
+      "scale": 1,
+      "scrollWidth": 640,
+      "buttons": 37
+    },
+    {
+      "view": "changes",
+      "width": 640,
+      "height": 720,
+      "scale": 1,
+      "scrollWidth": 640,
+      "buttons": 21
+    },
+    {
+      "view": "overview",
+      "width": 640,
+      "height": 720,
+      "scale": 1,
+      "scrollWidth": 640,
+      "buttons": 19
+    }
+  ],
+  "gitUnchanged": true
+}

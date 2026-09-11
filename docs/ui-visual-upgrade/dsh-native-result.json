@@ -1,0 +1,112 @@
+{
+  "ok": true,
+  "canceled": "agent-run-1789111366446614200",
+  "recovered": "agent-run-1789111366918111300",
+  "handoff": "agent-handoff-1789111368105743700",
+  "events": [
+    {
+      "kind": "messageDelta",
+      "runId": "agent-run-1789111366446614200",
+      "conversationId": "agent-conversation-1789111366283827700",
+      "text": "取消中的片段"
+    },
+    {
+      "kind": "completed",
+      "run": {
+        "id": "agent-run-1789111366446614200",
+        "conversationId": "agent-conversation-1789111366283827700",
+        "bindingId": "dsh-binding-1789111366246473700",
+        "processId": null,
+        "status": "canceled",
+        "input": "native cancellation",
+        "limits": {
+          "timeoutMs": 180000,
+          "maxOutputChars": 64000
+        },
+        "resultSummary": "取消中的片段",
+        "stopReason": null,
+        "startedAt": "1789111366",
+        "endedAt": "1789111366"
+      },
+      "fullText": "取消中的片段"
+    },
+    {
+      "kind": "toolActivity",
+      "runId": "agent-run-1789111366918111300",
+      "name": "get_repository_status",
+      "status": "completed",
+      "summary": "Read-only workspace query"
+    },
+    {
+      "kind": "messageDelta",
+      "runId": "agent-run-1789111366918111300",
+      "conversationId": "agent-conversation-1789111366283827700",
+      "text": "DSH 原生回复："
+    },
+    {
+      "kind": "messageDelta",
+      "runId": "agent-run-1789111366918111300",
+      "conversationId": "agent-conversation-1789111366283827700",
+      "text": "已读取任务上下文与仓库状态。"
+    },
+    {
+      "kind": "completed",
+      "run": {
+        "id": "agent-run-1789111366918111300",
+        "conversationId": "agent-conversation-1789111366283827700",
+        "bindingId": "dsh-binding-1789111366246473700",
+        "processId": null,
+        "status": "completed",
+        "input": "continue after cancellation",
+        "limits": {
+          "timeoutMs": 180000,
+          "maxOutputChars": 64000
+        },
+        "resultSummary": "DSH 原生回复：已读取任务上下文与仓库状态。",
+        "stopReason": null,
+        "startedAt": "1789111366",
+        "endedAt": "1789111367"
+      },
+      "fullText": "DSH 原生回复：已读取任务上下文与仓库状态。"
+    },
+    {
+      "kind": "toolActivity",
+      "runId": "agent-run-1789111368376956200",
+      "name": "get_repository_status",
+      "status": "completed",
+      "summary": "Read-only workspace query"
+    },
+    {
+      "kind": "messageDelta",
+      "runId": "agent-run-1789111368376956200",
+      "conversationId": "agent-conversation-1789111368181624900",
+      "text": "DSH 原生回复："
+    },
+    {
+      "kind": "messageDelta",
+      "runId": "agent-run-1789111368376956200",
+      "conversationId": "agent-conversation-1789111368181624900",
+      "text": "已读取任务上下文与仓库状态。"
+    },
+    {
+      "kind": "completed",
+      "run": {
+        "id": "agent-run-1789111368376956200",
+        "conversationId": "agent-conversation-1789111368181624900",
+        "bindingId": "dsh-binding-1789111366246473700",
+        "processId": null,
+        "status": "completed",
+        "input": "Read the repository",
+        "limits": {
+          "timeoutMs": 180000,
+          "maxOutputChars": 64000
+        },
+        "resultSummary": "DSH 原生回复：已读取任务上下文与仓库状态。",
+        "stopReason": null,
+        "startedAt": "1789111368",
+        "endedAt": "1789111369"
+      },
+      "fullText": "DSH 原生回复：已读取任务上下文与仓库状态。"
+    }
+  ]
+}
