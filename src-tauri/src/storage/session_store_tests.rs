@@ -34,7 +34,7 @@ fn session_migrations_are_idempotent() {
         })
         .expect("schema_migrations should exist");
 
-    assert_eq!(6, version_count);
+    assert_eq!(10, version_count);
 }
 
 #[test]

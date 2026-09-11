@@ -37,6 +37,20 @@ const compiledFactChainGraphPresenter = join(".tmp", "review-session-test", "src
 const factChainGraphPresenterSource = await readFile(compiledFactChainGraphPresenter, "utf8");
 await writeFile(compiledFactChainGraphPresenter, factChainGraphPresenterSource.replaceAll('from "./factChainModel";', 'from "./factChainModel.js";'));
 
+const compiledBranchCycleModel = join(".tmp", "review-session-test", "src", "features", "workspace", "branchCycleModel.js");
+const branchCycleSource = await readFile(compiledBranchCycleModel, "utf8");
+await writeFile(
+  compiledBranchCycleModel,
+  branchCycleSource.replace('from "./turnFileGroupingModel";', 'from "./turnFileGroupingModel.js";'),
+);
+
+const compiledDecisionModel = join(".tmp", "review-session-test", "src", "features", "workspace", "branchCycleDecisionModel.js");
+const decisionSource = await readFile(compiledDecisionModel, "utf8");
+await writeFile(
+  compiledDecisionModel,
+  decisionSource.replace('from "./factChainModel";', 'from "./factChainModel.js";'),
+);
+
 // The workspace models import the i18n dictionaries from a parent directory
 // ("../../lib/i18n/v2CopyEn"). tsc does not emit ".js" extensions, so Node ESM
 // resolution fails. Rewrite those imports across every compiled model.

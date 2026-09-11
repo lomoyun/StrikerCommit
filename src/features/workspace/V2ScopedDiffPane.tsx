@@ -54,17 +54,17 @@ export function ScopedDiffPane(props: ScopedDiffPaneProps) {
       <div className="workspace-scrollbar relative min-h-0 overflow-auto p-3 font-mono">
         {props.sessionDiffStatus === "loading" ? <DiffLoadingState text={props.text} /> : null}
         {props.sessionDiffError ? (
-          <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-danger/30 bg-danger/10 px-2 py-1 text-[11px] text-danger">
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-danger/30 bg-danger-soft px-2 py-1 text-[11px] text-danger">
             <span className="min-w-0 truncate">{props.sessionDiffError}</span>
             {props.onRetryDiff ? (
-              <button className="shrink-0 rounded border border-current/30 px-1.5 py-0.5 hover:bg-danger/10" onClick={props.onRetryDiff} type="button">
+              <button className="shrink-0 rounded border border-current/30 px-1.5 py-0.5 hover:bg-danger-soft" onClick={props.onRetryDiff} type="button">
                 {props.text.workspace.state.retry}
               </button>
             ) : null}
           </div>
         ) : null}
         {warning ? (
-          <div className="mb-2 rounded-md border border-warning/30 bg-warning/10 px-2 py-1 text-[11px] text-warning">
+          <div className="mb-2 rounded-md border border-warning/30 bg-warning-soft px-2 py-1 text-[11px] text-warning">
             {warning}
           </div>
         ) : null}

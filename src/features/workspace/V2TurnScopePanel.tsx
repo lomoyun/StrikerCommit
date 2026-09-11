@@ -67,10 +67,10 @@ function TurnLoadState({ error, onRetry, status, text }: { error?: string | null
   if (status !== "loading" && !error) return null;
   if (error) {
     return (
-      <div className="flex items-center justify-between gap-2 rounded border border-danger/30 bg-danger/10 px-2 py-1 text-[11px] text-danger">
+      <div className="flex items-center justify-between gap-2 rounded border border-danger/30 bg-danger-soft px-2 py-1 text-[11px] text-danger">
         <span className="min-w-0 truncate">{error}</span>
         {onRetry ? (
-          <button className="shrink-0 rounded border border-current/30 px-1.5 py-0.5 hover:bg-danger/10" onClick={onRetry} type="button">
+          <button className="shrink-0 rounded border border-current/30 px-1.5 py-0.5 hover:bg-danger-soft" onClick={onRetry} type="button">
             {text.workspace.state.retry}
           </button>
         ) : null}
@@ -78,7 +78,7 @@ function TurnLoadState({ error, onRetry, status, text }: { error?: string | null
     );
   }
   return (
-    <div className="space-y-1 rounded border border-accent/30 bg-accent/10 px-2 py-2">
+    <div className="space-y-1 rounded border border-accent/30 bg-accent-soft px-2 py-2">
       <div className="text-[11px] text-accent">{text.review.loadingTurnDetail}</div>
       <div className="h-1.5 animate-pulse rounded bg-accent/20" />
       <div className="h-1.5 w-2/3 animate-pulse rounded bg-accent/20" />

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckSquare, ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
 import { ResizableColumns } from "../../components/layout/ResizableColumns";
+import { useVisualCopy } from "../../lib/i18n/visualCopy";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { cn } from "../../lib/formatting/cn";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
@@ -76,6 +77,7 @@ interface ReviewWorkspaceProps {
 }
 
 export function ReviewWorkspace(props: ReviewWorkspaceProps) {
+  const visual = useVisualCopy();
   const onScopeChange = props.onScopeChange;
   const [undoPanelOpen, setUndoPanelOpen] = useState(false);
   const timelineTurns = useMemo(() => (
@@ -167,9 +169,10 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
 
   return (
     <section className="grid h-full min-w-0 grid-rows-[auto_minmax(0,1fr)] bg-background">
-      <div>
+      <div className="max-h-[42dvh] overflow-y-auto">
         <ReviewHeader data={props.data} text={props.text} />
         <DetailLoadNotice error={props.detailError} status={props.detailStatus} text={props.text} onRetry={props.onRetryLoad} />
+        <details className="border-b border-border bg-panel"><summary className="cursor-pointer px-4 py-2 text-xs text-muted-foreground">{visual.reviewResources} · {props.contextPack.items.length}</summary>
         <CuratedReviewBanner
           enabled={props.curatedEnabled}
           showRawSession={props.showRawSession}
@@ -186,6 +189,7 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
           onRecordFeedback={props.onRecordContextFeedback}
           onRemoveItem={props.onRemoveContextItem}
         />
+        </details>
       </div>
       <ResizableColumns
         panels={[
@@ -304,7 +308,7 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
 
 function DetailLoadNotice({ error, status, onRetry, text }: { error?: string | null; status?: AsyncStatus; onRetry?: () => void; text: V2Copy }) {
   if (status !== "loading" && !error) return null;
-  const tone = error ? "border-danger/30 bg-danger/10 text-danger" : "border-accent/30 bg-accent/10 text-accent";
+  const tone = error ? "border-danger/30 bg-danger-soft text-danger" : "border-accent/30 bg-accent-soft text-accent";
   return (
     <div className={cn("border-b px-4 py-2 text-xs", tone)}>
       <div className="flex items-center justify-between gap-3">
@@ -381,14 +385,15 @@ function ReviewHeader({ data, text }: { data: V2Data; text: V2Copy }) {
   const session = data.reviewSession;
   const stats = fileStats(session.reviewFiles);
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 border-b border-border bg-panel px-4 py-3">
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border bg-panel px-4 py-3">
       <div className="min-w-0">
-        <div className="mb-3 flex min-w-0 items-center gap-2">
-          <h1 className="truncate text-xl font-semibold">{data.review.title}</h1>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h1 className="max-w-full truncate text-[22px] font-semibold">{data.review.title}</h1>
           <StatusBadge tone={sessionTone(session.status)}>{session.status}</StatusBadge>
           <StatusBadge tone="primary">{text.workspace.sessions.live}</StatusBadge>
         </div>
-        <div className="grid max-w-5xl grid-cols-[repeat(auto-fit,minmax(118px,1fr))] gap-2 text-xs">
+        <details className="mt-2 text-xs text-muted-foreground"><summary className="cursor-pointer">{text.workspace.sessionHeader.branch}: {session.currentSnapshot.branch} · {stats.total} {text.workspace.sessionHeader.files} · {text.review.scope.session}</summary>
+        <div className="mt-3 grid max-w-5xl grid-cols-[repeat(auto-fit,minmax(118px,1fr))] gap-2 text-xs">
           <HeaderMetric label={text.workspace.sessionHeader.agent} value={session.agentSession.agentName} />
           <HeaderMetric label={text.workspace.sessionHeader.started} value={formatEpochTime(session.agentSession.startedAt)} />
           <HeaderMetric label={text.workspace.sessionHeader.duration} value={formatDuration(session.agentSession.startedAt, session.agentSession.endedAt)} />
@@ -398,6 +403,7 @@ function ReviewHeader({ data, text }: { data: V2Data; text: V2Copy }) {
           <HeaderMetric label={text.workspace.sessionHeader.files} mono value={`${stats.total} · +${stats.additions} -${stats.deletions}`} />
         </div>
         <GitBindingPanel branches={data.gitVisualization?.branches} className="mt-2" session={session} text={text} />
+        </details>
       </div>
       <div className="flex items-start gap-2">
         <StatusBadge tone={riskTone(session.riskAssessment.level)}>{riskLabelText(session.riskAssessment.level, text)}</StatusBadge>
@@ -409,8 +415,8 @@ function ReviewHeader({ data, text }: { data: V2Data; text: V2Copy }) {
 
 function HeaderMetric({ label, mono, value }: { label: string; mono?: boolean; value: string }) {
   return (
-    <div className="min-w-0 rounded-md border border-border bg-background px-2 py-1.5">
-      <div className="truncate text-[11px] text-muted-foreground">{label}</div>
+    <div className="min-w-0 border-l border-border px-2 py-1.5">
+      <div className="truncate text-xs text-muted-foreground">{label}</div>
       <div className={cn("mt-0.5 truncate font-medium text-foreground", mono && "font-mono")}>{value}</div>
     </div>
   );
@@ -431,7 +437,7 @@ function UndoPlanPanel({
 }) {
   const commandText = undoPlanCommandText(plan);
   return (
-    <section className="border-b border-warning/30 bg-warning/10 px-4 py-3 text-xs">
+    <section className="border-b border-warning/30 bg-warning-soft px-4 py-3 text-xs">
       <div className="mb-2 flex items-start justify-between gap-3">
         <div>
           <div className="font-semibold text-foreground">{text.review.undoPanelTitle.replace("{label}", plan.turnLabel ?? text.review.selectedTurnFallback)}</div>
@@ -442,7 +448,7 @@ function UndoPlanPanel({
         </button>
       </div>
       {plan.blockedReasons.length ? (
-        <div className="rounded-md border border-danger/30 bg-danger/10 p-2 text-danger">
+        <div className="rounded-md border border-danger/30 bg-danger-soft p-2 text-danger">
           {plan.blockedReasons.map((reason) => <p key={reason}>{reason}</p>)}
         </div>
       ) : (
@@ -507,12 +513,12 @@ function ReviewToolbar({
   onSaveTurnToContext: (turn: SessionTurn) => void;
 }) {
   return (
-    <div className="flex items-center justify-between border-b border-border bg-panel px-4 text-xs">
-      <div className="flex items-center gap-5">
+    <div className="workspace-scrollbar flex min-w-0 items-center justify-between gap-3 overflow-x-auto whitespace-nowrap border-b border-border bg-panel px-4 text-xs">
+      <div className="flex shrink-0 items-center gap-5">
         <span>{text.review.files} <span className="rounded-full bg-muted px-1.5 font-mono">{fileCount}</span></span>
         <span>{text.review.changes} <span className="font-mono text-accent">+{stats.additions}</span> <span className="font-mono text-danger">-{stats.deletions}</span></span>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         {selectedTurn ? (
           <button className="h-7 rounded-md border border-border px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => onSaveTurnToContext(selectedTurn)} type="button">
             {text.review.saveTurn}
@@ -522,7 +528,7 @@ function ReviewToolbar({
           <button
             className={cn(
               "h-7 rounded-md border px-2 text-xs",
-              undoPlan.eligibility === "eligible" ? "border-warning/40 bg-warning/10 text-warning hover:bg-warning/15" : "border-border text-muted-foreground opacity-60",
+              undoPlan.eligibility === "eligible" ? "border-warning/40 bg-warning-soft text-warning hover:bg-warning/15" : "border-border text-muted-foreground opacity-60",
             )}
             disabled={undoPlan.eligibility !== "eligible"}
             onClick={onOpenUndoPlan}

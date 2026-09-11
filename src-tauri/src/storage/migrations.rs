@@ -1,5 +1,4 @@
-use std::fs;
-use std::path::Path;
+use std::{fs, path::Path};
 
 use rusqlite::Connection;
 
@@ -19,6 +18,8 @@ pub fn open_database(database_path: &Path) -> Result<Connection, AppError> {
 
     let connection = Connection::open(database_path).map_err(to_storage_error)?;
     migrate(&connection)?;
+    crate::tll::links::migrate(&connection)?;
+    crate::dsh::store::migrate(&connection)?;
 
     Ok(connection)
 }
@@ -133,8 +134,142 @@ fn migrate(connection: &Connection) -> Result<(), AppError> {
             [],
         )
         .map_err(to_storage_error)?;
+    ensure_agent_workspace_tables(connection)?;
+    connection
+        .execute(
+            "INSERT OR IGNORE INTO schema_migrations (version) VALUES (7)",
+            [],
+        )
+        .map_err(to_storage_error)?;
+    ensure_branch_cycle_workspace_table(connection)?;
+    connection
+        .execute(
+            "INSERT OR IGNORE INTO schema_migrations (version) VALUES (8)",
+            [],
+        )
+        .map_err(to_storage_error)?;
 
     Ok(())
+}
+
+fn ensure_branch_cycle_workspace_table(connection: &Connection) -> Result<(), AppError> {
+    connection
+        .execute_batch(
+            "
+            CREATE TABLE IF NOT EXISTS branch_cycle_workspace_state (
+                repository_path TEXT NOT NULL,
+                branch_name TEXT NOT NULL,
+                cycle_base_commit TEXT NOT NULL,
+                source_head_commit TEXT NOT NULL,
+                state_json TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (repository_path, branch_name, cycle_base_commit)
+            );
+            CREATE INDEX IF NOT EXISTS idx_branch_cycle_workspace_latest
+                ON branch_cycle_workspace_state(repository_path, branch_name, updated_at DESC);
+            ",
+        )
+        .map_err(to_storage_error)
+}
+
+fn ensure_agent_workspace_tables(connection: &Connection) -> Result<(), AppError> {
+    ensure_agent_registry_tables(connection)?;
+    ensure_agent_conversation_tables(connection)?;
+    ensure_agent_execution_tables(connection)
+}
+
+fn ensure_agent_registry_tables(connection: &Connection) -> Result<(), AppError> {
+    connection
+        .execute_batch(
+            "
+            CREATE TABLE IF NOT EXISTS agent_templates (
+                id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL,
+                adapter_kind TEXT NOT NULL, protocol_version TEXT NOT NULL,
+                executable TEXT NOT NULL, arguments_json TEXT NOT NULL,
+                capabilities_json TEXT NOT NULL, default_model TEXT,
+                is_system INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS project_agent_bindings (
+                id TEXT PRIMARY KEY, template_id TEXT NOT NULL,
+                repository_path TEXT NOT NULL, display_name TEXT NOT NULL,
+                working_directory TEXT NOT NULL, argument_overrides_json TEXT NOT NULL,
+                environment_secret_refs_json TEXT NOT NULL, permissions_json TEXT NOT NULL,
+                enabled INTEGER NOT NULL, restart_policy TEXT NOT NULL,
+                created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+                UNIQUE(template_id, repository_path),
+                FOREIGN KEY (template_id) REFERENCES agent_templates(id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_agent_bindings_repository
+                ON project_agent_bindings(repository_path, updated_at DESC);
+            ",
+        )
+        .map_err(to_storage_error)
+}
+
+fn ensure_agent_conversation_tables(connection: &Connection) -> Result<(), AppError> {
+    connection
+        .execute_batch(
+            "
+            CREATE TABLE IF NOT EXISTS agent_conversations (
+                id TEXT PRIMARY KEY, repository_path TEXT NOT NULL,
+                binding_id TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL,
+                status TEXT NOT NULL, parent_conversation_id TEXT,
+                created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+                FOREIGN KEY (binding_id) REFERENCES project_agent_bindings(id)
+            );
+            CREATE TABLE IF NOT EXISTS agent_messages (
+                id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL,
+                role TEXT NOT NULL, kind TEXT NOT NULL, content TEXT NOT NULL,
+                sequence INTEGER NOT NULL, run_id TEXT, handoff_id TEXT,
+                created_at TEXT NOT NULL,
+                UNIQUE(conversation_id, sequence),
+                FOREIGN KEY (conversation_id) REFERENCES agent_conversations(id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_agent_conversations_repository
+                ON agent_conversations(repository_path, updated_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_agent_messages_conversation
+                ON agent_messages(conversation_id, sequence);
+            ",
+        )
+        .map_err(to_storage_error)
+}
+
+fn ensure_agent_execution_tables(connection: &Connection) -> Result<(), AppError> {
+    connection
+        .execute_batch(
+            "
+            CREATE TABLE IF NOT EXISTS agent_processes (
+                id TEXT PRIMARY KEY, binding_id TEXT NOT NULL, pid INTEGER,
+                status TEXT NOT NULL, protocol_version TEXT, started_at TEXT NOT NULL,
+                ended_at TEXT, exit_code INTEGER, stop_reason TEXT, last_heartbeat_at TEXT,
+                FOREIGN KEY (binding_id) REFERENCES project_agent_bindings(id)
+            );
+            CREATE TABLE IF NOT EXISTS agent_runs (
+                id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, binding_id TEXT NOT NULL,
+                process_id TEXT, status TEXT NOT NULL, input TEXT NOT NULL,
+                limits_json TEXT NOT NULL, result_summary TEXT, stop_reason TEXT,
+                started_at TEXT NOT NULL, ended_at TEXT,
+                FOREIGN KEY (conversation_id) REFERENCES agent_conversations(id)
+            );
+            CREATE TABLE IF NOT EXISTS agent_handoffs (
+                id TEXT PRIMARY KEY, source_conversation_id TEXT NOT NULL,
+                target_binding_id TEXT NOT NULL, target_conversation_id TEXT, run_id TEXT,
+                task TEXT NOT NULL, context_references_json TEXT NOT NULL,
+                status TEXT NOT NULL, result_summary TEXT,
+                artifact_references_json TEXT NOT NULL,
+                created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+                FOREIGN KEY (source_conversation_id) REFERENCES agent_conversations(id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_agent_processes_binding
+                ON agent_processes(binding_id, started_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_agent_runs_conversation
+                ON agent_runs(conversation_id, started_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_agent_handoffs_source
+                ON agent_handoffs(source_conversation_id, updated_at DESC);
+            ",
+        )
+        .map_err(to_storage_error)
 }
 
 /// version 6: agent chat history. `chat_sessions` holds one row per

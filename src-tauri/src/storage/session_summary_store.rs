@@ -8,10 +8,11 @@ use crate::storage::migrations::open_database;
 use crate::storage::session_rows::map_summary_row;
 
 const SUMMARY_SELECT_SQL: &str = "SELECT r.id, a.title, r.status, s.repository_path,
-    s.branch, s.head_commit, s.is_dirty, r.file_count, r.additions, r.deletions,
-    r.turn_count, r.updated_at, a.agent_name, a.agent_source
+    s.branch, s.head_commit, before_s.head_commit, s.is_dirty, r.file_count, r.additions,
+    r.deletions, r.turn_count, r.updated_at, a.agent_name, a.agent_source
  FROM review_sessions r
  JOIN agent_sessions a ON a.id = r.agent_session_id
+ JOIN git_snapshots before_s ON before_s.id = r.before_snapshot_id
  JOIN git_snapshots s ON s.id = r.current_snapshot_id";
 
 pub fn list_review_sessions(

@@ -1,12 +1,18 @@
+pub mod agent_events;
+pub mod agent_workspace;
 pub mod analysis;
 pub mod app;
+pub mod branch_cycle_workspace;
 pub mod commit_plan;
 pub mod repository;
 pub mod session;
 pub mod task;
 
+pub use agent_events::*;
+pub use agent_workspace::*;
 pub use analysis::*;
 pub use app::*;
+pub use branch_cycle_workspace::*;
 pub use commit_plan::*;
 pub use repository::*;
 pub use session::*;

@@ -45,6 +45,7 @@ interface PreloadJob {
 
 interface ReviewSessionsState {
   sessions: ReviewSessionSummary[];
+  sessionShellById: Record<string, ReviewSessionShell>;
   selectedSession: ReviewSessionDetails | null;
   selectedSessionShell: ReviewSessionShell | null;
   selectedSessionId: string | null;
@@ -70,6 +71,7 @@ interface ReviewSessionsState {
   importLatestCodex: (repositoryPath: string) => Promise<void>;
   captureCurrent: (reviewSessionId: string) => Promise<void>;
   load: (reviewSessionId: string) => Promise<void>;
+  loadSessionShell: (reviewSessionId: string) => Promise<void>;
   loadTurn: (reviewSessionId: string, turnId: string) => Promise<void>;
   loadFileDiff: (reviewSessionId: string, filePath: string, turnId?: string) => Promise<void>;
   loadInsight: (scope: ReviewSessionInsightScope) => Promise<void>;
@@ -156,10 +158,11 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
     persistSelectedSession(reviewSessionId);
   }, []);
 
-  const loadShell = useCallback(async (reviewSessionId: string) => {
+  const loadSessionShell = useCallback(async (reviewSessionId: string) => {
+    if (sessionShellById[reviewSessionId] || shellStatusById[reviewSessionId] === "loading") {
+      return;
+    }
     const requestId = nextRequestId(shellRequests.current, reviewSessionId);
-    setSelectedSessionId(reviewSessionId);
-    persistSelectedSession(reviewSessionId);
     setShellStatusById((current) => ({ ...current, [reviewSessionId]: "loading" }));
     setShellErrorById((current) => ({ ...current, [reviewSessionId]: null }));
     try {
@@ -172,14 +175,19 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
       setShellErrorById((current) => ({ ...current, [reviewSessionId]: toAppError(cause) }));
       setShellStatusById((current) => ({ ...current, [reviewSessionId]: "error" }));
     }
-  }, []);
+  }, [sessionShellById, shellStatusById]);
+
+  const loadShell = useCallback(async (reviewSessionId: string) => {
+    selectSession(reviewSessionId);
+    await loadSessionShell(reviewSessionId);
+  }, [loadSessionShell, selectSession]);
 
   const ensureSelectedSessionShell = useCallback(async () => {
     if (!selectedSessionId || sessionShellById[selectedSessionId]) {
       return;
     }
-    await loadShell(selectedSessionId);
-  }, [loadShell, selectedSessionId, sessionShellById]);
+    await loadSessionShell(selectedSessionId);
+  }, [loadSessionShell, selectedSessionId, sessionShellById]);
 
   const load = loadShell;
   const ensureSelectedSessionLoaded = ensureSelectedSessionShell;
@@ -381,6 +389,7 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
 
   return {
     sessions,
+    sessionShellById,
     selectedSession,
     selectedSessionShell,
     selectedSessionId,
@@ -406,6 +415,7 @@ export function useReviewSessions(repositoryPath: string): ReviewSessionsState {
     importLatestCodex,
     captureCurrent,
     load,
+    loadSessionShell,
     loadTurn,
     loadFileDiff,
     loadInsight,

@@ -2,6 +2,9 @@ node_modules/
 dist/
 src-tauri/target/
 src-tauri/gen/
+src-tauri/resources/tll/
+src-tauri/resources/dsh/
+.tmp/
 
 .DS_Store
 *.log

@@ -134,7 +134,7 @@ export function GitTreePanel({ branchLogError, branchLogs, branchLogStatus = "id
               </span>
               {canSwitchBranch ? (
                 <button
-                  className="shrink-0 rounded-md border border-accent/30 bg-accent/10 px-2 py-1 font-medium text-accent hover:border-accent disabled:cursor-not-allowed disabled:opacity-60"
+                  className="shrink-0 rounded-md border border-accent/30 bg-accent-soft px-2 py-1 font-medium text-accent hover:border-accent disabled:cursor-not-allowed disabled:opacity-60"
                   disabled={switchingBranch === selected.name}
                   onClick={() => void switchSelectedBranch()}
                   title={text.gitContext.switchTitle}
@@ -144,7 +144,7 @@ export function GitTreePanel({ branchLogError, branchLogs, branchLogStatus = "id
                 </button>
               ) : null}
             </div>
-            {switchError ? <p className="mt-2 rounded border border-danger/30 bg-danger/10 px-2 py-1.5 text-[11px] leading-4 text-danger">{switchError}</p> : null}
+            {switchError ? <p className="mt-2 rounded border border-danger/30 bg-danger-soft px-2 py-1.5 text-[11px] leading-4 text-danger">{switchError}</p> : null}
           </div>
         ) : null}
       </div>
@@ -162,7 +162,7 @@ export function GitTreePanel({ branchLogError, branchLogs, branchLogStatus = "id
         </div>
         <button
           aria-label={text.gitContext.resizeSections}
-          className="group grid cursor-row-resize place-items-center border-y border-transparent bg-background hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="group grid cursor-row-resize place-items-center border-y border-transparent bg-background hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           onPointerDown={(event) => startSectionResize(event, branchHeight, dragRef)}
           onPointerMove={(event) => dragSectionResize(event, dragRef, setBranchHeight)}
           onPointerUp={(event) => stopSectionResize(event, dragRef)}
@@ -179,7 +179,7 @@ export function GitTreePanel({ branchLogError, branchLogs, branchLogStatus = "id
           </div>
           <div className="workspace-scrollbar min-h-0 overflow-auto p-2">
             {loading ? <p className="rounded border border-border bg-background px-3 py-2 text-muted-foreground">{text.gitContext.loadingBranchLog}</p> : null}
-            {branchLogError ? <p className="mb-2 rounded border border-danger/30 bg-danger/10 px-3 py-2 text-danger">{branchLogError.message}</p> : null}
+            {branchLogError ? <p className="mb-2 rounded border border-danger/30 bg-danger-soft px-3 py-2 text-danger">{branchLogError.message}</p> : null}
             {commits.map((commit, index) => <TreeCommitRow commit={commit} commits={commits} index={index} key={commit.hash} text={text} />)}
             {!commits.length && !loading ? <p className="rounded border border-border bg-background px-3 py-2 text-muted-foreground">{text.gitContext.noCommits}</p> : null}
           </div>
@@ -219,7 +219,7 @@ function BranchGroup({
             <button
               className={cn(
                 "grid h-7 w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-1.5 rounded px-1.5 text-left",
-                selectedBranch === branch.name ? "bg-accent/10 text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                selectedBranch === branch.name ? "bg-accent-soft text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
               key={branch.name}
               onClick={() => onSelectBranch(branch.name)}

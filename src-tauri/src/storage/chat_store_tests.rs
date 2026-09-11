@@ -30,7 +30,7 @@ fn chat_migration_is_idempotent_and_records_version_6() {
         })
         .expect("schema_migrations should exist");
 
-    assert_eq!(6, version_count, "version 6 should be recorded");
+    assert_eq!(10, version_count, "latest schema version should be recorded");
 }
 
 #[test]

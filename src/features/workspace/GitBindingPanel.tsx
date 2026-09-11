@@ -17,11 +17,12 @@ import { shortCommit } from "./workspaceSelectors";
 interface GitBindingPanelProps {
   branches?: GitBranchRef[];
   className?: string;
+  compact?: boolean;
   session: GitBindingSessionLike & { id: string };
   text: V2Copy;
 }
 
-export function GitBindingPanel({ branches = [], className, session, text }: GitBindingPanelProps) {
+export function GitBindingPanel({ branches = [], className, compact = false, session, text }: GitBindingPanelProps) {
   const [override, setOverride] = useState<GitBranchBindingOverride | null>(() => readManualBranchBinding(session.id));
   const branchOptions = useMemo(() => buildBranchOptions(branches, session.currentSnapshot.branch), [branches, session.currentSnapshot.branch]);
   const binding = gitBindingForSession(session, override);
@@ -68,7 +69,7 @@ export function GitBindingPanel({ branches = [], className, session, text }: Git
           </button>
         ) : null}
       </div>
-      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_160px]">
+      <div className={cn("grid gap-2", !compact && "sm:grid-cols-[minmax(0,1fr)_160px]")}>
         <div className="min-w-0">
           <div className="mb-1 flex flex-wrap items-center gap-2">
             <span className="font-medium text-foreground">{viewCopy.captureSource}</span>
@@ -120,9 +121,9 @@ function branchLabel(branch: GitBranchRef, text: V2Copy) {
 }
 
 function bindingTone(strength: string): { badge: StatusTone; panel: string } {
-  if (strength === "manual") return { badge: "amber", panel: "border-amber/30 bg-amber/10" };
-  if (strength === "captured") return { badge: "success", panel: "border-success/30 bg-success/10" };
-  return { badge: "warning", panel: "border-warning/30 bg-warning/10" };
+  if (strength === "manual") return { badge: "amber", panel: "border-amber/30 bg-amber-soft" };
+  if (strength === "captured") return { badge: "success", panel: "border-success/30 bg-success-soft" };
+  return { badge: "warning", panel: "border-warning/30 bg-warning-soft" };
 }
 
 function gitBindingViewCopy(evidenceLevel: EvidenceLevel, text: V2Copy) {

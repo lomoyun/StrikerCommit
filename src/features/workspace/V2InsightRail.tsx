@@ -243,7 +243,7 @@ function InsightLoadState({ error, status, text }: { error?: string | null; stat
   if (status !== "loading" && !error) return null;
   if (error) {
     return (
-      <div className="mt-2 rounded-md border border-danger/30 bg-danger/10 px-2 py-1 text-[11px] text-danger">
+      <div className="mt-2 rounded-md border border-danger/30 bg-danger-soft px-2 py-1 text-[11px] text-danger">
         {error}
       </div>
     );

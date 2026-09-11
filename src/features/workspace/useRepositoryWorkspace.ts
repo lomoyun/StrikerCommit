@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
-import { getFileDiff, getGitBranchLog, getGitVisualization, getRepositoryStatus, switchGitBranch as switchGitBranchCommand } from "../../lib/tauri/repository";
-import type { AppError, AsyncStatus, FileChange, FileDiff, GitCommitNode, GitVisualization, RepositoryStatus } from "../../types/contracts";
+import { getFileDiff, getGitBranchCycle, getGitBranchLog, getGitVisualization, getRepositoryStatus, switchGitBranch as switchGitBranchCommand } from "../../lib/tauri/repository";
+import type { AppError, AsyncStatus, FileChange, FileDiff, GitBranchCycle, GitCommitNode, GitVisualization, RepositoryStatus } from "../../types/contracts";
 
 const repositoryPathPreferenceKey = "adw.repositoryPath";
 const selectedFilePreferenceKey = "adw.selectedFilePath";
@@ -9,19 +9,23 @@ interface RepositoryWorkspaceState {
   repositoryPath: string;
   repositoryStatus: RepositoryStatus | null;
   gitVisualization: GitVisualization | null;
+  gitBranchCycle: GitBranchCycle | null;
   selectedFile: FileChange | null;
   selectedDiff: FileDiff | null;
   gitBranchLogs: Record<string, GitCommitNode[]>;
   gitBranchLogStatus: AsyncStatus;
+  gitBranchCycleStatus: AsyncStatus;
   status: AsyncStatus;
   diffStatus: AsyncStatus;
   error: AppError | null;
   diffError: AppError | null;
   gitBranchLogError: AppError | null;
+  gitBranchCycleError: AppError | null;
   setRepositoryPath: (path: string) => void;
   refreshRepository: (pathOverride?: string) => Promise<void>;
   selectFile: (change: FileChange) => Promise<void>;
   loadGitBranchLog: (branchName: string) => Promise<void>;
+  loadGitBranchCycle: (branchName: string, capturedBaseCommit?: string, assignedBaseCommit?: string) => Promise<void>;
   switchGitBranch: (branchName: string) => Promise<void>;
 }
 
@@ -29,27 +33,33 @@ export function useRepositoryWorkspace(): RepositoryWorkspaceState {
   const [repositoryPath, setRepositoryPathState] = useState(readRepositoryPathPreference);
   const [repositoryStatus, setRepositoryStatus] = useState<RepositoryStatus | null>(null);
   const [gitVisualization, setGitVisualization] = useState<GitVisualization | null>(null);
+  const [gitBranchCycle, setGitBranchCycle] = useState<GitBranchCycle | null>(null);
   const [selectedFile, setSelectedFile] = useState<FileChange | null>(null);
   const [selectedDiff, setSelectedDiff] = useState<FileDiff | null>(null);
   const [gitBranchLogs, setGitBranchLogs] = useState<Record<string, GitCommitNode[]>>({});
   const [gitBranchLogStatus, setGitBranchLogStatus] = useState<AsyncStatus>("idle");
+  const [gitBranchCycleStatus, setGitBranchCycleStatus] = useState<AsyncStatus>("idle");
   const [status, setStatus] = useState<AsyncStatus>("idle");
   const [diffStatus, setDiffStatus] = useState<AsyncStatus>("idle");
   const [error, setError] = useState<AppError | null>(null);
   const [diffError, setDiffError] = useState<AppError | null>(null);
   const [gitBranchLogError, setGitBranchLogError] = useState<AppError | null>(null);
+  const [gitBranchCycleError, setGitBranchCycleError] = useState<AppError | null>(null);
 
   const clearRepositoryResult = useCallback(() => {
     setRepositoryStatus(null);
     setGitVisualization(null);
+    setGitBranchCycle(null);
     setSelectedFile(null);
     setSelectedDiff(null);
     setGitBranchLogs({});
+    setGitBranchCycleStatus("idle");
     setStatus("idle");
     setDiffStatus("idle");
     setError(null);
     setDiffError(null);
     setGitBranchLogError(null);
+    setGitBranchCycleError(null);
   }, []);
 
   const setRepositoryPath = useCallback((path: string) => {
@@ -155,6 +165,29 @@ export function useRepositoryWorkspace(): RepositoryWorkspaceState {
     }
   }, [gitBranchLogs, repositoryPath]);
 
+  const loadGitBranchCycle = useCallback(async (branchName: string, capturedBaseCommit?: string, assignedBaseCommit?: string) => {
+    const targetPath = repositoryStatus?.path ?? repositoryPath;
+    if (!targetPath.trim() || !branchName.trim()) {
+      return;
+    }
+    setGitBranchCycleStatus("loading");
+    setGitBranchCycleError(null);
+    try {
+      const result = await getGitBranchCycle({
+        repositoryPath: targetPath,
+        branchName,
+        assignedBaseCommit,
+        capturedBaseCommit,
+      });
+      setGitBranchCycle(result);
+      setGitBranchCycleStatus("success");
+    } catch (cause) {
+      setGitBranchCycle(null);
+      setGitBranchCycleError(toAppError(cause));
+      setGitBranchCycleStatus("error");
+    }
+  }, [repositoryPath, repositoryStatus?.path]);
+
   const switchGitBranch = useCallback(async (branchName: string) => {
     const targetPath = repositoryStatus?.path ?? repositoryPath;
     setStatus("loading");
@@ -175,19 +208,23 @@ export function useRepositoryWorkspace(): RepositoryWorkspaceState {
     repositoryPath,
     repositoryStatus,
     gitVisualization,
+    gitBranchCycle,
     selectedFile,
     selectedDiff,
     gitBranchLogs,
     gitBranchLogStatus,
+    gitBranchCycleStatus,
     status,
     diffStatus,
     error,
     diffError,
     gitBranchLogError,
+    gitBranchCycleError,
     setRepositoryPath,
     refreshRepository,
     selectFile,
     loadGitBranchLog,
+    loadGitBranchCycle,
     switchGitBranch,
   };
 }

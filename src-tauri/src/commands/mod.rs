@@ -1,4 +1,5 @@
 pub mod app;
+pub mod branch_cycle_workspace;
 pub mod cleanup;
 pub mod codex_sessions;
 pub mod commit;

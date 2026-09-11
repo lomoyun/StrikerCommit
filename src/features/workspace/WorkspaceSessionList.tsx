@@ -1,4 +1,4 @@
-import { Camera, GitBranch, Search, SlidersHorizontal } from "lucide-react";
+import { Camera, GitBranch, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { LoadingSkeleton } from "../../components/ui/LoadingSkeleton";
@@ -76,9 +76,6 @@ export function WorkspaceSessionList({
         </select>
         <Button onClick={onImportCodexActivity} size="sm" variant="ghost">{text.workspace.sessions.codex}</Button>
         <Button onClick={onNewActivity} size="sm" variant="ghost">{text.workspace.sessions.manual}</Button>
-        <Button size="sm" title={text.workspace.sessions.sort} variant="ghost">
-          <SlidersHorizontal className="h-3.5 w-3.5" />
-        </Button>
       </div>
       <div className="workspace-scrollbar min-h-0 overflow-auto p-2">
         {activityStatus === "loading" ? (
@@ -86,7 +83,7 @@ export function WorkspaceSessionList({
             <LoadingSkeleton rows={4} />
           </div>
         ) : null}
-        {activityError ? <div className="mb-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">{activityError}</div> : null}
+        {activityError ? <div className="mb-2 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">{activityError}</div> : null}
         {!sessions.length ? (
           <EmptyState description={text.workspace.sessions.empty} title={text.workspace.overview.noSessions} />
         ) : (
@@ -134,7 +131,7 @@ function SessionListItem({
       className={cn(
         "w-full rounded-lg border bg-background p-3 text-left transition-colors",
         active ? "border-border bg-selected border-l-2 border-l-accent" : "border-border hover:bg-muted/70",
-        isEmpty ? "opacity-60" : "",
+                  isEmpty ? "text-tertiary-foreground" : "",
       )}
       onClick={onSelect}
       type="button"

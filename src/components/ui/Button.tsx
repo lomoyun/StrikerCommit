@@ -8,9 +8,9 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variants = {
-  default: "bg-accent text-accent-foreground hover:bg-accent/90",
+  default: "bg-accent text-accent-foreground hover:bg-accent/90 active:bg-accent/80",
   ghost: "hover:bg-muted text-muted-foreground hover:text-foreground",
-  outline: "border border-border bg-background hover:bg-muted",
+  outline: "border border-border bg-panel text-foreground hover:bg-muted active:bg-selected",
 };
 
 const sizes = {
@@ -22,7 +22,7 @@ export function Button({ children, className, size = "md", variant = "default", 
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md font-medium transition-colors duration-[120ms] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
         variants[variant],
         sizes[size],
         className,

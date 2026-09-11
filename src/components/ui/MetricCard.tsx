@@ -18,12 +18,12 @@ const toneText = {
 
 export function MetricCard({ icon, label, tone = "default", value }: MetricCardProps) {
   return (
-    <div className="min-w-0 rounded-lg border border-border bg-panel px-3 py-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <div className="min-w-0 border-l border-border bg-panel px-4 py-3">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         {icon}
         <span className="truncate">{label}</span>
       </div>
-      <div className={cn("mt-1 truncate text-sm font-semibold", toneText[tone])}>{value}</div>
+      <div className={cn("mt-1 truncate text-lg font-semibold tabular-nums", toneText[tone])}>{value}</div>
     </div>
   );
 }

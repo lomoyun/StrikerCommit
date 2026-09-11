@@ -17,7 +17,7 @@ interface ResizableColumnsProps {
   storageKey: string;
 }
 
-const handleWidth = 10;
+const handleWidth = 6;
 
 export function ResizableColumns({ className, panels, storageKey }: ResizableColumnsProps) {
   const containerRef = useRef(null);
@@ -36,15 +36,17 @@ export function ResizableColumns({ className, panels, storageKey }: ResizableCol
   }, [fitToContainer]);
 
   useEffect(() => {
-    window.localStorage.setItem(storageKey, JSON.stringify(widths));
+    try { window.localStorage.setItem(storageKey, JSON.stringify(widths)); } catch { /* Keep resizing usable without preference storage. */ }
   }, [storageKey, widths]);
 
   useEffect(() => {
     function handleResize() {
       setWidths((current) => fitToContainer(current));
     }
+    const observer = new window.ResizeObserver(handleResize);
+    if (containerRef.current) observer.observe(containerRef.current);
     window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    return () => { observer.disconnect(); window.removeEventListener("resize", handleResize); };
   }, [fitToContainer]);
 
   function startDrag(index: number, event: PointerEvent<HTMLButtonElement>) {
@@ -77,6 +79,8 @@ export function ResizableColumns({ className, panels, storageKey }: ResizableCol
           onDrag={drag}
           onStartDrag={startDrag}
           onStopDrag={stopDrag}
+          onKeyboardResize={(delta) => setWidths(current => resizePair(current, panels, index, delta))}
+          value={widths[index]}
         />
       ))}
     </div>
@@ -90,6 +94,8 @@ function FragmentWithHandle({
   onDrag,
   onStartDrag,
   onStopDrag,
+  onKeyboardResize,
+  value,
 }: {
   index: number;
   panel: ResizableColumnPanel;
@@ -97,6 +103,8 @@ function FragmentWithHandle({
   onDrag: (event: PointerEvent<HTMLButtonElement>) => void;
   onStartDrag: (index: number, event: PointerEvent<HTMLButtonElement>) => void;
   onStopDrag: (event: PointerEvent<HTMLButtonElement>) => void;
+  onKeyboardResize: (delta: number) => void;
+  value: number;
 }) {
   return (
     <>
@@ -104,10 +112,16 @@ function FragmentWithHandle({
       {showHandle ? (
         <button
           aria-label={`Resize ${panel.label}`}
-          className="group grid h-full w-2.5 cursor-col-resize place-items-center border-x border-transparent bg-background hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="group grid h-full w-1.5 cursor-col-resize touch-none place-items-center border-x border-transparent bg-background hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           onPointerDown={(event) => onStartDrag(index, event)}
           onPointerMove={onDrag}
           onPointerUp={onStopDrag}
+          onPointerCancel={onStopDrag}
+          onKeyDown={event => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); onKeyboardResize(event.key === "ArrowLeft" ? -16 : 16); } }}
+          aria-orientation="vertical"
+          aria-valuemin={panel.minSize}
+          aria-valuemax={panel.maxSize}
+          aria-valuenow={Math.round(value)}
           role="separator"
           title={`Resize ${panel.label}`}
           type="button"
@@ -122,7 +136,7 @@ function FragmentWithHandle({
 function readWidths(key: string, panels: ResizableColumnPanel[]) {
   try {
     const value = JSON.parse(window.localStorage.getItem(key) ?? "null");
-    if (Array.isArray(value) && value.length === panels.length && value.every((item) => typeof item === "number")) {
+    if (Array.isArray(value) && value.length === panels.length && value.every((item) => typeof item === "number" && Number.isFinite(item) && item > 0)) {
       return value;
     }
   } catch {
@@ -163,6 +177,8 @@ function fitWidths(widths: number[], panels: ResizableColumnPanel[], available: 
 }
 
 function findAdjustable(widths: number[], panels: ResizableColumnPanel[], diff: number) {
+  const flexible = panels.findIndex((panel, index) => !panel.maxSize && (diff > 0 || shrinkRoom(widths[index], panel) > 0));
+  if (flexible >= 0) return flexible;
   return widths.findIndex((width, index) => (diff > 0 ? maxRoom(width, panels[index]) > 0 : shrinkRoom(width, panels[index]) > 0));
 }
 

@@ -30,7 +30,7 @@ export function CommitRail({
         <span>{plan.recommendedFiles.length} {text.commitRail.included}</span>
         <span>{plan.excludedFiles.length} {text.commitRail.excluded}</span>
       </div>
-      <div className={cleanupBlocked ? "mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-amber-300" : "mt-3 rounded-md border border-accent/40 bg-accent/10 p-2 text-accent"}>
+      <div className={cleanupBlocked ? "mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-amber-300" : "mt-3 rounded-md border border-accent/40 bg-accent-soft p-2 text-accent"}>
         {cleanupBlocked ? text.commitRail.blocked : text.commitRail.ready}
       </div>
       <div className="mt-4">

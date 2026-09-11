@@ -40,7 +40,7 @@ export function ContextPackDock({ pack, text, onAddNote, onMoveItem, onRecordFee
           <CopyButton label={text.contextPack.seed} value={seedPromptFromContextPack(pack)} />
         </div>
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_220px] gap-3">
+      <div className="mt-2 grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px]">
         <div className="workspace-scrollbar flex min-w-0 gap-2 overflow-x-auto pb-1">
           {pack.items.length ? pack.items.map((item, index) => (
             <article className="w-64 shrink-0 rounded-md border border-border bg-background p-2" key={item.id}>
@@ -74,7 +74,7 @@ export function ContextPackDock({ pack, text, onAddNote, onMoveItem, onRecordFee
                   <button
                     className={cn(
                       "h-6 rounded border px-1.5 text-[11px]",
-                      item.feedback === feedback ? "border-accent bg-accent/10 text-accent" : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
+                      item.feedback === feedback ? "border-accent bg-accent-soft text-accent" : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                     key={feedback}
                     onClick={() => onRecordFeedback(item.id, feedback)}
@@ -96,7 +96,7 @@ export function ContextPackDock({ pack, text, onAddNote, onMoveItem, onRecordFee
             className="h-8 min-w-0 rounded-md border border-border bg-background px-2 text-xs outline-none focus:border-accent"
             onChange={(event) => setNote(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") submitNote();
+              if (event.key === "Enter" && !event.nativeEvent.isComposing && event.keyCode !== 229) submitNote();
             }}
             placeholder={text.contextPack.addNotePlaceholder}
             value={note}

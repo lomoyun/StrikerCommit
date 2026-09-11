@@ -37,6 +37,45 @@ pub struct GitBranchLog {
     pub warnings: Vec<String>,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchCycleInput {
+    pub repository_path: String,
+    pub branch_name: String,
+    pub assigned_base_commit: Option<String>,
+    pub captured_base_commit: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitBranchCycle {
+    pub branch_name: String,
+    pub upstream_branch: Option<String>,
+    pub base_commit: String,
+    pub base_source: BranchCycleBaseSource,
+    pub head_commit: String,
+    pub is_dirty: bool,
+    pub commits: Vec<BranchCycleCommit>,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum BranchCycleBaseSource {
+    MergeBase,
+    Captured,
+    Assigned,
+    CurrentHead,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchCycleCommit {
+    #[serde(flatten)]
+    pub commit: GitCommitNode,
+    pub changed_files: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitBranchRef {

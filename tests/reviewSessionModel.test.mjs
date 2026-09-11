@@ -5,6 +5,8 @@ import { addContextPackItem, contextItemFromFile, contextItemFromHumanNote, cont
 import { annotateCuratedTurn, createCuratedReviewView, curatedDisclosure, curatedDownstreamDisclosure, curatedReviewSummary, ensureCuratedReviewView, moveCuratedTurn, toggleCuratedTurn, visibleCuratedTurns } from "../.tmp/review-session-test/src/features/workspace/curatedReviewModel.js";
 import { buildFactChainGraphView } from "../.tmp/review-session-test/src/features/workspace/factChainGraphPresenter.js";
 import { buildFactChainGraph, classifyFactChainObject, evidenceEdgeStyle, factChainPersistenceBoundaries, factTargetToReviewContext } from "../.tmp/review-session-test/src/features/workspace/factChainModel.js";
+import { buildBranchCycleModel } from "../.tmp/review-session-test/src/features/workspace/branchCycleModel.js";
+import { buildBranchCycleDecisionModel } from "../.tmp/review-session-test/src/features/workspace/branchCycleDecisionModel.js";
 import { gitBindingForSession } from "../.tmp/review-session-test/src/features/workspace/gitBindingModel.js";
 import { buildLatestTurnUndoPlan, undoPlanCommandText } from "../.tmp/review-session-test/src/features/workspace/latestTurnUndoModel.js";
 import { assessRisk, buildCommitPlan, buildReviewFile, buildReviewSession } from "../.tmp/review-session-test/src/features/workspace/reviewSessionModel.js";
@@ -58,13 +60,124 @@ run("groups sessions under optional tasks without requiring task ownership", () 
 });
 
 run("keeps navigation ids stable while exposing the V2.1 product labels", () => {
-  assert.deepEqual(v2CopyZh.workspace.nav, { overview: "概览", session: "审查", changes: "提交准备", agent: "智能体" });
-  assert.deepEqual(v2CopyEn.workspace.nav, { overview: "Overview", session: "Review", changes: "Commit Prep", agent: "Agent" });
+  assert.deepEqual(v2CopyZh.workspace.nav, { tasks: "任务", overview: "概览", session: "审查", changes: "提交准备", agent: "智能体" });
+  assert.deepEqual(v2CopyEn.workspace.nav, { tasks: "Tasks", overview: "Overview", session: "Review", changes: "Commit Prep", agent: "Agent" });
   assert.deepEqual(decodeReviewContextSearch("?view=agent"), { view: "agent" });
 });
 
 run("keeps zh and en dictionary key structures aligned", () => {
   assert.deepEqual(dictionaryKeys(v2CopyZh), dictionaryKeys(v2CopyEn));
+});
+
+run("builds the Overview cycle from branch through recorded and proposed commits", () => {
+  const data = liveV2Data([file("src/app.ts", "modified")]);
+  const draft = buildCommitPlanDraft({
+    files: data.reviewSession.reviewFiles,
+    riskAssessment: data.reviewSession.riskAssessment,
+    turns: data.reviewSession.turns,
+  });
+  const model = buildBranchCycleModel({
+    cycle: {
+      branchName: "main", baseCommit: "base000", baseSource: "mergeBase", headCommit: "head000",
+      isDirty: true, upstreamBranch: "origin/main", warnings: [],
+      commits: [{
+        hash: "head000", shortHash: "head000", parentHashes: ["base000"], subject: "recorded change",
+        author: "Ada", timestamp: "1765321200", refs: ["HEAD"], branchRefs: ["main"], colorIndex: 0,
+        isHead: true, changedFiles: ["src/app.ts"],
+      }],
+    },
+    repositoryStatus: data.repositoryStatus,
+    sessions: [], shellsById: {}, fallbackSession: data.reviewSession,
+    proposals: draft.proposals, disclosure: "currentAndExceptions",
+  });
+
+  assert.deepEqual(model.graph.columns.map((column) => column.id), ["git", "session", "turn", "file", "commit"]);
+  assert.ok(model.graph.nodes.some((node) => node.id === "commit:head000" && node.truthLayer === "fact"));
+  assert.ok(model.graph.nodes.some((node) => node.kind === "commitProposal" && node.truthLayer === "proposal"));
+  assert.equal(model.lifecycle[0].state, "complete");
+  assert.ok(model.evidence.known > 0);
+});
+
+run("prioritizes deterministic branch-cycle decisions and honors acknowledgements", () => {
+  const data = liveV2Data([file("src/app.ts", "modified"), file("notes/unowned.md", "untracked")]);
+  data.reviewSession.riskAssessment.suggestedVerification = ["npm test"];
+  const draft = buildCommitPlanDraft({
+    files: data.reviewSession.reviewFiles.filter((item) => item.path !== "notes/unowned.md"),
+    riskAssessment: data.reviewSession.riskAssessment,
+    turns: data.reviewSession.turns,
+  });
+  const graph = buildBranchCycleModel({
+    cycle: null, repositoryStatus: data.repositoryStatus, sessions: [], shellsById: {},
+    fallbackSession: data.reviewSession, proposals: draft.proposals, disclosure: "currentAndExceptions",
+  }).graph;
+  const decision = buildBranchCycleDecisionModel({
+    acknowledgedFindingIds: ["verification:missing"], commitDraft: draft, graph,
+    repositoryStatus: data.repositoryStatus, reviewSession: data.reviewSession, sessions: [],
+  });
+
+  assert.equal(decision.findings.find((item) => item.id === "verification:missing")?.status, "acknowledged");
+  assert.ok(decision.topFindings.some((item) => item.id === "unplanned:notes/unowned.md"));
+  assert.equal(decision.readiness, "needsDecision");
+});
+
+run("does not invent missing verification after a successful test command", () => {
+  const data = liveV2Data([file("src/app.ts", "modified")]);
+  data.reviewSession.riskAssessment.suggestedVerification = ["npm test"];
+  data.reviewSession.agentSession.commands = [{ command: "npm test", status: "success" }];
+  const draft = buildCommitPlanDraft({
+    files: data.reviewSession.reviewFiles, riskAssessment: data.reviewSession.riskAssessment, turns: data.reviewSession.turns,
+  });
+  const graph = buildBranchCycleModel({
+    cycle: null, repositoryStatus: data.repositoryStatus, sessions: [], shellsById: {},
+    fallbackSession: data.reviewSession, proposals: draft.proposals, disclosure: "currentAndExceptions",
+  }).graph;
+  const decision = buildBranchCycleDecisionModel({
+    commitDraft: draft, graph, repositoryStatus: data.repositoryStatus, reviewSession: data.reviewSession, sessions: [],
+  });
+
+  assert.equal(decision.findings.some((item) => item.ruleId === "verificationMissing"), false);
+});
+
+run("turns a user attribution into assigned evidence without changing captured facts", () => {
+  const data = liveV2Data([file("src/app.ts", "modified"), file("notes/unowned.md", "untracked")]);
+  const summary = {
+    id: "review-1", title: "Manual review", status: "reviewing", agentName: "Manual", agentSource: "manual",
+    repositoryPath: "E:/repo", branch: "main", headCommit: "abc123", baseCommit: "base000", isDirty: true,
+    fileCount: 1, additions: 1, deletions: 0, turnCount: 1, updatedAt: "1765321300",
+  };
+  const shell = { ...reviewSessionDetails([file("src/app.ts", "modified")]), turns: [sessionTurn("turn-1", [file("src/app.ts", "modified")])] };
+  const draft = buildCommitPlanDraft({
+    files: data.reviewSession.reviewFiles, riskAssessment: data.reviewSession.riskAssessment, turns: data.reviewSession.turns,
+  });
+  const baseInput = {
+    cycle: null, repositoryStatus: data.repositoryStatus, sessions: [summary], shellsById: { "review-1": shell },
+    fallbackSession: data.reviewSession, proposals: draft.proposals, disclosure: "currentAndExceptions",
+  };
+  const before = buildBranchCycleModel(baseInput);
+  assert.ok(buildBranchCycleDecisionModel({
+    commitDraft: draft, graph: before.graph, repositoryStatus: data.repositoryStatus,
+    reviewSession: data.reviewSession, sessions: [summary],
+  }).findings.some((item) => item.id === "unattributed:notes/unowned.md"));
+
+  const after = buildBranchCycleModel({
+    ...baseInput,
+    workspaceState: {
+      version: 1,
+      attributionAssignments: [{
+        id: "assignment-1", filePath: "notes/unowned.md", sessionId: "review-1", reason: "Confirmed by user",
+        previousEvidenceLevel: "scanned", createdAt: "1765321400",
+      }],
+      readinessAcknowledgements: [],
+      commitPlanAdjustments: { manuallyExcludedPaths: [], manuallyIncludedPaths: [], messageOverrides: {} },
+    },
+  });
+  const assignedNode = after.graph.nodes.find((item) => item.id === "file:notes/unowned.md");
+  assert.equal(assignedNode?.evidenceLevel, "assigned");
+  assert.ok(after.graph.edges.some((edge) => edge.to === assignedNode?.id && edge.evidenceLevel === "assigned"));
+  assert.equal(buildBranchCycleDecisionModel({
+    commitDraft: draft, graph: after.graph, repositoryStatus: data.repositoryStatus,
+    reviewSession: data.reviewSession, sessions: [summary],
+  }).findings.some((item) => item.id === "unattributed:notes/unowned.md"), false);
 });
 
 run("classifies review files and assigns safe default decisions", () => {

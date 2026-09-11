@@ -52,6 +52,86 @@ export interface GitBranchLog {
   warnings: string[];
 }
 
+export interface BranchCycleInput {
+  repositoryPath: string;
+  branchName: string;
+  assignedBaseCommit?: string;
+  capturedBaseCommit?: string;
+}
+
+export type BranchCycleBaseSource = "mergeBase" | "captured" | "assigned" | "currentHead";
+
+export interface BranchCycleCommit extends GitCommitNode {
+  changedFiles: string[];
+}
+
+export interface GitBranchCycle {
+  branchName: string;
+  upstreamBranch?: string;
+  baseCommit: string;
+  baseSource: BranchCycleBaseSource;
+  headCommit: string;
+  isDirty: boolean;
+  commits: BranchCycleCommit[];
+  warnings: string[];
+}
+
+export type BranchCycleEvidenceLevel = "known" | "captured" | "assigned" | "scanned" | "inferred" | "unknown";
+
+export interface BranchCycleAttributionAssignment {
+  id: string;
+  filePath: string;
+  sessionId: string;
+  turnId?: string;
+  reason: string;
+  previousEvidenceLevel: BranchCycleEvidenceLevel;
+  createdAt: string;
+}
+
+export interface BranchCycleReadinessAcknowledgement {
+  id: string;
+  findingId: string;
+  reason: string;
+  previousEvidenceLevel: BranchCycleEvidenceLevel;
+  createdAt: string;
+}
+
+export interface BranchCycleCommitPlanAdjustments {
+  manuallyExcludedPaths: string[];
+  manuallyIncludedPaths: string[];
+  messageOverrides: Record<string, string>;
+}
+
+export interface BranchCycleWorkspaceState {
+  version: number;
+  attributionAssignments: BranchCycleAttributionAssignment[];
+  readinessAcknowledgements: BranchCycleReadinessAcknowledgement[];
+  commitPlanAdjustments: BranchCycleCommitPlanAdjustments;
+}
+
+export interface BranchCycleWorkspaceScope {
+  repositoryPath: string;
+  branchName: string;
+  cycleBaseCommit: string;
+  headCommit: string;
+}
+
+export interface SaveBranchCycleWorkspaceInput extends BranchCycleWorkspaceScope {
+  state: BranchCycleWorkspaceState;
+}
+
+export interface BranchCycleWorkspaceRecord {
+  repositoryPath: string;
+  branchName: string;
+  cycleBaseCommit: string;
+  sourceHeadCommit: string;
+  state: BranchCycleWorkspaceState;
+  stale: boolean;
+  persisted: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface GitBranchRef {
   name: string;
   shortCommit: string;
@@ -227,6 +307,7 @@ export interface ReviewSessionSummary {
   repositoryPath: string;
   branch: string;
   headCommit: string;
+  baseCommit: string;
   isDirty: boolean;
   fileCount: number;
   additions: number;

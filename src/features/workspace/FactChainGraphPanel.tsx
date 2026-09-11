@@ -26,6 +26,7 @@ interface FactChainGraphPanelProps {
   text: V2Copy;
   factChainGlow?: FactChainGlowRequest | null;
   onNavigate: (context: PartialReviewContext) => void;
+  onInspect?: (node: FactChainGraphViewNode) => void;
 }
 
 export function FactChainGraphPanel({
@@ -37,6 +38,7 @@ export function FactChainGraphPanel({
   text,
   factChainGlow,
   onNavigate,
+  onInspect,
 }: FactChainGraphPanelProps) {
   const view = buildFactChainGraphView(graph, {
     commitProposalId: selectedCommitProposalId,
@@ -45,7 +47,7 @@ export function FactChainGraphPanel({
   });
 
   return (
-    <div className="workspace-scrollbar h-full min-h-0 overflow-auto rounded-xl border border-accent/30 bg-panel p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <div className="workspace-scrollbar h-full min-h-0 overflow-auto rounded-lg border border-border bg-panel p-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Workflow className="h-4 w-4 text-accent" />
         <h2 className="text-base font-semibold">{text.factChain.title}</h2>
@@ -53,9 +55,9 @@ export function FactChainGraphPanel({
         <span className="ml-auto text-xs text-muted-foreground">{text.factChain.subtitle}</span>
       </div>
       <EvidenceLegend text={text} />
-      <div className="mt-3 grid min-w-[1080px] grid-cols-[1fr_44px_1fr_44px_1fr_44px_1fr_44px_1fr] items-stretch gap-2">
+      <div className="mt-3 grid min-w-[900px] grid-cols-[minmax(140px,1fr)_28px_minmax(140px,1fr)_28px_minmax(140px,1fr)_28px_minmax(140px,1fr)_28px_minmax(140px,1fr)] items-stretch gap-2">
         {view.columns.map((column) => (
-          <ColumnBlock column={column} factChainGlow={factChainGlow} key={column.id} text={text} onNavigate={onNavigate} />
+          <ColumnBlock column={column} factChainGlow={factChainGlow} key={column.id} text={text} onInspect={onInspect} onNavigate={onNavigate} />
         )).flatMap((column, index, columns) => (
           index < columns.length - 1
             ? [column, <EdgeBundleBlock active={view.edgeBundles[index]?.active} dimmed={view.edgeBundles[index]?.dimmed} key={`edge-${index}`} label={view.edgeBundles[index]?.label} />]
@@ -82,15 +84,15 @@ function glowForNode(node: FactChainGraphViewNode, glow: FactChainGlowRequest | 
 
 function nodeGlowClass(glow: FactChainNodeGlow): string {
   if (glow === "amber") {
-    return "shadow-[0_0_0_1px_hsl(var(--amber)/0.3),0_0_16px_-2px_hsl(var(--amber)/0.5)] border-amber";
+    return "ring-1 ring-warning/30 border-amber";
   }
   if (glow === "teal") {
-    return "shadow-[0_0_0_1px_hsl(var(--accent)/0.3),0_0_16px_-2px_hsl(var(--accent)/0.5)] border-accent";
+    return "ring-1 ring-accent/30 border-accent";
   }
   return "";
 }
 
-function ColumnBlock({ column, factChainGlow, text, onNavigate }: { column: FactChainGraphViewColumn; factChainGlow?: FactChainGlowRequest | null; text: V2Copy; onNavigate: (context: PartialReviewContext) => void }) {
+function ColumnBlock({ column, factChainGlow, text, onInspect, onNavigate }: { column: FactChainGraphViewColumn; factChainGlow?: FactChainGlowRequest | null; text: V2Copy; onInspect?: (node: FactChainGraphViewNode) => void; onNavigate: (context: PartialReviewContext) => void }) {
   const groups = column.id === "file" ? fileLaneGroups(column.nodes) : [{ id: "all", label: column.label, nodes: column.nodes }];
   return (
     <section className="min-w-0 rounded-lg border border-border bg-subtle/60 p-2">
@@ -108,7 +110,7 @@ function ColumnBlock({ column, factChainGlow, text, onNavigate }: { column: Fact
               </summary>
             ) : null}
             <div className="space-y-2">
-              {group.nodes.map((node) => <GraphNodeButton key={node.id} node={node} glow={glowForNode(node, factChainGlow)} onNavigate={onNavigate} />)}
+              {group.nodes.map((node) => <GraphNodeButton key={node.id} node={node} glow={glowForNode(node, factChainGlow)} onInspect={onInspect} onNavigate={onNavigate} />)}
             </div>
           </details>
         )) : <div className="rounded-md border border-dashed border-border p-3 text-xs text-muted-foreground">{text.factChain.noFacts}</div>}
@@ -117,16 +119,17 @@ function ColumnBlock({ column, factChainGlow, text, onNavigate }: { column: Fact
   );
 }
 
-function GraphNodeButton({ node, glow, onNavigate }: { node: FactChainGraphViewNode; glow: FactChainNodeGlow; onNavigate: (context: PartialReviewContext) => void }) {
+function GraphNodeButton({ node, glow, onInspect, onNavigate }: { node: FactChainGraphViewNode; glow: FactChainNodeGlow; onInspect?: (node: FactChainGraphViewNode) => void; onNavigate: (context: PartialReviewContext) => void }) {
   const disabled = !Object.keys(node.reviewContext).length;
   return (
     <button
+      aria-label={`${node.kind}: ${node.label}. ${node.evidenceLevel} evidence.`}
       className={cn(
-        "grid w-full grid-cols-[28px_minmax(0,1fr)] gap-2 rounded-md border bg-background p-2 text-left transition-shadow duration-300",
+        "grid min-h-11 w-full grid-cols-[28px_minmax(0,1fr)] gap-2 rounded-md border bg-background p-2 text-left transition-shadow duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
         glow
           ? nodeGlowClass(glow)
           : node.active
-            ? "border-accent bg-accent/10 shadow-[0_0_0_1px_hsl(var(--accent)/0.24),0_0_12px_-2px_hsl(var(--accent)/0.4)]"
+            ? "border-accent bg-accent-soft ring-1 ring-accent/20"
             : node.connected
               ? "border-accent/40 bg-accent/5"
               : "border-border hover:border-accent hover:bg-accent/5",
@@ -134,6 +137,8 @@ function GraphNodeButton({ node, glow, onNavigate }: { node: FactChainGraphViewN
       )}
       disabled={disabled}
       onClick={() => onNavigate(node.reviewContext)}
+      onFocus={() => onInspect?.(node)}
+      onMouseEnter={() => onInspect?.(node)}
       type="button"
     >
       <span className={cn("grid h-7 w-7 place-items-center rounded-md border", nodeToneClass(node))}>{nodeIcon(node.kind)}</span>
@@ -152,7 +157,7 @@ function GraphNodeButton({ node, glow, onNavigate }: { node: FactChainGraphViewN
 function EdgeBundleBlock({ active, dimmed, label }: { active?: boolean; dimmed?: boolean; label?: string }) {
   return (
     <div className={cn("flex min-h-[160px] items-center justify-center", dimmed ? "opacity-30" : "opacity-100")} title={label}>
-      <div className={cn("h-[2px] w-full border-t-2 transition-colors duration-200", active ? "border-accent shadow-[0_0_8px_-1px_hsl(var(--accent)/0.5)]" : "border-border")} />
+      <div className={cn("h-[2px] w-full border-t-2 transition-colors duration-200", active ? "border-accent " : "border-border")} />
     </div>
   );
 }
@@ -190,14 +195,14 @@ function nodeIcon(kind: FactChainGraphViewNode["kind"]): ReactNode {
 function nodeToneClass(node: FactChainGraphViewNode) {
   const tone = nodeTone(node);
   return {
-    amber: "border-amber/30 bg-amber/10 text-amber",
-    danger: "border-danger/30 bg-danger/10 text-danger",
+    amber: "border-amber/30 bg-amber-soft text-amber",
+    danger: "border-danger/30 bg-danger-soft text-danger",
     muted: "border-border bg-muted text-muted-foreground",
     neutral: "border-border bg-muted text-muted-foreground",
-    primary: "border-accent/30 bg-accent/10 text-accent",
-    purple: "border-violet-500/30 bg-violet-500/10 text-violet-500",
-    success: "border-success/30 bg-success/10 text-success",
-    warning: "border-warning/30 bg-warning/10 text-warning",
+    primary: "border-accent/30 bg-accent-soft text-accent",
+    purple: "border-purple/20 bg-purple-soft text-purple",
+    success: "border-success/30 bg-success-soft text-success",
+    warning: "border-warning/30 bg-warning-soft text-warning",
   }[tone];
 }
 

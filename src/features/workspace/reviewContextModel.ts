@@ -1,8 +1,10 @@
 /* global URLSearchParams */
 
-export type ReviewContextView = "overview" | "session" | "changes" | "agent";
+export type ReviewContextView = "tasks" | "overview" | "session" | "changes" | "agent";
 
 export interface ReviewContext {
+  taskId?: string;
+  conversationId?: string;
   commitProposalId?: string;
   filePath?: string;
   sessionId?: string;
@@ -26,6 +28,8 @@ const defaultReviewContext: ReviewContext = { view: "overview" };
 export function decodeReviewContextSearch(search: string): PartialReviewContext {
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   return compactReviewContext({
+    taskId: params.get("taskId") ?? undefined,
+    conversationId: params.get("conversationId") ?? undefined,
     commitProposalId: params.get("commitProposalId") ?? undefined,
     filePath: params.get("filePath") ?? undefined,
     sessionId: params.get("sessionId") ?? undefined,
@@ -37,6 +41,8 @@ export function decodeReviewContextSearch(search: string): PartialReviewContext 
 export function encodeReviewContextSearch(context: ReviewContext, existingSearch = ""): string {
   const params = new URLSearchParams(existingSearch.startsWith("?") ? existingSearch.slice(1) : existingSearch);
   params.set("view", context.view);
+  setOptionalParam(params, "taskId", context.taskId);
+  setOptionalParam(params, "conversationId", context.conversationId);
   setOptionalParam(params, "sessionId", context.sessionId);
   setOptionalParam(params, "turnId", context.turnId);
   setOptionalParam(params, "filePath", context.filePath);
@@ -50,6 +56,8 @@ export function parseStoredReviewContext(value: string | null): PartialReviewCon
   try {
     const parsed = JSON.parse(value) as PartialReviewContext;
     return compactReviewContext({
+      taskId: typeof parsed.taskId === "string" ? parsed.taskId : undefined,
+      conversationId: typeof parsed.conversationId === "string" ? parsed.conversationId : undefined,
       commitProposalId: typeof parsed.commitProposalId === "string" ? parsed.commitProposalId : undefined,
       filePath: typeof parsed.filePath === "string" ? parsed.filePath : undefined,
       sessionId: typeof parsed.sessionId === "string" ? parsed.sessionId : undefined,
@@ -68,6 +76,8 @@ export function serializeReviewContext(context: ReviewContext): string {
 export function sanitizeReviewContext(context: PartialReviewContext, options: ReviewContextOptions = {}): ReviewContext {
   const view = isReviewContextView(context.view) ? context.view : defaultReviewContext.view;
   return compactReviewContext({
+    taskId: context.taskId,
+    conversationId: context.conversationId,
     commitProposalId: keepIfAllowed(context.commitProposalId, options.commitProposalIds),
     filePath: keepIfAllowed(context.filePath, options.filePaths),
     sessionId: keepIfAllowed(context.sessionId, options.sessionIds),
@@ -86,6 +96,8 @@ export function selectedTurnIdFromContext(context: ReviewContext): string {
 
 export function reviewContextsEqual(first: ReviewContext, second: ReviewContext): boolean {
   return first.view === second.view
+    && first.taskId === second.taskId
+    && first.conversationId === second.conversationId
     && first.sessionId === second.sessionId
     && first.turnId === second.turnId
     && first.filePath === second.filePath
@@ -93,7 +105,7 @@ export function reviewContextsEqual(first: ReviewContext, second: ReviewContext)
 }
 
 export function isReviewContextView(value: string | null | undefined): value is ReviewContextView {
-  return value === "overview" || value === "session" || value === "changes" || value === "agent";
+  return value === "tasks" || value === "overview" || value === "session" || value === "changes" || value === "agent";
 }
 
 function setOptionalParam(params: URLSearchParams, key: string, value?: string) {

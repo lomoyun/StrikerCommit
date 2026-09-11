@@ -3,9 +3,14 @@ use crate::chat::loop_types::{
 };
 use crate::chat::model_event::{ModelStepFailure, TokenUsage};
 use crate::chat::types::{ChatStreamEvent, LlmError};
+use tokio_util::sync::CancellationToken;
 
 pub trait LoopEventSink: Send + Sync {
     fn send(&self, event: ChatStreamEvent);
+
+    fn cancellation_token(&self) -> CancellationToken {
+        CancellationToken::new()
+    }
 }
 
 pub(crate) fn merge_usage(

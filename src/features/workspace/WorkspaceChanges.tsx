@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight, Copy, FileClock, FileCode2, GitCommitHorizontal, Search } from "lucide-react";
-import { useMemo, useState } from "react";
-import { ResizableColumns } from "../../components/layout/ResizableColumns";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { WorkbenchPanels } from "../../components/layout/WorkbenchPanels";
+import { useVisualCopy } from "../../lib/i18n/visualCopy";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { StatusBadge, type StatusTone } from "../../components/ui/StatusBadge";
@@ -16,6 +17,7 @@ import {
   commitProposalCommands,
   commitProposalText,
   type CommitPlanDraft,
+  type CommitPlanAdjustments,
   type CommitProposal,
   type CommitProposalConfidence,
   type EvidenceLevel,
@@ -38,6 +40,7 @@ import {
 import type { ReviewDiffMode, V2Data } from "./v2Model";
 
 interface WorkspaceChangesProps {
+  taskId?: string;
   branchLogError?: AppError | null;
   branchLogs?: Record<string, GitCommitNode[]>;
   branchLogStatus?: AsyncStatus;
@@ -81,18 +84,15 @@ export function WorkspaceChanges(props: WorkspaceChangesProps) {
   ), [files, props.data.reviewSession.riskAssessment.level, props.data.reviewSession.turns]);
   const commitPlan = useCommitPlan(deterministicInput, fallbackCommitPlan);
 
-  return (
-    <ResizableColumns
-      className="bg-background"
-      panels={[
-        {
-          id: "files",
-          label: props.text.workspace.changes.title,
-          defaultSize: 300,
-          minSize: 240,
-          maxSize: 420,
-          children: (
-            <ChangeFileTree
+  const copy = useVisualCopy();
+  const [tab, setTab] = useState<"plan" | "diff">("plan");
+  const selectedInside = useRef<string | null>(null);
+  useEffect(() => {
+    if (props.selectedCommitProposalId && props.selectedCommitProposalId !== selectedInside.current) setTab("plan");
+    selectedInside.current = null;
+  }, [props.selectedCommitProposalId]);
+  const selectFile = (file: FileChange) => { setTab("diff"); props.onSelectFile(file); };
+  return <WorkbenchPanels storageKey="adw.visual.changes" left={<ChangeFileTree
               data={props.data}
               files={visibleFiles}
               query={query}
@@ -100,18 +100,24 @@ export function WorkspaceChanges(props: WorkspaceChangesProps) {
               text={props.text}
               onQueryChange={setQuery}
               onOpenSourceTurn={props.onOpenSourceTurn}
-              onSelectFile={props.onSelectFile}
-            />
-          ),
-        },
-        {
-          id: "commit",
-          label: props.text.workspace.changes.commitPanel,
-          defaultSize: 320,
-          minSize: 280,
-          maxSize: 440,
-          children: (
-            <CommitPanel
+              onSelectFile={selectFile}
+            />} right={<GitTreePanel
+              branchLogError={props.branchLogError}
+              branchLogs={props.branchLogs}
+              branchLogStatus={props.branchLogStatus}
+              git={props.data.gitVisualization}
+              text={props.text}
+              onLoadBranchLog={props.onLoadBranchLog}
+              onPreview={props.onPreview}
+              onSwitchBranch={props.onSwitchGitBranch}
+            />}
+    toolbar={<div role="tablist" aria-label={copy.plan} className="flex gap-1">
+      <button role="tab" aria-selected={tab === "plan"} className="workbench-tab !h-8" onClick={() => setTab("plan")}>{copy.plan}</button>
+      <button role="tab" aria-selected={tab === "diff"} className="workbench-tab !h-8" onClick={() => setTab("diff")}>{copy.diff}</button>
+    </div>}>
+    <div className={tab === "plan" ? "h-full min-h-0 overflow-hidden" : "hidden"}><CommitPanel
+              key={JSON.stringify([props.data.repositoryPath, props.taskId, props.data.reviewSession.id])}
+              draftKey={JSON.stringify([props.data.repositoryPath, props.taskId, props.data.reviewSession.id])}
               baseDraft={commitPlan.data}
               commitPlanError={commitPlan.error}
               commitPlanSource={commitPlan.source}
@@ -121,18 +127,10 @@ export function WorkspaceChanges(props: WorkspaceChangesProps) {
               text={props.text}
               onOpenSourceTurn={props.onOpenSourceTurn}
               onPreview={props.onPreview}
-              onSelectCommitProposal={props.onSelectCommitProposal}
-              onSelectFile={props.onSelectFile}
-            />
-          ),
-        },
-        {
-          id: "diff",
-          label: props.text.activityBar.diff,
-          defaultSize: 760,
-          minSize: 520,
-          children: (
-            <div className="grid h-full min-h-0 grid-rows-[38px_minmax(0,1fr)] overflow-hidden border-r border-border">
+              onSelectCommitProposal={(id, path) => { selectedInside.current = id; setTab(path ? "diff" : "plan"); props.onSelectCommitProposal(id, path); }}
+              onSelectFile={selectFile}
+            /></div>
+    <div className={tab === "diff" ? "h-full min-h-0 overflow-hidden" : "hidden"}><div className="grid h-full min-h-0 grid-rows-[38px_minmax(0,1fr)] overflow-hidden border-r border-border">
               <ChangesToolbar diffMode={props.diffMode} fileCount={visibleFiles.length} stats={fileStats(visibleFiles)} text={props.text} onDiffModeChange={props.onDiffModeChange} />
               <ScopedDiffPane
                 data={props.data}
@@ -142,34 +140,10 @@ export function WorkspaceChanges(props: WorkspaceChangesProps) {
                 selectedTurn={selectedTurn}
                 text={props.text}
                 onPreview={props.onPreview}
-                onSelectFile={props.onSelectFile}
+                onSelectFile={selectFile}
               />
-            </div>
-          ),
-        },
-        {
-          id: "git-tree",
-          label: props.text.gitContext.gitTree,
-          defaultSize: 340,
-          minSize: 280,
-          maxSize: 520,
-          children: (
-            <GitTreePanel
-              branchLogError={props.branchLogError}
-              branchLogs={props.branchLogs}
-              branchLogStatus={props.branchLogStatus}
-              git={props.data.gitVisualization}
-              text={props.text}
-              onLoadBranchLog={props.onLoadBranchLog}
-              onPreview={props.onPreview}
-              onSwitchBranch={props.onSwitchGitBranch}
-            />
-          ),
-        },
-      ]}
-      storageKey="adw.changes.columns"
-    />
-  );
+            </div></div>
+  </WorkbenchPanels>;
 }
 
 function ChangeFileTree({
@@ -308,7 +282,7 @@ function FileTreeItem({
             <span className="inline-flex min-w-0 flex-wrap gap-1">
               {visibleTurns.map((turn) => (
                 <button
-                  className="rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[11px] leading-none text-accent hover:border-accent hover:bg-accent/15"
+                  className="rounded border border-accent/30 bg-accent-soft px-1.5 py-0.5 text-[11px] leading-none text-accent hover:border-accent hover:bg-accent/15"
                   key={turn.id}
                   onClick={() => onOpenSourceTurn(turn.id, file)}
                   title={text.workspace.changes.openTurnInSession.replace("{index}", String(turn.index))}
@@ -355,7 +329,9 @@ function ChangesToolbar({
   );
 }
 
+const windowCommitDrafts = new Map<string, CommitPlanAdjustments>();
 function CommitPanel({
+  draftKey,
   baseDraft,
   commitPlanError,
   commitPlanSource,
@@ -368,6 +344,7 @@ function CommitPanel({
   onSelectCommitProposal,
   onSelectFile,
 }: {
+  draftKey: string;
   baseDraft: CommitPlanDraft;
   commitPlanError: AppError | null;
   commitPlanSource: CommitPlanSource;
@@ -380,10 +357,13 @@ function CommitPanel({
   onSelectCommitProposal: (proposalId: string, filePath?: string) => void;
   onSelectFile: (change: FileChange) => void;
 }) {
+  const copy = useVisualCopy();
   const stats = fileStats(data.reviewSession.reviewFiles);
-  const [manuallyExcludedPaths, setManuallyExcludedPaths] = useState<string[]>([]);
-  const [manuallyIncludedPaths, setManuallyIncludedPaths] = useState<string[]>([]);
-  const [messageOverrides, setMessageOverrides] = useState<Record<string, string>>({});
+  const cached = windowCommitDrafts.get(draftKey);
+  const [manuallyExcludedPaths, setManuallyExcludedPaths] = useState<string[]>(cached?.manuallyExcludedPaths ?? []);
+  const [manuallyIncludedPaths, setManuallyIncludedPaths] = useState<string[]>(cached?.manuallyIncludedPaths ?? []);
+  const [messageOverrides, setMessageOverrides] = useState<Record<string, string>>(cached?.messageOverrides ?? {});
+  useEffect(() => { windowCommitDrafts.set(draftKey, { manuallyExcludedPaths, manuallyIncludedPaths, messageOverrides }); }, [draftKey, manuallyExcludedPaths, manuallyIncludedPaths, messageOverrides]);
   const draft = useMemo(() => applyCommitPlanAdjustments(baseDraft, {
     manuallyExcludedPaths,
     manuallyIncludedPaths,
@@ -411,7 +391,7 @@ function CommitPanel({
   }
 
   return (
-    <aside className="workspace-scrollbar h-full min-h-0 overflow-auto border-r border-border bg-panel p-4 text-xs">
+    <aside className="workspace-scrollbar h-full min-h-0 overflow-auto bg-background p-5 text-sm">
       <div className="mb-4 flex items-center gap-2">
         <GitCommitHorizontal className="h-4 w-4 text-accent" />
         <h2 className="text-base font-semibold">{text.workspace.changes.commitPanel}</h2>
@@ -423,36 +403,8 @@ function CommitPanel({
               : text.workspace.changes.basePlanFallback}
         </StatusBadge>
       </div>
-      {commitPlanError ? <p className="mb-4 rounded-md border border-warning/40 bg-warning/10 p-2 text-warning" role="alert">{commitPlanError.message}</p> : null}
-      <GitBindingPanel branches={data.gitVisualization?.branches} className="mb-4" session={data.reviewSession} text={text} />
-      <section className="mb-4 rounded-lg border border-border bg-background p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="font-semibold">{text.insight.aiSummary}</span>
-          <StatusBadge tone={riskTone(data.reviewSession.riskAssessment.level)}>{riskLabelText(data.reviewSession.riskAssessment.level, text)}</StatusBadge>
-        </div>
-        {(data.reviewSession.summary?.mainChanges ?? [text.empty.noSummary]).slice(0, 3).map((item) => <p className="leading-5 text-muted-foreground" key={item}>- {item}</p>)}
-      </section>
-      {data.commit ? (
-        <section className="mb-4 rounded-lg border border-border bg-background p-3">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h3 className="font-semibold">{text.workspace.changes.aiEnhancement}</h3>
-            <StatusBadge dot={false} tone="warning">Inferred</StatusBadge>
-          </div>
-          <p className="font-mono text-foreground">{data.commit.message}</p>
-          <p className="mt-2 leading-5 text-muted-foreground">{text.workspace.changes.aiEnhancementDescription}</p>
-        </section>
-      ) : null}
-      <section className="mb-4 rounded-lg border border-border bg-background p-3">
-        <h3 className="mb-2 font-semibold">{text.workspace.changes.tests}</h3>
-        {data.reviewSession.riskAssessment.suggestedVerification.map((item) => <p className="leading-5 text-muted-foreground" key={item}>- {item}</p>)}
-        {!data.reviewSession.riskAssessment.suggestedVerification.length ? <p className="text-muted-foreground">{text.workspace.state.noTests}</p> : null}
-      </section>
-      <section className="mb-4 rounded-lg border border-border bg-background p-3">
-        <h3 className="mb-2 font-semibold">{text.workspace.changes.risks}</h3>
-        {data.reviewSession.riskAssessment.reasons.map((item) => <p className="leading-5 text-muted-foreground" key={`${item.type}-${item.message}`}>- {item.message}</p>)}
-        {!data.reviewSession.riskAssessment.reasons.length ? <p className="text-muted-foreground">{text.workspace.state.noRisk}</p> : null}
-      </section>
-      <section className="mb-4 rounded-lg border border-border bg-background p-3">
+      {commitPlanError ? <p className="mb-4 rounded-md border border-warning/40 bg-warning-soft p-2 text-warning" role="alert">{commitPlanError.message}</p> : null}
+      <section className="mb-5 border-t border-border pt-4">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h3 className="font-semibold">{text.workspace.changes.commitProposals}</h3>
           <Button onClick={() => copyText(commitPlanCommands(draft), onPreview, text)} size="sm" variant="outline"><Copy className="h-3.5 w-3.5" />{text.workspace.changes.allCommands}</Button>
@@ -481,6 +433,34 @@ function CommitPanel({
             />
           ))}
         </div>
+      </section>
+      <GitBindingPanel branches={data.gitVisualization?.branches} className="mb-4" compact session={data.reviewSession} text={text} />
+      <section className="mb-5 border-t border-border pt-4">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="font-semibold">{text.insight.aiSummary}</span>
+          <StatusBadge tone={riskTone(data.reviewSession.riskAssessment.level)}>{riskLabelText(data.reviewSession.riskAssessment.level, text)}</StatusBadge>
+        </div>
+        {(data.reviewSession.summary?.mainChanges ?? [text.empty.noSummary]).slice(0, 3).map((item) => <p className="leading-5 text-muted-foreground" key={item}>- {item}</p>)}
+      </section>
+      {data.commit ? (
+        <section className="mb-5 border-t border-border pt-4">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="font-semibold">{text.workspace.changes.aiEnhancement}</h3>
+            <StatusBadge dot={false} tone="warning">Inferred</StatusBadge>
+          </div>
+          <p className="font-mono text-foreground">{data.commit.message}</p>
+          <p className="mt-2 leading-5 text-muted-foreground">{text.workspace.changes.aiEnhancementDescription}</p>
+        </section>
+      ) : null}
+      <section className="mb-5 border-t border-border pt-4">
+        <h3 className="mb-2 font-semibold">{copy.planChecks}</h3>
+        {data.reviewSession.riskAssessment.suggestedVerification.map((item) => <p className="leading-5 text-muted-foreground" key={item}>- {item}</p>)}
+        {!data.reviewSession.riskAssessment.suggestedVerification.length ? <p className="text-muted-foreground">{text.workspace.state.noTests}</p> : null}
+      </section>
+      <section className="mb-5 border-t border-border pt-4">
+        <h3 className="mb-2 font-semibold">{text.workspace.changes.risks}</h3>
+        {data.reviewSession.riskAssessment.reasons.map((item) => <p className="leading-5 text-muted-foreground" key={`${item.type}-${item.message}`}>- {item.message}</p>)}
+        {!data.reviewSession.riskAssessment.reasons.length ? <p className="text-muted-foreground">{text.workspace.state.noRisk}</p> : null}
       </section>
       <ExcludedFilesSection draft={draft} filesByPath={filesByPath} text={text} onIncludeFile={includeFile} />
     </aside>
@@ -605,7 +585,7 @@ function SourceTurnLine({
         const turn = turns.find((item) => item.id === id);
         return (
           <button
-            className="rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-accent hover:border-accent hover:bg-accent/15"
+            className="rounded border border-accent/30 bg-accent-soft px-1.5 py-0.5 text-accent hover:border-accent hover:bg-accent/15"
             disabled={!anchorFile}
             key={id}
             onClick={() => anchorFile && onOpenSourceTurn(id, anchorFile)}

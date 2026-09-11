@@ -57,18 +57,18 @@ export function TurnTimeline({
   }, [curatedMode, filter, query, turns]);
 
   return (
-    <aside className="grid h-full min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden border-r border-border bg-panel">
+    <aside data-testid="turn-timeline" className="grid h-full min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden border-r border-border bg-panel">
       <div className="border-b border-border p-3">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">{text.workspace.timeline.title}</h2>
-          <span className="text-xs text-muted-foreground">{text.workspace.timeline.interactions.replace("{count}", String(turns.length))}</span>
+          <h2 className="min-w-0 text-sm font-semibold">{text.workspace.timeline.title}</h2>
+          <span className="shrink-0 text-xs text-muted-foreground" title={text.workspace.timeline.interactions.replace("{count}", String(turns.length))}>{turns.length}</span>
         </div>
         <div className="flex h-8 items-center gap-2 rounded-md border border-border bg-background px-2 text-xs text-muted-foreground">
           <Search className="h-3.5 w-3.5" />
           <input className="min-w-0 flex-1 bg-transparent outline-none" onChange={(event) => setQuery(event.target.value)} placeholder={text.workspace.timeline.search} value={query} />
         </div>
       </div>
-      <div className="flex flex-wrap gap-1 border-b border-border p-2">
+      <div data-testid="turn-filters" className="flex min-w-0 flex-wrap gap-1 border-b border-border p-2">
         {([
           ["all", text.workspace.timeline.all],
           ["changed", text.workspace.timeline.changedOnly],
@@ -160,7 +160,7 @@ function TurnTimelineItem({
       className={cn(
         "relative ml-4 w-[calc(100%-1rem)] rounded-lg border bg-background p-3 text-left transition-colors",
         active ? "border-border bg-selected border-l-2 border-l-accent" : "border-border hover:bg-muted",
-        undoPlanned && "opacity-60",
+        undoPlanned && "border-dashed",
       )}
       onClick={onSelect}
       type="button"
@@ -174,7 +174,7 @@ function TurnTimelineItem({
             <span className="text-xs font-semibold">Turn {turn.index.toString().padStart(2, "0")}</span>
             {hasRisk ? <AlertTriangle className="h-3.5 w-3.5 text-warning" /> : null}
             {sourceRef ? (
-              <span className="rounded border border-warning/30 bg-warning/10 px-1.5 py-0.5 text-[10px] text-warning">from {sourceRef.sourceSessionTitle ?? sourceRef.sourceSessionId}</span>
+              <span className="rounded border border-warning/30 bg-warning-soft px-1.5 py-0.5 text-[10px] text-warning">from {sourceRef.sourceSessionTitle ?? sourceRef.sourceSessionId}</span>
             ) : null}
           </div>
           <p className="mt-1 line-clamp-2 text-sm font-medium">{turn.userMessageSummary || turn.assistantMessageSummary}</p>

@@ -26,6 +26,14 @@ impl AppError {
         Self::new("Validation", message, true, Some(details.into()))
     }
 
+    pub fn agent_protocol(message: impl Into<String>, details: impl Into<String>) -> Self {
+        Self::new("AgentProtocol", message, true, Some(details.into()))
+    }
+
+    pub fn agent_process(message: impl Into<String>, details: impl Into<String>) -> Self {
+        Self::new("AgentProcess", message, true, Some(details.into()))
+    }
+
     fn new(
         code: &str,
         message: impl Into<String>,

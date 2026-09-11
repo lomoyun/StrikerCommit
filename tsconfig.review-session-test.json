@@ -19,6 +19,8 @@
     "src/features/workspace/curatedReviewModel.ts",
     "src/features/workspace/evidenceModel.ts",
     "src/features/workspace/factChainModel.ts",
+    "src/features/workspace/branchCycleModel.ts",
+    "src/features/workspace/branchCycleDecisionModel.ts",
     "src/features/workspace/factChainGraphPresenter.ts",
     "src/features/workspace/reviewContextModel.ts",
     "src/features/workspace/progressiveLoadingModel.ts",

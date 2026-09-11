@@ -47,6 +47,7 @@ pub struct ReviewSessionSummary {
     pub repository_path: String,
     pub branch: String,
     pub head_commit: String,
+    pub base_commit: String,
     pub is_dirty: bool,
     pub file_count: u32,
     pub additions: u32,

@@ -1,0 +1,43 @@
+import type { Language } from "../../lib/i18n/copy";
+export function taskCopy(language: Language) { return language === "zh" ? zh : en; }
+const zh = {
+  tasks: "任务", project: "项目设置", goal: "目标与计划", activity: "活动与交接", context: "上下文", evidence: "关联证据",
+  newTask: "新建任务", title: "任务标题", id: "稳定任务 ID", create: "创建", cancel: "取消", save: "保存", refresh: "刷新",
+  noTask: "选择一个任务，或创建一个独立交付目标。", noTasks: "此项目还没有 TLL 任务。", all: "全部任务", active: "进行中的任务",
+  previewOnly: "浏览器 Demo 不读写本机任务。请在桌面应用中打开项目。", notEnabled: "此项目尚未启用 TLL。请先在项目设置中预览初始化。",
+  legacy: "项目存在 .trellis。TLL 要求显式迁移后才能写入；当前记录保持不变。", user: "本机使用者", start: "开始 / 继续任务",
+  workSession: "本窗口已有工作会话", needsSession: "记录前请先开始或继续任务", reloadVersion: "读取最新版本", changed: "磁盘版本已变化，当前草稿已保留。协调差异后再保存。",
+  prd: "PRD · 目标 / 范围 / 验收", plan: "Plan · 保留稳定步骤编号", importPlan: "导入已确认的 Plan", expand: "展开为标准格式",
+  summary: "结果摘要", command: "验证命令（可选）", result: "实际结果 / 未验证项", record: "记录事件", loadEvents: "读取活动记录",
+  reported: "记录是报告的结果，不等于独立验证。不同会话的时间不证明先后因果。", noEvents: "尚未读取记录，或任务没有检查点。",
+  finishNote: "结束任务仅标记目标完成；不会运行测试、提交或推送。", copy: "复制", copied: "已复制", loadContext: "生成上下文",
+  specs: "显式 Spec 路径（每行一个，位于 .tll/spec/）", budget: "预算（UTF-8 字节）", omitted: "正文未装入预算；可按版本读取完整文件。",
+  readFull: "读取完整文件", assign: "关联到当前任务", unassign: "解除关联", reason: "关联理由", noLinks: "尚无明确关联的执行或审查证据。",
+  manual: "人工指定", review: "审查", commit: "提交准备", agent: "智能体", repositoryScope: "仓库范围 / 未选择任务",
+  platform: "平台入口", hooks: "安装可选 Hooks（宿主仍需授权且可用 tll 命令）", preview: "预览初始化 / 更新", apply: "确认应用预览中的变更",
+  migration: "预览内容迁移", rename: "预览 .trellis 目录迁移", recover: "恢复事务", rollback: "回滚事务", transaction: "指定事务 ID",
+  confirm: "我已核对变更范围；迁移时相关 Agent 已停止", previewRequired: "先预览；项目发生变化后必须重新预览。", gitOff: "仅准备提交 · 保存与记录不会执行 Git 提交",
+  status: { draft: "草稿", doing: "进行中", blocked: "受阻", done: "已完成", cancelled: "已取消" },
+  events: { checkpoint: "检查点", decision: "决策", milestone: "里程碑", block: "阻塞", verify: "验证记录", handoff: "交接", done: "完成目标", "native-goal": "原生目标结果" },
+};
+const en: typeof zh = {
+  tasks: "Tasks", project: "Project settings", goal: "Goal & plan", activity: "Activity & handoff", context: "Context", evidence: "Linked evidence",
+  newTask: "New task", title: "Task title", id: "Stable task ID", create: "Create", cancel: "Cancel", save: "Save", refresh: "Refresh",
+  noTask: "Select a task or create an independently deliverable goal.", noTasks: "No TLL tasks in this project.", all: "All tasks", active: "Active tasks",
+  previewOnly: "Browser Demo cannot read or write local tasks. Open a project in the desktop app.", notEnabled: "TLL is not enabled. Preview initialization in project settings.",
+  legacy: "This project contains .trellis. Explicit migration is required before TLL writes; existing records are preserved.", user: "Local user", start: "Start / resume task",
+  workSession: "Work session active in this window", needsSession: "Start or resume the task before recording", reloadVersion: "Load latest version", changed: "The disk version changed. Your draft is preserved; reconcile before saving.",
+  prd: "PRD · goal / scope / acceptance", plan: "Plan · preserve stable step IDs", importPlan: "Import confirmed Plan", expand: "Expand to standard format",
+  summary: "Outcome summary", command: "Verification command (optional)", result: "Actual result / unverified items", record: "Record event", loadEvents: "Load activity",
+  reported: "Records are reported outcomes, not independent verification. Times across sessions do not prove causality.", noEvents: "Activity has not been loaded, or no checkpoints exist.",
+  finishNote: "Finishing marks the goal done. It does not run tests, commit or push.", copy: "Copy", copied: "Copied", loadContext: "Generate context",
+  specs: "Explicit Spec paths (one per line, inside .tll/spec/)", budget: "Budget (UTF-8 bytes)", omitted: "Content did not fit the budget; read the complete file at its recorded revision.",
+  readFull: "Read complete file", assign: "Link to current task", unassign: "Unlink", reason: "Assignment reason", noLinks: "No explicitly linked execution or review evidence.",
+  manual: "Assigned", review: "Review", commit: "Commit Prep", agent: "Agent", repositoryScope: "Repository scope / no task",
+  platform: "Platform entry", hooks: "Install optional hooks (host approval and a working tll command required)", preview: "Preview initialization / update", apply: "Apply reviewed changes",
+  migration: "Preview content migration", rename: "Preview .trellis directory migration", recover: "Resume transaction", rollback: "Roll back transaction", transaction: "Transaction ID",
+  confirm: "I reviewed the scope; relevant agents are stopped for migration", previewRequired: "Preview first. Preview again after external changes.", gitOff: "Commit preparation only · save and record never stage or commit",
+  status: { draft: "Draft", doing: "Doing", blocked: "Blocked", done: "Done", cancelled: "Cancelled" },
+  events: { checkpoint: "Checkpoint", decision: "Decision", milestone: "Milestone", block: "Block", verify: "Verification", handoff: "Handoff", done: "Goal completed", "native-goal": "Native goal outcome" },
+};
+export type TaskCopy = typeof zh;

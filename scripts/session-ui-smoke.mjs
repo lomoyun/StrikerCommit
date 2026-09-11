@@ -11,7 +11,7 @@ const previewUrl = `http://${host}:${previewPort}/?view=session`;
 const chromePath = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const screenshotPath = resolve(
   process.env.ADW_SMOKE_SCREENSHOT ??
-    ".trellis/tasks/08-13-v2-1-trust-concept-foundation/research/p0-session-ui-smoke.png",
+    ".tmp/ui-redesign/review-browser.png",
 );
 const userDataDir = resolve(".tmp-chrome-smoke-profile");
 const nodeFetch = globalThis.fetch;
@@ -72,6 +72,13 @@ async function main() {
     separators: document.querySelectorAll('[role="separator"]').length,
     screenshotPath: ${JSON.stringify(screenshotPath)}
   }))()`);
+  await clickByText(client, "审查");
+  await client.send("Emulation.setDeviceMetricsOverride", { width: 640, height: 720, deviceScaleFactor: 1, mobile: false });
+  await delay(250);
+  const filtersFit = await evaluate(client, `(() => { const filters=document.querySelector('[data-testid="turn-filters"]'); return Boolean(filters) && filters.scrollWidth <= filters.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth; })()`);
+  if (!filtersFit) throw new Error("Narrow review filters must wrap inside their panel");
+  const narrow = await client.send("Page.captureScreenshot", { format: "png", fromSurface: true });
+  await writeFile(resolve(screenshotPath, "../review-640-browser.png"), Buffer.from(narrow.data, "base64"));
   console.log(`ok - session ui smoke ${JSON.stringify(metrics)}`);
   } finally {
     client?.close();
@@ -99,10 +106,12 @@ async function assertCommitPrep(cdp) {
 }
 
 async function assertRendered(cdp, label) {
+  const openedDetails = await evaluate(cdp, `(() => {const b=document.querySelector('button[aria-label="显示详情"]'); if(!b)return false; b.click(); return true;})()`);
+  if (openedDetails) await delay(150);
   const state = await evaluate(cdp, `(() => {
     const text = document.body.innerText;
     return {
-      hasTopNav: text.includes("审查") && text.includes("提交准备") && text.includes("智能体"),
+      hasTopNav: text.includes("审查") && text.includes("提交准备") && text.includes("对话"),
       hasDemoMode: text.includes("演示模式"),
       hasTaskGrouping: text.includes("任务:") && text.includes("未分组"),
       hasSessionList: text.includes("Fix AsyncSession Loading"),
@@ -121,6 +130,8 @@ async function assertRendered(cdp, label) {
   if (missing.length || state.separators < 2 || state.visibleTextLength < 1000) {
     throw new Error(`${label} failed: ${JSON.stringify(state)}`);
   }
+  if (openedDetails) await evaluate(cdp, `(() => {const b=document.querySelector('[role="dialog"] button[aria-label="关闭"]') ?? document.querySelector('button[aria-label="收起详情"]'); b?.click();})()`);
+
 }
 
 async function clickByText(cdp, text) {
@@ -227,4 +238,8 @@ class CdpClient {
   }
 }
 
-await main();
+export { CdpClient, clickByText, evaluate, waitForCdp, waitForHttp };
+
+if (process.env.ADW_SMOKE_LIBRARY !== "1") {
+  await main();
+}

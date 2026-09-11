@@ -1,13 +1,13 @@
 export function lineBg(line: string) {
-  if (line.startsWith("+")) return "bg-teal/10";
-  if (line.startsWith("-")) return "bg-danger/10";
+  if (line.startsWith("+")) return "bg-diff-add-soft";
+  if (line.startsWith("-")) return "bg-diff-delete-soft";
   return "";
 }
 
 export function lineColor(line: string) {
-  if (line.startsWith("+")) return "text-teal";
-  if (line.startsWith("-")) return "text-danger";
-  if (line.startsWith("@@")) return "text-teal";
+  if (line.startsWith("+")) return "text-diff-add";
+  if (line.startsWith("-")) return "text-diff-delete";
+  if (line.startsWith("@@")) return "text-muted-foreground";
   return "";
 }
 

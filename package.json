@@ -9,14 +9,22 @@
     "vite:dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
     "postinstall": "node scripts/patch-vite-windows-realpath.mjs",
     "tauri:dev": "tauri dev",
-    "build": "tsc && vite build",
+    "build": "npm run build:tll && npm run build:dsh && tsc && vite build",
     "tauri:build": "tauri build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
     "test:review-session": "tsc -p tsconfig.review-session-test.json && node scripts/prepare-review-session-test.mjs && node tests/reviewSessionModel.test.mjs",
     "test:session-perf": "tsc -p tsconfig.review-session-test.json && node scripts/prepare-review-session-test.mjs && node tests/sessionProgressivePerf.mjs",
+    "test:agent-workspace": "tsc -p tsconfig.agent-workspace-test.json && node tests/agentWorkspaceModel.test.mjs",
     "smoke:session": "node scripts/session-ui-smoke.mjs",
-    "check:legacy-ui": "node scripts/check-legacy-ui-boundary.mjs"
+    "smoke:agent": "node scripts/agent-ui-smoke.mjs",
+    "check:legacy-ui": "node scripts/check-legacy-ui-boundary.mjs",
+    "build:tll": "node scripts/build-tll-runtime.mjs",
+    "build:dsh": "node scripts/build-dsh-runtime.mjs",
+    "test:dsh": "node --test tests/dshRuntime.test.mjs",
+    "smoke:dsh:native": "node scripts/build-dsh-smoke.mjs",
+    "test:tll": "npm run build:tll && node --test tests/tllBridge.test.mjs",
+    "smoke:tll:native": "node scripts/build-tll-smoke.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",
@@ -26,6 +34,8 @@
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "tailwind-merge": "^2.5.4"
   },
   "devDependencies": {
@@ -35,11 +45,14 @@
     "@typescript-eslint/eslint-plugin": "^8.15.0",
     "@typescript-eslint/parser": "^8.15.0",
     "autoprefixer": "^10.4.20",
+    "esbuild": "^0.21.5",
     "eslint": "^9.15.0",
     "eslint-plugin-react-hooks": "^5.0.0",
+    "pnpm": "11.7.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",
     "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "yaml": "^2.8.1"
   }
 }

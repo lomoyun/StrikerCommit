@@ -203,12 +203,16 @@ impl LoopEventSink for ChatSink {
     fn send(&self, event: ChatStreamEvent) {
         let _ = self.on_event.send(event);
     }
+
+    fn cancellation_token(&self) -> CancellationToken {
+        self.cancel.clone()
+    }
 }
 
 pub struct AgentServiceRuntime<'a> {
     pub provider: &'a dyn ModelProvider,
     pub tools: &'a dyn ToolRegistry,
-    pub sink: &'a ChatSink,
+    pub sink: &'a dyn LoopEventSink,
 }
 
 /// Backward-compatible text-chat wrapper. All orchestration delegates to the
@@ -243,7 +247,7 @@ pub async fn run_agent(request: ChatRequest, runtime: AgentServiceRuntime<'_>) -
         AgentLoopRuntime {
             provider: runtime.provider,
             tools: runtime.tools,
-            cancel: runtime.sink.cancel.clone(),
+            cancel: runtime.sink.cancellation_token(),
             sink: Some(runtime.sink),
         },
     )

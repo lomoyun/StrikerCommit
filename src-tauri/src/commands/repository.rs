@@ -1,5 +1,7 @@
 use crate::error::AppError;
-use crate::models::{FileDiff, GitBranchLog, GitVisualization, RepositoryStatus};
+use crate::models::{
+    BranchCycleInput, FileDiff, GitBranchCycle, GitBranchLog, GitVisualization, RepositoryStatus,
+};
 use crate::repository;
 
 #[tauri::command]
@@ -15,6 +17,11 @@ pub fn get_git_visualization(path: String) -> Result<GitVisualization, AppError>
 #[tauri::command]
 pub fn get_git_branch_log(path: String, branch_name: String) -> Result<GitBranchLog, AppError> {
     repository::git_visualization::get_git_branch_log(path, branch_name)
+}
+
+#[tauri::command]
+pub fn get_git_branch_cycle(input: BranchCycleInput) -> Result<GitBranchCycle, AppError> {
+    repository::branch_cycle::get_git_branch_cycle(input)
 }
 
 #[tauri::command]

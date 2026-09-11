@@ -10,6 +10,7 @@ import { buildLiveV2Data, type ThemeMode } from "../features/workspace/v2Model";
 import { deriveWorkspaceEntryState } from "../features/workspace/workspaceEntryModel";
 import { useReviewSessions } from "../features/workspace/useReviewSessions";
 import { useRepositoryWorkspace } from "../features/workspace/useRepositoryWorkspace";
+import { useBranchCycleWorkspace } from "../features/workspace/useBranchCycleWorkspace";
 import { getAppHealth } from "../lib/tauri/app";
 import { hasTauriRuntime } from "../lib/tauri/invoke";
 import { openProjectDirectory } from "../lib/tauri/dialog";
@@ -28,7 +29,9 @@ export function App() {
   const cleanup = useCleanup();
   const commit = useCommitSuggestion();
   const reviewSessions = useReviewSessions(workspace.repositoryPath);
+  const { loadGitBranchCycle, repositoryStatus } = workspace;
   const initialRepositoryLoadStarted = useRef(false);
+  const branchCycleLoadKey = useRef("");
   const [projectDropMessage, setProjectDropMessage] = useState<string | null>(null);
   const [demoRequested, setDemoRequested] = useState(false);
 
@@ -62,6 +65,19 @@ export function App() {
     void tasks.refresh();
     void reviewSessions.refresh();
   }, [reviewSessions, tasks, workspace]);
+
+  useEffect(() => {
+    const status = repositoryStatus;
+    if (!status) return;
+    const capturedBaseCommit = reviewSessions.sessions
+      .filter((session) => session.branch === status.branch)
+      .slice()
+      .sort((first, second) => first.updatedAt.localeCompare(second.updatedAt))[0]?.baseCommit;
+    const key = `${status.path}:${status.branch}:${status.head}:${capturedBaseCommit ?? ""}`;
+    if (branchCycleLoadKey.current === key) return;
+    branchCycleLoadKey.current = key;
+    void loadGitBranchCycle(status.branch, capturedBaseCommit);
+  }, [loadGitBranchCycle, repositoryStatus, reviewSessions.sessions]);
 
   const selectedReviewSession = reviewSessions.selectedSession?.id === reviewSessions.selectedSessionId ? reviewSessions.selectedSession : null;
   const liveData = useMemo(() => buildLiveV2Data({
@@ -111,10 +127,28 @@ export function App() {
   ]);
   const usingDemoData = entryState.kind === "demo";
   const browserPreview = entryState.kind === "demo" && entryState.source === "browserPreview";
+  const branchCycleWorkspaceScope = useMemo(() => {
+    const cycle = workspace.gitBranchCycle;
+    const status = workspace.repositoryStatus;
+    if ((entryState.kind !== "live" && entryState.kind !== "empty") || !cycle || !status) return null;
+    return {
+      repositoryPath: status.path,
+      branchName: cycle.branchName,
+      cycleBaseCommit: cycle.baseCommit,
+      headCommit: cycle.headCommit,
+    };
+  }, [entryState.kind, workspace.gitBranchCycle, workspace.repositoryStatus]);
+  const branchCycleWorkspace = useBranchCycleWorkspace(branchCycleWorkspaceScope);
 
   async function openProjectPath(path: string | null) {
     if (!path) {
       return;
+    }
+
+    if (path !== workspace.repositoryPath) {
+      const url = new window.URL(window.location.href);
+      url.searchParams.delete("taskId"); url.searchParams.delete("conversationId");
+      window.history.replaceState(null, "", url);
     }
 
     setDemoRequested(false);
@@ -172,7 +206,7 @@ export function App() {
     void reviewSessions.refresh();
   }
 
-  if (entryState.kind !== "live" && entryState.kind !== "demo") {
+  if (entryState.kind !== "live" && entryState.kind !== "demo" && entryState.kind !== "empty") {
     return (
       <WorkspaceEntryScreen
         language={language}
@@ -194,18 +228,35 @@ export function App() {
 
   return (
     <V2Workbench
+      key={data.repositoryPath}
       activityDetailError={reviewSessions.detailError?.message}
       activityDetailStatus={reviewSessions.detailStatus}
       activityError={reviewSessions.listError?.message}
       activityStatus={reviewSessions.listStatus}
       data={data}
       gitBranchLogError={workspace.gitBranchLogError}
+      gitBranchCycle={workspace.gitBranchCycle}
+      gitBranchCycleError={workspace.gitBranchCycleError}
+      gitBranchCycleStatus={workspace.gitBranchCycleStatus}
+      branchCycleWorkspaceRecord={branchCycleWorkspace.record}
+      branchCycleWorkspaceStatus={branchCycleWorkspace.status}
+      branchCycleWorkspaceError={branchCycleWorkspace.error}
       gitBranchLogs={workspace.gitBranchLogs}
       gitBranchLogStatus={workspace.gitBranchLogStatus}
       language={language}
       text={v2Copy[language]}
       theme={theme}
       onAnalyzeCleanup={() => { if (!usingDemoData) void cleanup.refresh(workspace.repositoryPath); }}
+      onSaveBranchCycleWorkspace={usingDemoData ? undefined : branchCycleWorkspace.save}
+      onAssignCycleBase={usingDemoData ? undefined : (commit) => {
+        const status = workspace.repositoryStatus;
+        if (!status) return;
+        const capturedBaseCommit = reviewSessions.sessions
+          .filter((session) => session.branch === status.branch)
+          .slice()
+          .sort((first, second) => first.updatedAt.localeCompare(second.updatedAt))[0]?.baseCommit;
+        void workspace.loadGitBranchCycle(status.branch, capturedBaseCommit, commit || undefined);
+      }}
       onCaptureActivity={() => { if (!usingDemoData) void captureActivity(); }}
       onGenerateSummary={() => { if (!usingDemoData) void summary.refresh(workspace.repositoryPath); }}
       onLanguageChange={setLanguage}
@@ -242,6 +293,9 @@ export function App() {
       onLoadActivity={(activityId) => {
         if (!usingDemoData) void reviewSessions.load(activityId);
       }}
+      onLoadSessionShell={(sessionId) => {
+        if (!usingDemoData) void reviewSessions.loadSessionShell(sessionId);
+      }}
       onSelectFile={(change) => { if (!usingDemoData) void workspace.selectFile(change); }}
       onSelectActivity={(activityId) => reviewSessions.selectSession(activityId)}
       onSuggestCommit={() => { if (!usingDemoData) void commit.refresh(workspace.repositoryPath); }}
@@ -254,6 +308,10 @@ export function App() {
       sessionFileDiffByKey={reviewSessions.fileDiffByKey}
       sessionFileDiffErrorByKey={reviewSessions.fileDiffErrorByKey}
       sessionFileDiffStatusByKey={reviewSessions.fileDiffStatusByKey}
+      reviewSessions={reviewSessions.sessions}
+      sessionShellById={reviewSessions.sessionShellById}
+      shellErrorById={reviewSessions.shellErrorById}
+      shellStatusById={reviewSessions.shellStatusById}
       turnErrorById={reviewSessions.turnErrorById}
       turnStatusById={reviewSessions.turnStatusById}
     />

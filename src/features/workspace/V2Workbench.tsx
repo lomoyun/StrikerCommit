@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { ResizableColumns } from "../../components/layout/ResizableColumns";
+import { UiLanguage } from "../../lib/i18n/visualCopy";
+import { WorkbenchPanels } from "../../components/layout/WorkbenchPanels";
 import type { Language } from "../../lib/i18n/copy";
 import type { V2Copy } from "../../lib/i18n/v2Copy";
 import type {
   AsyncStatus,
   AppError,
+  BranchCycleWorkspaceRecord,
+  BranchCycleWorkspaceState,
   FileChange,
+  GitBranchCycle,
   GitCommitNode,
   ReviewSessionFileDiff,
   ReviewSessionInsight,
   ReviewSessionInsightScope,
+  ReviewSessionShell,
+  ReviewSessionSummary,
   SessionTurn,
   TurnEvent,
 } from "../../types/contracts";
@@ -21,7 +27,11 @@ import { SideRail } from "./V2SideRail";
 import { TopBar } from "./V2TopBar";
 import { WorkspaceChanges } from "./WorkspaceChanges";
 import { WorkspaceOverview } from "./WorkspaceOverview";
-import { AgentView } from "../agent/AgentView";
+import { AgentWorkspace } from "../agent/AgentWorkspace";
+import { useTllWorkspace } from "../tasks/useTllWorkspace";
+import { TaskWorkspace } from "../tasks/TaskWorkspace";
+import { TaskScopeBar } from "../tasks/TaskScopeBar";
+import { taskScopedData } from "../tasks/taskScopeModel";
 import { buildCommitPlanDraft } from "./commitProposalModel";
 import {
   addContextPackItem,
@@ -81,6 +91,16 @@ export interface V2WorkbenchProps {
   gitBranchLogs?: Record<string, GitCommitNode[]>;
   gitBranchLogStatus?: AsyncStatus;
   gitBranchLogError?: AppError | null;
+  gitBranchCycle?: GitBranchCycle | null;
+  gitBranchCycleStatus?: AsyncStatus;
+  gitBranchCycleError?: AppError | null;
+  branchCycleWorkspaceRecord?: BranchCycleWorkspaceRecord | null;
+  branchCycleWorkspaceStatus?: AsyncStatus;
+  branchCycleWorkspaceError?: AppError | null;
+  reviewSessions?: ReviewSessionSummary[];
+  sessionShellById?: Record<string, ReviewSessionShell>;
+  shellStatusById?: Record<string, AsyncStatus>;
+  shellErrorById?: Record<string, AppError | null>;
   onLanguageChange: (language: Language) => void;
   onCaptureActivity: () => void;
   onImportCodexActivity: () => void;
@@ -91,6 +111,9 @@ export interface V2WorkbenchProps {
   onProjectDropUnsupported: () => void;
   onEnsureActivityLoaded: () => void;
   onLoadActivity: (activityId: string) => void;
+  onLoadSessionShell?: (sessionId: string) => void;
+  onAssignCycleBase?: (commit: string) => void;
+  onSaveBranchCycleWorkspace?: (state: BranchCycleWorkspaceState) => Promise<void>;
   onSelectActivity: (activityId: string) => void;
   onThemeChange: (theme: ThemeMode) => void;
   onPathChange: (path: string) => void;
@@ -123,7 +146,7 @@ export function V2Workbench(props: V2WorkbenchProps) {
   const [browserDropActive, setBrowserDropActive] = useState(false);
   const [diffMode, setDiffMode] = useState<ReviewDiffMode>("unified");
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [reviewContext, setReviewContext] = useState<ReviewContext>(() => initialReviewContext());
+  const [reviewContext, setReviewContext] = useState<ReviewContext>(() => initialReviewContext(props.data.repositoryPath));
   const [terminalOpen, setTerminalOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [reviewScopeLabel, setReviewScopeLabel] = useState("Session scope");
@@ -137,8 +160,10 @@ export function V2Workbench(props: V2WorkbenchProps) {
   const [decisions, setDecisions] = useState<Record<string, ReviewDecision>>({});
   const ensuredActivityId = useRef<string | null>(null);
   const previousGitRefreshView = useRef<WorkspaceView | null>(null);
-  const data = useMemo(() => applyDecisions(props.data, decisions), [decisions, props.data]);
-  const contextOptions = useMemo(() => reviewContextOptions(data), [data]);
+  const repositoryData = useMemo(() => applyDecisions(props.data, decisions), [decisions, props.data]);
+  const tll = useTllWorkspace(props.data.repositoryPath, reviewContext.taskId, props.data.mode === "live");
+  const data = useMemo(() => reviewContext.taskId ? taskScopedData(repositoryData, tll.links.filter(link => link.taskId === reviewContext.taskId)) : repositoryData, [repositoryData, reviewContext.taskId, tll.links]);
+  const contextOptions = useMemo(() => reviewContextOptions(repositoryData), [repositoryData]);
   const factChainGlow = useFactChainGlow({
     sessionId: data.reviewSession.id,
     turns: data.reviewSession.turns,
@@ -157,6 +182,14 @@ export function V2Workbench(props: V2WorkbenchProps) {
   const onRefreshRepository = props.onRefreshRepository;
 
   useEffect(() => {
+    if (!reviewContext.taskId || tll.loading) return;
+    const reviews = tll.links.filter(link => link.taskId === reviewContext.taskId && link.kind === "reviewSession");
+    if (!reviews.length || reviews.some(link => link.targetId === repositoryData.selectedActivityId)) return;
+    const target = reviews.find(link => repositoryData.activities.some(activity => activity.id === link.targetId));
+    if (target) setReviewContext(current => ({ ...current, sessionId: target.targetId, turnId: target.turnId ?? undefined, filePath: target.filePath ?? undefined, commitProposalId: undefined }));
+  }, [reviewContext.taskId, tll.loading, tll.links, repositoryData.activities, repositoryData.selectedActivityId]);
+
+  useEffect(() => {
     setReviewContext((current) => {
       const next = sanitizeReviewContext(current, contextOptions);
       return reviewContextsEqual(current, next) ? current : next;
@@ -167,22 +200,23 @@ export function V2Workbench(props: V2WorkbenchProps) {
     if (data.mode === "demo") return;
     const targetSessionId = reviewContext.sessionId;
     if (!targetSessionId || targetSessionId === data.selectedActivityId) return;
-    if (!data.activities.some((activity) => activity.id === targetSessionId)) return;
+    if (!repositoryData.activities.some((activity) => activity.id === targetSessionId)) return;
 
     onSelectActivity(targetSessionId);
     ensuredActivityId.current = targetSessionId;
     onLoadActivity(targetSessionId);
-  }, [data.activities, data.mode, data.selectedActivityId, onLoadActivity, onSelectActivity, reviewContext.sessionId]);
+  }, [repositoryData.activities, data.mode, data.selectedActivityId, onLoadActivity, onSelectActivity, reviewContext.sessionId]);
 
   useEffect(() => {
     window.localStorage.setItem(reviewContextPreferenceKey, serializeReviewContext(reviewContext));
+    window.localStorage.setItem(`${reviewContextPreferenceKey}:${props.data.repositoryPath}`, serializeReviewContext(reviewContext));
     window.localStorage.setItem("adw.workspaceView", activeView);
     window.localStorage.setItem("adw.selectedTurnId", selectedTurnId);
     if (selectedFilePath) {
       window.localStorage.setItem("adw.session.selectedFilePath", selectedFilePath);
     }
     persistReviewContext(reviewContext);
-  }, [activeView, reviewContext, selectedFilePath, selectedTurnId]);
+  }, [activeView, reviewContext, selectedFilePath, selectedTurnId, props.data.repositoryPath]);
 
   useEffect(() => {
     window.localStorage.setItem(contextPackPreferenceKey, JSON.stringify(contextPack));
@@ -393,43 +427,51 @@ export function V2Workbench(props: V2WorkbenchProps) {
   const dropActive = Boolean(props.projectDropActive || browserDropActive);
 
   return (
-    <div
-      className="relative flex h-screen min-h-[720px] flex-col bg-background text-foreground"
+    <UiLanguage.Provider value={props.language}><div
+      className="relative flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground"
       data-theme={props.theme}
       onDragEnter={handleBrowserDrag}
       onDragLeave={handleBrowserDragLeave}
       onDragOver={handleBrowserDrag}
       onDrop={handleBrowserDrop}
     >
-      <TopBar {...props} activeView={activeView} data={data} onDrawerOpen={() => setDrawerOpen(true)} onViewChange={(view) => setReviewContext((current) => mergeReviewContext(current, { view }, contextOptions))} />
+      <TopBar {...props} activeView={activeView} data={repositoryData} onRefresh={() => { props.onRefresh(); void tll.reload(); }} onDrawerOpen={() => setDrawerOpen(true)} onViewChange={(view) => setReviewContext((current) => mergeReviewContext(current, { view }, contextOptions))} />
+      {activeView !== "overview" && <TaskScopeBar store={tll} language={props.language} context={reviewContext} navigate={patch => setReviewContext(current => mergeReviewContext(current, patch, contextOptions))} />}
+      {reviewContext.taskId && (activeView === "session" || activeView === "changes") && <div className="flex flex-wrap items-center gap-3 border-t border-border bg-panel px-4 py-2 text-xs">
+        <span>{props.language === "zh" ? "人工关联范围 · 每次查看一个来源审查会话" : "Assigned scope · one source review at a time"}</span>
+        <select aria-label="Task review session" className="max-w-80 border border-border bg-background p-1" value={data.activities.some(a => a.id === data.selectedActivityId) ? data.selectedActivityId ?? "" : ""} onChange={e => selectActivityInSession(e.target.value)}><option value="">{props.language === "zh" ? "在任务页关联审查证据" : "Link review evidence in Tasks"}</option>{data.activities.map(a => <option key={a.id} value={a.id}>{a.title}</option>)}</select>
+        {tll.error && <span role="alert" className="text-danger">{tll.error.message}</span>}
+        {tll.loading && <span>{props.language === "zh" ? "读取任务范围…" : "Loading task scope…"}</span>}
+      </div>}
       <main className="min-h-0 flex-1 overflow-hidden border-y border-border">
+        {activeView === "tasks" && <TaskWorkspace store={tll} language={props.language} data={repositoryData} turnId={reviewContext.turnId} filePath={reviewContext.filePath} loadReview={onEnsureActivityLoaded} navigate={patch => setReviewContext(current => mergeReviewContext(current, patch, contextOptions))} />}
         {activeView === "overview" ? (
           <WorkspaceOverview
-            data={data}
+            branchCycle={props.gitBranchCycle ?? null}
+            branchCycleError={props.gitBranchCycleError}
+            branchCycleStatus={props.gitBranchCycleStatus}
+            workspaceRecord={props.branchCycleWorkspaceRecord}
+            workspaceStatus={props.branchCycleWorkspaceStatus}
+            workspaceError={props.branchCycleWorkspaceError}
+            data={repositoryData}
+            reviewSessions={props.reviewSessions ?? []}
+            sessionShellById={props.sessionShellById ?? {}}
+            shellErrorById={props.shellErrorById ?? {}}
+            shellStatusById={props.shellStatusById ?? {}}
             selectedCommitProposalId={selectedCommitProposalId}
             selectedFilePath={selectedFilePath}
             selectedTurnId={selectedTurnId}
             text={props.text}
             factChainGlow={factChainGlow.glow}
+            onLoadSessionShell={(sessionId) => props.onLoadSessionShell?.(sessionId)}
+            onAssignCycleBase={props.onAssignCycleBase}
+            onSaveWorkspace={props.onSaveBranchCycleWorkspace}
             onNavigate={(context) => setReviewContext((current) => mergeReviewContext(current, context, contextOptions))}
-            onSelectActivity={props.onSelectActivity}
-            onSelectFile={selectFile}
-            onSelectTurn={selectTurnInSession}
           />
         ) : null}
 
         {activeView === "session" ? (
-          <ResizableColumns
-            className="bg-background"
-            panels={[
-              {
-                id: "sessions",
-                label: props.text.workspace.sessions.title,
-                defaultSize: 280,
-                minSize: 220,
-                maxSize: 420,
-                children: (
-                  <WorkspaceSessionList
+          <WorkbenchPanels storageKey="adw.visual.review" left={<WorkspaceSessionList
                     data={data}
                     text={props.text}
                     activityError={props.activityError}
@@ -438,16 +480,22 @@ export function V2Workbench(props: V2WorkbenchProps) {
                     onImportCodexActivity={props.onImportCodexActivity}
                     onNewActivity={props.onNewActivity}
                     onSelectActivity={selectActivityInSession}
-                  />
-                ),
-              },
-              {
-                id: "workspace",
-                label: props.text.review.title,
-                defaultSize: 900,
-                minSize: 620,
-                children: (
-                  <ReviewWorkspace
+                  />} right={<SideRail
+                    data={data}
+                    insight={activeInsightScope ? props.insightByScopeKey?.[reviewSessionInsightScopeKey(activeInsightScope)] : undefined}
+                    insightError={activeInsightScope ? props.insightErrorByScopeKey?.[reviewSessionInsightScopeKey(activeInsightScope)]?.message : null}
+                    insightStatus={activeInsightScope ? props.insightStatusByScopeKey?.[reviewSessionInsightScopeKey(activeInsightScope)] : undefined}
+                    scopeLabel={reviewContext.taskId ? `${reviewScopeLabel} · ${props.language === "zh" ? "分析保留完整来源会话上下文" : "Analysis retains full source review context"}` : reviewScopeLabel}
+                    scopePaths={reviewScopePaths}
+                    selectedTurn={currentTurn}
+                    text={props.text}
+                    onAnalyzeCleanup={props.onAnalyzeCleanup}
+                    onGenerateSummary={props.onGenerateSummary}
+                    onPreview={setNotice}
+                    onSaveTurnEventToContext={saveTurnEventToContext}
+                    onSuggestCommit={props.onSuggestCommit}
+                  />} toolbar={<span className="text-sm font-semibold">{props.text.review.title}</span>}>
+            <ReviewWorkspace
                     contextPack={contextPack}
                     curatedEnabled={curatedEnabled}
                     curatedView={curatedView}
@@ -492,39 +540,12 @@ export function V2Workbench(props: V2WorkbenchProps) {
                     onMoveCuratedTurn={moveTurnInCuratedView}
                     showRawSession={showRawSession}
                   />
-                ),
-              },
-              {
-                id: "insight",
-                label: props.text.insight.title,
-                defaultSize: 340,
-                minSize: 280,
-                maxSize: 460,
-                children: (
-                  <SideRail
-                    data={data}
-                    insight={activeInsightScope ? props.insightByScopeKey?.[reviewSessionInsightScopeKey(activeInsightScope)] : undefined}
-                    insightError={activeInsightScope ? props.insightErrorByScopeKey?.[reviewSessionInsightScopeKey(activeInsightScope)]?.message : null}
-                    insightStatus={activeInsightScope ? props.insightStatusByScopeKey?.[reviewSessionInsightScopeKey(activeInsightScope)] : undefined}
-                    scopeLabel={reviewScopeLabel}
-                    scopePaths={reviewScopePaths}
-                    selectedTurn={currentTurn}
-                    text={props.text}
-                    onAnalyzeCleanup={props.onAnalyzeCleanup}
-                    onGenerateSummary={props.onGenerateSummary}
-                    onPreview={setNotice}
-                    onSaveTurnEventToContext={saveTurnEventToContext}
-                    onSuggestCommit={props.onSuggestCommit}
-                  />
-                ),
-              },
-            ]}
-            storageKey="adw.session.mainColumns"
-          />
+          </WorkbenchPanels>
         ) : null}
 
         {activeView === "changes" ? (
           <WorkspaceChanges
+            taskId={reviewContext.taskId}
             branchLogError={props.gitBranchLogError}
             branchLogs={props.gitBranchLogs}
             branchLogStatus={props.gitBranchLogStatus}
@@ -545,13 +566,16 @@ export function V2Workbench(props: V2WorkbenchProps) {
         ) : null}
 
         {activeView === "agent" ? (
-          <AgentView
+          <AgentWorkspace
+            key={data.repositoryPath}
             text={props.text}
-            agentContext={{
-              repositoryPath: data.repositoryPath,
-              reviewSessionId: data.reviewSession.id,
-              turnId: selectedTurnId === "all" ? undefined : selectedTurnId,
-            }}
+            repositoryPath={data.repositoryPath}
+            taskStore={tll}
+            language={props.language}
+            reviewEvidence={contextPack.items}
+            initialConversationId={reviewContext.conversationId}
+            reviewSessionId={reviewContext.sessionId}
+            turnId={reviewContext.turnId}
           />
         ) : null}
       </main>
@@ -560,7 +584,7 @@ export function V2Workbench(props: V2WorkbenchProps) {
       {props.projectDropMessage ? <Notice message={props.projectDropMessage} onClose={props.onProjectDropMessageDismiss} /> : null}
       {drawerOpen ? <FilesDrawer data={data} text={props.text} onClose={() => setDrawerOpen(false)} /> : null}
       {dropActive ? <ProjectDropOverlay text={props.text} /> : null}
-    </div>
+    </div></UiLanguage.Provider>
   );
 }
 
@@ -579,16 +603,18 @@ function ProjectDropOverlay({ text }: { text: V2Copy }) {
   );
 }
 
-function initialReviewContext(): ReviewContext {
+function initialReviewContext(repositoryPath: string): ReviewContext {
   const queryContext = decodeReviewContextSearch(window.location.search);
-  const storedContext = parseStoredReviewContext(window.localStorage.getItem(reviewContextPreferenceKey));
+  const perProject = window.localStorage.getItem(`${reviewContextPreferenceKey}:${repositoryPath}`);
+  const legacy = parseStoredReviewContext(window.localStorage.getItem(reviewContextPreferenceKey));
+  const storedContext = perProject ? parseStoredReviewContext(perProject) : { ...legacy, taskId: undefined, conversationId: undefined };
   const legacyView = window.localStorage.getItem("adw.workspaceView");
   const legacyTurnId = window.localStorage.getItem("adw.selectedTurnId");
   const legacyFilePath = window.localStorage.getItem("adw.session.selectedFilePath") ?? window.localStorage.getItem("adw.selectedFilePath") ?? undefined;
   return sanitizeReviewContext({
     filePath: legacyFilePath,
     turnId: legacyTurnId && legacyTurnId !== "all" ? legacyTurnId : undefined,
-    view: isWorkspaceView(legacyView) ? legacyView : "overview",
+    view: isWorkspaceView(legacyView) ? legacyView : "tasks",
     ...storedContext,
     ...queryContext,
   });
@@ -602,7 +628,7 @@ function persistReviewContext(context: ReviewContext) {
 }
 
 function isWorkspaceView(value: string | null): value is WorkspaceView {
-  return value === "overview" || value === "session" || value === "changes" || value === "agent";
+  return value === "tasks" || value === "overview" || value === "session" || value === "changes" || value === "agent";
 }
 
 function isGitRefreshView(value: WorkspaceView) {
@@ -676,10 +702,10 @@ function reviewContextOptions(data: V2Data) {
     turns: data.reviewSession.turns,
   });
   return {
-    commitProposalIds: commitDraft.proposals.map((proposal) => proposal.id),
-    filePaths: data.reviewSession.reviewFiles.map((file) => file.path),
+    commitProposalIds: data.activitySession ? commitDraft.proposals.map((proposal) => proposal.id) : undefined,
+    filePaths: data.activitySession ? data.reviewSession.reviewFiles.map((file) => file.path) : undefined,
     sessionIds: [data.reviewSession.id, data.selectedActivityId, ...data.activities.map((activity) => activity.id)].filter((value): value is string => Boolean(value)),
-    turnIds: data.reviewSession.turns.map((turn) => turn.id),
+    turnIds: data.activitySession ? data.reviewSession.turns.map((turn) => turn.id) : undefined,
   };
 }
 

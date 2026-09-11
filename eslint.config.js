@@ -5,7 +5,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 
 export default [
   {
-    ignores: ["dist/**", "node_modules/**", "src-tauri/target/**", ".tmp/**"],
+    ignores: ["dist/**", "node_modules/**", "src-tauri/target/**", ".tmp/**", "vendor/**", "src-tauri/resources/**"],
   },
   js.configs.recommended,
   {
@@ -18,6 +18,8 @@ export default [
       },
       globals: {
         document: "readonly",
+        navigator: "readonly",
+        TextEncoder: "readonly",
         HTMLElement: "readonly",
         HTMLButtonElement: "readonly",
         HTMLDivElement: "readonly",
@@ -37,7 +39,7 @@ export default [
     },
   },
   {
-    files: ["scripts/**/*.mjs"],
+    files: ["scripts/**/*.mjs", "runtime/**/*.mjs"],
     languageOptions: {
       globals: {
         console: "readonly",
